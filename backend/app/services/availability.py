@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import utcnow
@@ -282,8 +282,19 @@ def save_period(
         session.flush()
 
     existing = {day.day_date: day for day in response.days}
+    stale_meal_days: list[date] = []
     for item, site in normalized:
         row = existing.get(item.date)
+        # Le retrait du repas décidé par l'administration ne survit qu'à un
+        # réenregistrement « toute la journée » sur le même site.
+        keeps_meal_choice = (
+            row is not None
+            and row.kind == "all_day"
+            and item.kind == "all_day"
+            and (row.site or DEFAULT_SITE) == site
+        )
+        if not keeps_meal_choice:
+            stale_meal_days.append(item.date)
         if item.kind == "unavailable":
             if row is not None:
                 session.delete(row)
@@ -295,6 +306,14 @@ def save_period(
         row.start_time = item.start if item.kind == "slot" else None
         row.end_time = item.end if item.kind == "slot" else None
         row.site = site
+
+    if stale_meal_days:
+        session.execute(
+            delete(MealExclusion).where(
+                MealExclusion.volunteer_id == volunteer.id,
+                MealExclusion.day_date.in_(stale_meal_days),
+            )
+        )
 
     response.submitted_at = utcnow()
     session.commit()

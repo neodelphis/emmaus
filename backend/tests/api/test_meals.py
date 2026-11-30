@@ -82,3 +82,52 @@ def test_meal_endpoints_require_authentication(client) -> None:
         f"/api/admin/volunteers/{uuid4()}/meal-exclusions/2026-11-24"
     )
     assert response.status_code == 401
+
+
+def _save_day(client, token: str, **day) -> None:
+    response = client.put(
+        "/api/volunteer/periods/2026-11-24",
+        headers=volunteer_headers(token),
+        json={"days": [{"date": "2026-11-24", **day}]},
+    )
+    assert response.status_code == 200, response.text
+
+
+def _exclude(client, volunteer_id: str) -> None:
+    response = client.put(
+        f"/api/admin/volunteers/{volunteer_id}/meal-exclusions/2026-11-24"
+    )
+    assert response.status_code == 204
+
+
+def test_meal_exclusion_is_kept_when_all_day_is_saved_again(client, volunteer) -> None:
+    _save_day(client, volunteer["token"], kind="all_day")
+    _exclude(client, volunteer["id"])
+
+    _save_day(client, volunteer["token"], kind="all_day")
+    assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is True
+
+
+def test_meal_exclusion_is_reset_when_the_day_type_changes(client, volunteer) -> None:
+    for other in (
+        {"kind": "slot", "start": "09:00", "end": "12:00"},
+        {"kind": "unavailable"},
+    ):
+        _save_day(client, volunteer["token"], kind="all_day")
+        _exclude(client, volunteer["id"])
+
+        _save_day(client, volunteer["token"], **other)
+        _save_day(client, volunteer["token"], kind="all_day")
+
+        day = _week_day(client, volunteer["id"], "2026-11-24")
+        assert day["status"] == "all_day"
+        assert day["meal_excluded"] is False
+
+
+def test_meal_exclusion_is_reset_when_the_site_changes(client, volunteer) -> None:
+    _save_day(client, volunteer["token"], kind="all_day", site="vaire")
+    _exclude(client, volunteer["id"])
+
+    _save_day(client, volunteer["token"], kind="all_day", site="les-essarts")
+    _save_day(client, volunteer["token"], kind="all_day", site="vaire")
+    assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is False

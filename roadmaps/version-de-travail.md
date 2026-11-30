@@ -71,7 +71,10 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     défaut au repas de 12:30–13:30. Une table `meal_exclusions` conserve uniquement les
     retraits ; l'absence de ligne vaut inscription. L'administration peut retirer un
     bénévole avec une confirmation et le réinscrire. Les bénévoles ayant seulement un
-    créneau horaire ne sont pas concernés par ce repas.
+    créneau horaire ne sont pas concernés par ce repas. Le retrait ne survit qu'à un
+    réenregistrement « toute la journée » **sur le même site** : tout autre changement de
+    la journée (créneau, indisponible, autre site) supprime l'exclusion et réinscrit le
+    bénévole par défaut s'il redevient disponible toute la journée.
 14. **Genre des administrateurs.** Un champ `gender` (`homme` ou `femme`, nullable pour
     les comptes historiques) est stocké sur `admin_users`. Il est requis à la création
     d’un compte et modifiable dans la page Compte via `PATCH /api/admin/auth/me`. Le
@@ -171,8 +174,9 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
   sont affichés à l'exécution et ne sont pas versionnés. Le script crée aussi un
   compte administrateur normal de démonstration (`admin.test@demo.emmaus.fr`)
   documenté dans le README.
-- Repas : tests API sur l'inscription par défaut, le retrait, la réinscription et le refus
-  pour un jour qui n'est pas « toute la journée ».
+- Repas : tests API sur l'inscription par défaut, le retrait, la réinscription, le refus
+  pour un jour qui n'est pas « toute la journée » et la réinitialisation du retrait quand
+  la journée change de type ou de site.
 - Genre administrateur : tests API sur la création avec genre, la modification via `PATCH
   /me`, le refus d'une valeur inconnue et l'affichage conditionnel « Connecté » /
   « Connectée » vérifié dans Chromium.
