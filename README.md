@@ -84,6 +84,10 @@ persistantes, il faudra introduire des migrations versionnées.
 
 ## Commandes de validation
 
+> **En CI.** Le workflow `.github/workflows/ci.yml` relance automatiquement ces mêmes
+> vérifications sur chaque pull request visant `main` : lint et tests backend
+> (PostgreSQL de service), lint et build frontend. Une PR rouge ne doit pas être fusionnée.
+
 ### Backend
 
 Les tests nécessitent PostgreSQL (aucun repli SQLite). La base `emmaus_test` est créée
