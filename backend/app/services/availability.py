@@ -205,6 +205,7 @@ def build_volunteer_access(
     ]
     return VolunteerAccessOut(
         volunteer_name=volunteer.name,
+        first_name=volunteer.first_name,
         today=today,
         default_site=default_site,  # type: ignore[arg-type]
         sites=sites,

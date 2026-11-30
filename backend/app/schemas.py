@@ -133,6 +133,8 @@ class PeriodViewOut(BaseModel):
 
 class VolunteerAccessOut(BaseModel):
     volunteer_name: str
+    # Prénom seul : le nom complet ne permet pas d'isoler correctement un prénom composé.
+    first_name: str
     today: date
     default_site: SiteCode
     sites: list[SiteWithHoursOut]

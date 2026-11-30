@@ -243,7 +243,7 @@ export function VolunteerPage() {
     return <InvalidLink />
   }
 
-  const firstName = access.volunteer_name.split(' ')[0]
+  const firstName = access.first_name
 
   const selectPeriod = (start: string) => {
     if (start === period.start) return
@@ -315,6 +315,11 @@ export function VolunteerPage() {
           : "L'enregistrement a échoué. Réessayez."
       setSaveError(message)
       toast.error(message)
+      // La période n'est plus ouverte (ex. page restée ouverte après minuit) :
+      // recharger pour afficher les jours réellement modifiables.
+      if (caught instanceof ApiError && caught.status === 409) {
+        void load()
+      }
     } finally {
       setSaving(false)
     }

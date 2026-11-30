@@ -19,14 +19,20 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+// Chemin exact de la page bénévole : une comparaison stricte évite de traiter
+// `/bidule` comme une page bénévole.
+function isVolunteerPage(pathname: string): boolean {
+  return pathname === '/b' || pathname.startsWith('/b/')
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null)
   const [loading, setLoading] = useState(
-    () => !window.location.pathname.startsWith('/b'),
+    () => !isVolunteerPage(window.location.pathname),
   )
 
   useEffect(() => {
-    if (window.location.pathname.startsWith('/b')) return
+    if (isVolunteerPage(window.location.pathname)) return
     let active = true
     api
       .me()

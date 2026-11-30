@@ -42,6 +42,7 @@ export interface OpeningHours {
 
 export interface VolunteerAccess {
   volunteer_name: string
+  first_name: string
   today: string
   default_site: SiteCode
   sites: SiteWithHours[]
