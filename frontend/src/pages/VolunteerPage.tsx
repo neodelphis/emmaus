@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertCircle,
-  CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -83,8 +82,20 @@ function buildDrafts(
       site: fallbackSite,
     }
 
+    // Une journée complète sur un même site est un seul choix : elle ne doit pas
+    // ouvrir le cadran « autre demi-journée ». Celui-ci n'apparaît que si les deux
+    // demi-journées diffèrent réellement (autre site, ou horaires personnalisés).
+    const sameHalfDays =
+      morning != null &&
+      afternoon != null &&
+      morning.kind === afternoon.kind &&
+      morning.site === afternoon.site &&
+      morning.start === afternoon.start &&
+      morning.end === afternoon.end
+
     const main = morning ?? afternoon ?? unavailable
-    const second = morning && afternoon ? afternoon : undefined
+    const second =
+      morning && afternoon && !sameHalfDays ? afternoon : undefined
     drafts[day.date] = { main, ...(second ? { second } : {}) }
     if (fromSuggestion) suggested.push(day.date)
   }
@@ -381,11 +392,11 @@ export function VolunteerPage() {
       setAccess((current) =>
         current
           ? {
-              ...current,
-              periods: current.periods.map((item) =>
-                item.start === updated.start ? updated : item,
-              ),
-            }
+            ...current,
+            periods: current.periods.map((item) =>
+              item.start === updated.start ? updated : item,
+            ),
+          }
           : current,
       )
       toast.success('Vos disponibilités ont été enregistrées.')
@@ -434,13 +445,7 @@ export function VolunteerPage() {
               Bonjour {firstName}
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-brand-100/80">
-              Indiquez vos disponibilités pour les périodes de service du mardi au samedi.
-              Chaque jour reste modifiable jusqu'à 23 h 59 la veille.
-            </p>
-            <p className="mt-2 text-xs text-brand-200/80">
-              Site par défaut :{' '}
-              {access.sites.find((item) => item.code === access.default_site)?.name ??
-                access.default_site}
+              Indiquez vos disponibilités.
             </p>
           </div>
         </div>
@@ -450,9 +455,6 @@ export function VolunteerPage() {
         <Card className="overflow-visible p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-                Période de service
-              </p>
               <h2 className="mt-0.5 text-lg font-semibold first-letter:uppercase text-stone-900">
                 {formatPeriodRange(period.start, period.end)}
               </h2>
@@ -596,11 +598,21 @@ export function VolunteerPage() {
             <Lock className="h-3.5 w-3.5" aria-hidden />
             Ce lien est personnel, ne le partagez pas.
           </p>
-          <p className="inline-flex items-center gap-1.5">
-            <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-            Les périodes ouvertes à la saisie sont affichées ci-dessus.
-          </p>
         </div>
+
+        <footer className="mt-8 border-t border-stone-200 pb-6 pt-5 text-center text-xs text-stone-500">
+          <p>
+            <a
+              href="https://neodelphis.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-brand-700 underline-offset-2 hover:underline"
+            >
+              Neodelphis
+            </a>
+            {' '}— Studio d'IA sur les Sables d'Olonne
+          </p>
+        </footer>
       </main>
     </div>
   )

@@ -398,7 +398,10 @@ function SecondHalfDay({
     onChange(next)
   }
 
+  // Un jour déjà déclaré « toute la journée » couvre les deux demi-journées :
+  // il ne doit pas proposer d'en ajouter une seconde.
   if (!second) {
+    if (dayDraft.main.kind === 'all_day') return null
     return (
       <div className="mt-3 border-t border-dashed border-stone-200 pt-3">
         <button
