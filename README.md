@@ -89,6 +89,11 @@ persistantes, il faudra introduire des migrations versionnées.
 Les tests nécessitent PostgreSQL (aucun repli SQLite). La base `emmaus_test` est créée
 automatiquement par le service `db` au premier démarrage.
 
+> **Garde-fou.** La suite supprime et recrée les tables de la base visée par
+> `TEST_DATABASE_URL`. `pytest` refuse donc de démarrer (code de sortie non nul) si le nom
+> de la base ne se termine pas par `_test`, afin de ne jamais toucher la base de
+> développement.
+
 ```bash
 # Dans le conteneur API (recommandé)
 docker compose run --rm api sh -c 'TEST_DATABASE_URL="$TEST_DATABASE_URL" pytest'

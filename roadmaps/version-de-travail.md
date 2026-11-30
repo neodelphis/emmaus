@@ -61,7 +61,9 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
    une avant tout déploiement avec données persistantes.
 10. **Base de test.** Les tests d'API utilisent PostgreSQL uniquement, via
     `TEST_DATABASE_URL` et la base `emmaus_test` créée par le script d'initialisation
-    Docker. Aucun repli SQLite.
+    Docker. Aucun repli SQLite. Comme la suite supprime et recrée les tables, `pytest`
+    refuse de démarrer si le nom de la base de `TEST_DATABASE_URL` ne se termine pas par
+    `_test`.
 11. **Port hôte PostgreSQL.** Le port `5433` est exposé côté hôte pour cohabiter avec un
     PostgreSQL local ; l'API utilise `db:5432` dans Compose. Toute modification de port
     devra mettre à jour ce document, le README et les configurations.

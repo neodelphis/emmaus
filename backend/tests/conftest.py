@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from tests.database_guard import ensure_test_database
+
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if not TEST_DATABASE_URL:
     pytest.skip(
@@ -16,6 +18,11 @@ if not TEST_DATABASE_URL:
         "(voir README, section Tests).",
         allow_module_level=True,
     )
+
+try:
+    ensure_test_database(TEST_DATABASE_URL)
+except ValueError as error:
+    raise pytest.UsageError(str(error)) from error
 
 # L'import de app.main construit une application au chargement du module :
 # la configuration doit être disponible avant cet import.
