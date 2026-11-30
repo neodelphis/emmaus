@@ -63,6 +63,35 @@ def test_forgot_password_is_generic_for_unknown_account(client, sent_emails) -> 
     assert sent_emails == []
 
 
+def test_forgot_password_response_does_not_depend_on_email_delivery(
+    client, admin, monkeypatch
+) -> None:
+    """Un SMTP en échec ne change pas la réponse : le temps et le statut ne révèlent
+    pas l'existence du compte. L'envoi est différé en tâche d'arrière-plan."""
+    from app.services.emails import EmailDeliveryError, EmailService
+
+    attempts: list[str] = []
+
+    def failing_send(self, *, to: str, subject: str, text: str) -> None:
+        attempts.append(to)
+        raise EmailDeliveryError("SMTP injoignable")
+
+    monkeypatch.setattr(EmailService, "_send", failing_send)
+
+    known = client.post(
+        "/api/admin/auth/forgot-password", json={"email": admin["email"]}
+    )
+    unknown = client.post(
+        "/api/admin/auth/forgot-password", json={"email": "inconnu@example.com"}
+    )
+
+    # Réponse strictement identique, quel que soit le résultat du SMTP.
+    assert known.status_code == unknown.status_code == 202
+    assert known.json() == unknown.json()
+    # La tâche d'arrière-plan a tenté l'envoi et avalé son erreur, sans casser la réponse.
+    assert attempts == [admin["email"]]
+
+
 def test_password_reset_flow_invalidates_old_sessions(
     client, admin, sent_emails
 ) -> None:

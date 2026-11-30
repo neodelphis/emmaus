@@ -179,6 +179,11 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     partagé entre plusieurs workers ou instances. Seule la connexion est limitée : les
     routes bénévoles s'appuient sur leur jeton de 256 bits, et `/forgot-password` n'a pas
     été ajouté pour ne pas bloquer un utilisateur légitime.
+28. **Envoi des courriels en arrière-plan.** `/api/admin/auth/forgot-password` remet la
+    réponse **avant** d'envoyer le courriel (tâche d'arrière-plan Starlette) : le temps de
+    réponse ne dépend plus du serveur SMTP et ne révèle donc plus si le compte existe.
+    L'envoi du lien bénévole reste synchrone, car l'administration doit être informée
+    immédiatement d'un échec (502).
 
 ## Validation effectuée
 

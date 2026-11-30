@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
+from starlette.responses import JSONResponse
 
 from app.config import Settings
 from app.deps import (
@@ -56,6 +58,17 @@ def _set_session_cookie(response: Response, token: str, settings: Settings) -> N
         samesite="lax",
         path="/",
     )
+
+
+def _send_password_reset_in_background(
+    email_service: EmailService, to: str, link: str
+) -> None:
+    """Envoi différé : aucune erreur ne peut plus être renvoyée au client."""
+    try:
+        email_service.send_password_reset(to=to, link=link)
+    except EmailDeliveryError:
+        # On ne révèle pas l'existence du compte et on ne renvoie pas d'erreur exploitable.
+        logger.warning("Le courriel de réinitialisation n'a pas pu être envoyé.")
 
 
 @router.post("/login", response_model=AdminOut)
@@ -151,7 +164,7 @@ def forgot_password(
     session: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     email_service: EmailService = Depends(get_email_service),
-) -> MessageOut:
+) -> Response:
     admin = session.scalar(
         select(AdminUser).where(AdminUser.email == str(payload.email).lower())
     )
@@ -175,14 +188,18 @@ def forgot_password(
     )
     session.commit()
 
-    try:
-        email_service.send_password_reset(
-            to=admin.email, link=LinkService(settings).reset_url(token)
-        )
-    except EmailDeliveryError:
-        # On ne révèle pas l'existence du compte et on ne renvoie pas d'erreur exploitable.
-        logger.warning("Le courriel de réinitialisation n'a pas pu être envoyé.")
-    return generic
+    # L'envoi part en arrière-plan : le temps de réponse ne doit pas révéler si le
+    # compte existe (un SMTP lent ou injoignable ne devient visible qu'ici).
+    return JSONResponse(
+        status_code=status.HTTP_202_ACCEPTED,
+        content={"message": generic.message},
+        background=BackgroundTask(
+            _send_password_reset_in_background,
+            email_service,
+            admin.email,
+            LinkService(settings).reset_url(token),
+        ),
+    )
 
 
 @router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
