@@ -44,9 +44,11 @@ interface ConfirmState {
   action: () => Promise<void>
 }
 
-function splitFullName(name: string): { first: string; last: string } {
-  const [first, ...rest] = name.trim().split(/\s+/)
-  return { first: first ?? '', last: rest.join(' ') }
+function byLastThenFirstName(left: Volunteer, right: Volunteer): number {
+  return (
+    left.last_name.localeCompare(right.last_name, 'fr') ||
+    left.first_name.localeCompare(right.first_name, 'fr')
+  )
 }
 
 function initials(name: string): string {
@@ -230,13 +232,8 @@ function VolunteerFormModal({
     defaultSite: SiteCode,
   ) => Promise<void>
 }) {
-  const initialNames = splitFullName(initial?.name ?? '')
-  const [firstName, setFirstName] = useState(
-    initial?.first_name ?? initialNames.first,
-  )
-  const [lastName, setLastName] = useState(
-    initial?.last_name ?? initialNames.last,
-  )
+  const [firstName, setFirstName] = useState(initial?.first_name ?? '')
+  const [lastName, setLastName] = useState(initial?.last_name ?? '')
   const [email, setEmail] = useState(initial?.email ?? '')
   const [gender, setGender] = useState<'homme' | 'femme' | ''>(
     initial?.gender ?? '',
@@ -316,19 +313,21 @@ function VolunteerFormModal({
           <Input
             label="Prénom"
             required
-            maxLength={80}
+            maxLength={50}
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
             placeholder="Marie"
+            autoComplete="given-name"
             autoFocus
           />
           <Input
             label="Nom"
             required
-            maxLength={80}
+            maxLength={50}
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
             placeholder="Dupont"
+            autoComplete="family-name"
           />
         </div>
         <Select
@@ -421,14 +420,14 @@ export function AdminVolunteersPage() {
     () =>
       volunteers
         .filter((volunteer) => volunteer.is_active)
-        .sort((left, right) => left.name.localeCompare(right.name, 'fr')),
+        .sort(byLastThenFirstName),
     [volunteers],
   )
   const inactive = useMemo(
     () =>
       volunteers
         .filter((volunteer) => !volunteer.is_active)
-        .sort((left, right) => left.name.localeCompare(right.name, 'fr')),
+        .sort(byLastThenFirstName),
     [volunteers],
   )
 
@@ -582,10 +581,8 @@ export function AdminVolunteersPage() {
     gender: 'homme' | 'femme',
     defaultSite: SiteCode,
   ) => {
-    const fullName = `${firstName} ${lastName}`
     if (form?.mode === 'edit') {
       await api.updateVolunteer(form.volunteer.id, {
-        name: fullName,
         first_name: firstName,
         last_name: lastName,
         email: email || null,
@@ -598,7 +595,6 @@ export function AdminVolunteersPage() {
       return
     }
     const created = await api.createVolunteer({
-      name: fullName,
       first_name: firstName,
       last_name: lastName,
       email: email || null,

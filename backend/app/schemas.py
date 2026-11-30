@@ -4,7 +4,23 @@ from datetime import date, datetime, time
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    field_validator,
+)
+
+from app.models import VOLUNTEER_NAME_MAX_LENGTH
+
+# Prénom ou nom de famille d'un bénévole : obligatoire, sans espaces superflus.
+VolunteerName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=VOLUNTEER_NAME_MAX_LENGTH),
+]
 
 TimeOfDay = Annotated[time, PlainSerializer(lambda value: value.strftime("%H:%M"))]
 
@@ -135,47 +151,27 @@ class PeriodSaveIn(BaseModel):
 
 
 class VolunteerCreateIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    first_name: str | None = Field(default=None, max_length=80)
-    last_name: str | None = Field(default=None, max_length=80)
+    first_name: VolunteerName
+    last_name: VolunteerName
     email: EmailStr | None = None
     gender: Literal["homme", "femme"] | None = None
     default_site: SiteCode | None = None
 
-    @field_validator("name")
-    @classmethod
-    def _strip_name(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Le nom est obligatoire.")
-        return value
-
 
 class VolunteerUpdateIn(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    first_name: str | None = Field(default=None, max_length=80)
-    last_name: str | None = Field(default=None, max_length=80)
+    first_name: VolunteerName | None = None
+    last_name: VolunteerName | None = None
     email: EmailStr | None = None
     gender: Literal["homme", "femme"] | None = None
     default_site: SiteCode | None = None
     is_active: bool | None = None
 
-    @field_validator("name")
-    @classmethod
-    def _strip_name(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = value.strip()
-        if not value:
-            raise ValueError("Le nom est obligatoire.")
-        return value
-
 
 class VolunteerOut(BaseModel):
     id: UUID
     name: str
-    first_name: str | None = None
-    last_name: str | None = None
+    first_name: str
+    last_name: str
     email: EmailStr | None
     gender: Literal["homme", "femme"] | None = None
     default_site: SiteCode | None = None

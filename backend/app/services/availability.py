@@ -321,7 +321,9 @@ def build_week_view(
     ensure_known_site(site)
     starts = admin_period_options(today)
 
-    query = select(Volunteer).order_by(Volunteer.name.asc(), Volunteer.created_at.asc())
+    query = select(Volunteer).order_by(
+        Volunteer.last_name.asc(), Volunteer.first_name.asc(), Volunteer.created_at.asc()
+    )
     if not include_inactive:
         query = query.where(Volunteer.is_active.is_(True))
     volunteers = session.scalars(query).all()

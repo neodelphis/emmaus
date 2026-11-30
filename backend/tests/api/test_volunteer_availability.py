@@ -176,7 +176,7 @@ def test_submitted_empty_period_differs_from_unanswered(client, volunteer) -> No
     assert response.json()["submitted"] is True
 
     second = client.post(
-        "/api/admin/volunteers", json={"name": "Sans réponse"}
+        "/api/admin/volunteers", json={"first_name": "Sans", "last_name": "Réponse"}
     ).json()
 
     week = client.get("/api/admin/week?period_start=2026-11-24").json()
@@ -315,7 +315,7 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
 
 def test_volunteer_cannot_access_another_volunteer_data(client, volunteer) -> None:
     second = client.post(
-        "/api/admin/volunteers", json={"name": "Autre Personne"}
+        "/api/admin/volunteers", json={"first_name": "Autre", "last_name": "Personne"}
     ).json()
     payload = client.get(
         "/api/volunteer", headers=volunteer_headers(second["link"].split("#", 1)[1])

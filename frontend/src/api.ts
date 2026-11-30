@@ -140,9 +140,8 @@ export const api = {
     return request<Volunteer[]>('/api/admin/volunteers')
   },
   createVolunteer(payload: {
-    name: string
-    first_name?: string
-    last_name?: string
+    first_name: string
+    last_name: string
     email?: string | null
     gender?: 'homme' | 'femme'
     default_site?: SiteCode

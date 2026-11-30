@@ -75,6 +75,13 @@ Le schéma est créé automatiquement au démarrage de l'API (`create_all`). La 
 contient pas encore de migration Alembic : avant un déploiement avec des données
 persistantes, il faudra introduire des migrations versionnées.
 
+> **Changement de schéma — bénévoles.** La colonne `volunteers.name` a été supprimée au
+> profit de `first_name` et `last_name` (obligatoires, 50 caractères). Aucune migration
+> n'est fournie : une base créée avant ce changement doit être recréée
+> (`docker compose down -v`, puis `docker compose up -d --build` et `seed_demo.py`). Sur
+> le staging, supprimer le volume PostgreSQL `emmaus_staging_postgres_data` avant le
+> déploiement, puis relancer le seed si des données de démonstration sont souhaitées.
+
 ## Commandes de validation
 
 ### Backend
@@ -220,8 +227,10 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
   automatiquement administrateur principal ; les suivants reçoivent le rôle choisi.
 - Le genre des bénévoles est renseigné dans le formulaire d'administration et stocké sur
   la fiche. Les fiches existantes sans genre portent le badge « Genre à renseigner ».
-- Le prénom et le nom sont saisis séparément dans la fiche bénévole ; le nom complet est
-  utilisé dans les plannings, les liens et les courriels.
+- Le prénom et le nom des bénévoles sont deux colonnes distinctes, obligatoires et limitées
+  à 50 caractères chacune (validées par l'API et la base) ; le nom complet « Prénom Nom »
+  est calculé pour les plannings, les liens et les courriels. Les listes sont triées par nom
+  de famille puis prénom.
 - Dans l’espace personnel, chaque jour modifiable affiche en haut à droite le choix du
   site, présélectionné sur le site par défaut du bénévole, même si la journée est encore
   marquée « Indisponible ».

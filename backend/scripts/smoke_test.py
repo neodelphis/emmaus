@@ -111,7 +111,7 @@ def main() -> int:
         print(f"2. Création du bénévole de test ({email})…")
         _, volunteer = client.post(
             f"{API_URL}/api/admin/volunteers",
-            {"name": f"Test Fumée {suffix}", "email": email},
+            {"first_name": "Test", "last_name": f"Fumée {suffix}", "email": email},
         )
         volunteer_id = volunteer["id"]
         token = volunteer["link"].split("#", 1)[1]

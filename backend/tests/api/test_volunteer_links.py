@@ -3,9 +3,11 @@ from __future__ import annotations
 from tests.conftest import volunteer_headers
 
 
-def _create(client, name: str, email: str | None = None):
+def _create(client, full_name: str, email: str | None = None):
+    first_name, _, last_name = full_name.partition(" ")
     response = client.post(
-        "/api/admin/volunteers", json={"name": name, "email": email}
+        "/api/admin/volunteers",
+        json={"first_name": first_name, "last_name": last_name, "email": email},
     )
     assert response.status_code == 201, response.text
     data = response.json()
@@ -153,6 +155,6 @@ def test_delete_volunteer_removes_link_and_answers(client, admin) -> None:
 
 
 def test_first_volunteer_created_has_unique_token(client, admin) -> None:
-    first = _create(client, "Premier")
-    second = _create(client, "Second")
+    first = _create(client, "Premier Bénévole")
+    second = _create(client, "Second Bénévole")
     assert first["token"] != second["token"]
