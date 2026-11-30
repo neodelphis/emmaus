@@ -40,9 +40,10 @@ en fin de document et ne demandent plus d'action.
 - [ ] **Énumération de comptes par le temps de réponse** sur `forgot-password` : l'envoi SMTP
       est **synchrone** (`routers/admin_auth.py`) et n'a lieu que si le compte existe (jusqu'à
       5 s de différence). Aucun `BackgroundTasks` dans le backend : déporter l'envoi.
-- [ ] **SMTP sans STARTTLS** (`services/emails.py`) : `smtp.login()` est appelé sans
-      `starttls()`. Sur le port 587, l'authentification échoue ou transite en clair. Appeler
-      `starttls()` quand `smtp_use_ssl` est faux et que le serveur l'annonce.
+- [ ] **SMTP sans STARTTLS** — **corrigé** (branche `fix/smtp-starttls`) : `starttls()` est
+      négocié automatiquement avant `login()` quand le serveur l'annonce, et une
+      authentification sans chiffrement disponible est refusée. Le staging, lui, utilisait
+      déjà SMTPS sur le port 465 : le défaut était latent, pas actif.
 - [ ] **Une seule `SECRET_KEY`** pour la signature JWT et le chiffrement des liens : une
       rotation casse tous les liens renvoyables. Prévoir des clés dérivées distinctes.
 - [ ] **Pas de HSTS** dans nginx (à vérifier côté Traefik) et `/api/docs` reste exposé en

@@ -45,10 +45,25 @@ class EmailService:
                 )
 
             with smtp_client as smtp:
+                secure_channel = self.settings.smtp_use_ssl
+                if not secure_channel and smtp.has_extn("starttls"):
+                    # UPGRADE vers TLS sur un port en clair (587 par exemple) avant toute
+                    # authentification : les identifiants ne doivent jamais partir en clair.
+                    smtp.starttls(context=ssl.create_default_context())
+                    smtp.ehlo()
+                    secure_channel = True
+
                 if self.settings.smtp_username or self.settings.smtp_password:
                     if not self.settings.smtp_username or not self.settings.smtp_password:
                         raise EmailDeliveryError(
                             "SMTP_USERNAME et SMTP_PASSWORD doivent être définis ensemble."
+                        )
+                    if not secure_channel:
+                        # Pas de SMTPS ni de STARTTLS : refuser plutôt que d'envoyer le
+                        # mot de passe en clair sur le réseau.
+                        raise EmailDeliveryError(
+                            "Le serveur SMTP n'offre pas de chiffrement : "
+                            "activation de SMTP_USE_SSL ou d'un port STARTTLS requise."
                         )
                     smtp.login(
                         self.settings.smtp_username,

@@ -163,6 +163,13 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     il rend la règle « ne jamais fusionner sans vérifications » effective avant la
     fusion. Les doublons assumés sont possibles : une PR puis le push de fusion relancent
     les deux workflows, ce qui reste préférable à une vérification après coup.
+26. **Chiffrement SMTP.** Deux modes sont pris en charge : SMTPS (`SMTP_USE_SSL=true`,
+    port 465, utilisé en staging) et STARTTLS sur un port en clair (587), négocié
+    automatiquement avant toute authentification si le serveur l'annonce. Une
+    authentification sans chiffrement disponible est **refusée** (`EmailDeliveryError`
+    journalisée, aucun envoi) : les identifiants ne transitent jamais en clair. MailHog
+    n'annonce pas STARTTLS et n'exige pas d'identifiants : le développement local reste
+    inchangé.
 
 ## Validation effectuée
 
