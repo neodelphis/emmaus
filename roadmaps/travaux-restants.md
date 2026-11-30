@@ -26,10 +26,17 @@ Dernière mise à jour : 30/11/2026.
 
 ### 1. Vérifier la correction des défauts d'interface en navigateur
 
-**Origine :** corrections du 30/11/2026.
-**À faire :** ouvrir la page bénévole (mobile et bureau), vérifier le prénom affiché pour un
-prénom composé, et simuler un 409 (page ouverte après minuit) pour confirmer le rechargement.
-Ces corrections sont couvertes côté API, mais pas visuellement.
+**Fait le 30/11/2026** dans Chrome (pile Docker reconstruite) :
+
+- Prénom composé : un bénévole « Jean-Pierre De La Roche » affiche bien
+  « Bonjour Jean-Pierre » (titre de l'onglet : nom complet).
+- `/bidule` n'est plus traité comme une page bénévole : l'application appelle
+  `/api/admin/auth/me` (401) au lieu de sauter la vérification de session.
+- Après un 409 forcé sur la sauvegarde, la page recharge ses données (3 `GET
+  /api/volunteer`) et affiche le message d'erreur une seule fois.
+
+Reste à confirmer : le rendu sur un vrai appareil mobile (les tests ont été faits en
+fenêtre de bureau).
 
 ## Priorité moyenne
 
