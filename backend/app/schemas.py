@@ -14,6 +14,7 @@ from pydantic import (
     field_validator,
 )
 
+from app.config import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 from app.models import VOLUNTEER_NAME_MAX_LENGTH
 
 # Prénom ou nom de famille d'un bénévole : obligatoire, sans espaces superflus.
@@ -61,12 +62,12 @@ class ForgotPasswordIn(BaseModel):
 
 class ResetPasswordIn(BaseModel):
     token: str = Field(min_length=10, max_length=256)
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 class CreateAdminIn(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
     gender: Literal["homme", "femme"]
     role: AdminRole = "admin"
     first_name: str | None = Field(default=None, max_length=80)

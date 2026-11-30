@@ -61,7 +61,9 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
    une avant tout déploiement avec données persistantes.
 10. **Base de test.** Les tests d'API utilisent PostgreSQL uniquement, via
     `TEST_DATABASE_URL` et la base `emmaus_test` créée par le script d'initialisation
-    Docker. Aucun repli SQLite.
+    Docker. Aucun repli SQLite. Comme la suite supprime et recrée les tables, `pytest`
+    refuse de démarrer si le nom de la base de `TEST_DATABASE_URL` ne se termine pas par
+    `_test`.
 11. **Port hôte PostgreSQL.** Le port `5433` est exposé côté hôte pour cohabiter avec un
     PostgreSQL local ; l'API utilise `db:5432` dans Compose. Toute modification de port
     devra mettre à jour ce document, le README et les configurations.
@@ -145,6 +147,15 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Le filtre d'inclusion des bénévoles désactivés a été
     retiré : seuls les bénévoles actifs apparaissent dans le planning.
+23. **Mot de passe administrateur.** La longueur minimale est fixée à **12 caractères**
+    par une constante unique (`PASSWORD_MIN_LENGTH`), appliquée au compte initial
+    (`ADMIN_PASSWORD`), à la création d'un compte et à la réinitialisation. Il n'existe
+    plus de réglage d'environnement pour la modifier.
+24. **Sauvegardes concurrentes.** Les enregistrements de période d'un même bénévole sont
+    sérialisés par un verrou de ligne PostgreSQL (`SELECT … FOR UPDATE` sur le bénévole) :
+    deux requêtes simultanées (double clic, deux appareils) ne violent plus les
+    contraintes d'unicité ; la seconde attend puis met à jour la réponse, le dernier
+    enregistrement l'emporte.
 
 ## Validation effectuée
 

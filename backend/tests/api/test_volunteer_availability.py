@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import threading
 from datetime import UTC, date, datetime, time, timedelta
+from uuid import UUID
 
-from app.models import AvailabilityResponse, DayAvailability
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import AvailabilityResponse, DayAvailability, Volunteer
 from tests.conftest import set_today, volunteer_headers
 
 
@@ -335,3 +340,31 @@ def test_saturday_hides_current_period(client, volunteer) -> None:
         "2026-12-08",
         "2026-12-15",
     ]
+
+
+def test_period_save_waits_for_the_volunteer_lock(client, volunteer, engine) -> None:
+    """Deux sauvegardes d'un même bénévole sont sérialisées, sans erreur d'unicité."""
+    result: dict = {}
+
+    def save() -> None:
+        result["response"] = client.put(
+            "/api/volunteer/periods/2026-11-24",
+            headers=volunteer_headers(volunteer["token"]),
+            json={"days": [{"date": "2026-11-24", "kind": "all_day"}]},
+        )
+
+    with Session(engine) as other_transaction:
+        other_transaction.execute(
+            select(Volunteer.id)
+            .where(Volunteer.id == UUID(volunteer["id"]))
+            .with_for_update()
+        )
+        thread = threading.Thread(target=save)
+        thread.start()
+        thread.join(timeout=1)
+        assert thread.is_alive(), "La sauvegarde aurait dû attendre le verrou du bénévole."
+        other_transaction.commit()
+
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert result["response"].status_code == 200, result["response"].text

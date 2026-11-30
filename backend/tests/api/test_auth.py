@@ -117,11 +117,36 @@ def test_create_administrator_and_duplicate(client, admin) -> None:
 
 
 def test_create_administrator_requires_strong_password(client, admin) -> None:
-    response = client.post(
-        "/api/admin/auth/administrators",
-        json={"email": "faible@emmaus.fr", "password": "court", "gender": "homme"},
+    def create(password: str):
+        return client.post(
+            "/api/admin/auth/administrators",
+            json={"email": "faible@emmaus.fr", "password": password, "gender": "homme"},
+        )
+
+    assert create("court").status_code == 422
+    assert create("a" * 11).status_code == 422
+    assert create("a" * 12).status_code == 201
+
+
+def test_password_reset_requires_twelve_characters(
+    client, admin, sent_emails
+) -> None:
+    client.post("/api/admin/auth/forgot-password", json={"email": admin["email"]})
+    match = re.search(r"/admin/reinitialiser#([A-Za-z0-9_-]+)", sent_emails[-1]["text"])
+    assert match is not None
+    token = match.group(1)
+
+    too_short = client.post(
+        "/api/admin/auth/reset-password",
+        json={"token": token, "password": "a" * 11},
     )
-    assert response.status_code == 422
+    assert too_short.status_code == 422
+
+    accepted = client.post(
+        "/api/admin/auth/reset-password",
+        json={"token": token, "password": "a" * 12},
+    )
+    assert accepted.status_code == 204
 
 
 def test_create_administrator_requires_gender(client, admin) -> None:

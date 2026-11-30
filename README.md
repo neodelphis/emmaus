@@ -89,6 +89,11 @@ persistantes, il faudra introduire des migrations versionnées.
 Les tests nécessitent PostgreSQL (aucun repli SQLite). La base `emmaus_test` est créée
 automatiquement par le service `db` au premier démarrage.
 
+> **Garde-fou.** La suite supprime et recrée les tables de la base visée par
+> `TEST_DATABASE_URL`. `pytest` refuse donc de démarrer (code de sortie non nul) si le nom
+> de la base ne se termine pas par `_test`, afin de ne jamais toucher la base de
+> développement.
+
 ```bash
 # Dans le conteneur API (recommandé)
 docker compose run --rm api sh -c 'TEST_DATABASE_URL="$TEST_DATABASE_URL" pytest'
@@ -202,6 +207,9 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
   lien devient invalide).
 - Désactivation : historique conservé, accès au lien refusé. Suppression définitive :
   bénévole, lien et réponses supprimés en cascade.
+- Les enregistrements de période d'un même bénévole sont sérialisés (verrou de ligne
+  PostgreSQL) : deux sauvegardes simultanées ne provoquent pas d'erreur, la dernière
+  l'emporte.
 - Repas de midi (12:30–13:30) : les bénévoles disponibles toute la journée y sont inscrits
   par défaut. L'administration peut les retirer avec confirmation et les réinscrire ; les
   bénévoles ayant seulement un créneau ne sont pas inscrits automatiquement. Un retrait
@@ -211,7 +219,8 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
 ## Sécurité et données
 
 - Aucun secret n'est versionné ; `.env` est ignoré par Git.
-- Mots de passe administrateurs hachés avec Argon2 ; sessions signées (JWT HS256) dans un
+- Mots de passe administrateurs hachés avec Argon2 et de 12 caractères minimum (compte
+  initial, création de compte et réinitialisation) ; sessions signées (JWT HS256) dans un
   cookie `HttpOnly`, `SameSite=Lax`, invalidées par une réinitialisation de mot de passe.
 - Jetons de lien générés avec `secrets.token_urlsafe(32)` (256 bits), stockés sous forme
   d'empreinte SHA-256 et chiffrés (Fernet dérivé de `SECRET_KEY`) pour permettre le renvoi.

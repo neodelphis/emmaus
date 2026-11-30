@@ -235,6 +235,12 @@ def save_period(
     validate_period_start(period_start)
     ensure_visible_period(period_start, today)
 
+    # Sérialise les sauvegardes d'un même bénévole : deux requêtes simultanées ne
+    # peuvent plus créer deux fois la même réponse (contraintes d'unicité).
+    session.execute(
+        select(Volunteer.id).where(Volunteer.id == volunteer.id).with_for_update()
+    )
+
     expected_days = period_days(period_start)
     seen: set[date] = set()
     for item in payload.days:
