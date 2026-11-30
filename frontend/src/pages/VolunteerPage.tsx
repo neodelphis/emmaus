@@ -580,7 +580,7 @@ export function VolunteerPage() {
             >
               Neodelphis
             </a>
-            {' '}— Studio d'IA sur les Sables d'Olonne
+            {' '}— Studio d'ingénierie en IA
           </p>
         </footer>
       </main>

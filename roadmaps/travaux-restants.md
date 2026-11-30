@@ -51,13 +51,12 @@ clavier virtuel).
 ### 1bis. Deux créneaux par jour (matin et après-midi)
 
 **Origine :** besoin exprimé par le demandeur le 30/11/2026.
-**Spécification :** [spec-deux-creneaux.md](spec-deux-creneaux.md) — décisions validées.
-**Backend : fait** (colonne `half_day`, migration idempotente, API par demi-journée,
-propositions et planning adaptés, 141 tests verts).
-**Reste :** frontend bénévole **à concevoir conjointement** (prochaine étape), puis refonte
-visuelle du planning d'administration.
-**Note :** la ligne d'AGENTS.md décrivant l'interface en trois colonnes est encore celle de
-l'ancien modèle (un jour atomique) ; elle sera réécrite avec le frontend.
+**Décisions :** points 30 à 34 de [version-de-travail.md](version-de-travail.md).
+**Backend et interface bénévole : faits** (colonne `half_day`, migration idempotente, API
+par demi-journée, propositions et planning adaptés, seconde demi-journée à la demande).
+**Reste :** refonte visuelle du **planning d'administration**, qui affiche encore un statut
+par jour alors que les données sont par demi-journée. Travail à prévoir plus tard, avec le
+demandeur.
 
 ## Priorité moyenne
 
@@ -67,7 +66,7 @@ l'ancien modèle (un jour atomique) ; elle sera réécrite avec le frontend.
 **Décision (30/11/2026) :** le planning est filtré par site et ce sont les bénévoles qui
 choisissent leur site et leur créneau. Un bénévole disponible sur l'autre site ne doit pas
 apparaître : aucune indication « sur l'autre site » n'est ajoutée. Règle consignée dans
-AGENTS.md et dans [spec-deux-creneaux.md](spec-deux-creneaux.md).
+AGENTS.md et au point 31 de [version-de-travail.md](version-de-travail.md).
 
 ### 3. Cas produit : administrateurs
 
