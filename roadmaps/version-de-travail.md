@@ -149,6 +149,11 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     par une constante unique (`PASSWORD_MIN_LENGTH`), appliquée au compte initial
     (`ADMIN_PASSWORD`), à la création d'un compte et à la réinitialisation. Il n'existe
     plus de réglage d'environnement pour la modifier.
+24. **Sauvegardes concurrentes.** Les enregistrements de période d'un même bénévole sont
+    sérialisés par un verrou de ligne PostgreSQL (`SELECT … FOR UPDATE` sur le bénévole) :
+    deux requêtes simultanées (double clic, deux appareils) ne violent plus les
+    contraintes d'unicité ; la seconde attend puis met à jour la réponse, le dernier
+    enregistrement l'emporte.
 
 ## Validation effectuée
 
