@@ -108,11 +108,18 @@ class OpeningHoursUpdateIn(BaseModel):
         return value
 
 
-class DayAnswerOut(BaseModel):
+class HalfDayAnswerOut(BaseModel):
     kind: Literal["all_day", "slot"]
     start: TimeOfDay | None = None
     end: TimeOfDay | None = None
     site: SiteCode | None = None
+
+
+class DayAnswerOut(BaseModel):
+    """Réponses des deux demi-journées ; `None` signifie indisponible."""
+
+    matin: HalfDayAnswerOut | None = None
+    apres_midi: HalfDayAnswerOut | None = None
 
 
 class DayViewOut(BaseModel):
@@ -141,12 +148,19 @@ class VolunteerAccessOut(BaseModel):
     periods: list[PeriodViewOut]
 
 
-class DaySaveIn(BaseModel):
-    date: date
+class HalfDaySaveIn(BaseModel):
+    """Réponse d'une demi-journée. Absente du jour = demi-journée indisponible."""
+
     kind: Literal["unavailable", "all_day", "slot"]
     start: time | None = None
     end: time | None = None
     site: SiteCode | None = None
+
+
+class DaySaveIn(BaseModel):
+    date: date
+    matin: HalfDaySaveIn | None = None
+    apres_midi: HalfDaySaveIn | None = None
 
 
 class PeriodSaveIn(BaseModel):

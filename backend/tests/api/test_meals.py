@@ -16,7 +16,7 @@ def test_meal_is_included_by_default_and_can_be_toggled(client, volunteer) -> No
     response = client.put(
         "/api/volunteer/periods/2026-11-24",
         headers=headers,
-        json={"days": [{"date": "2026-11-24", "kind": "all_day"}]},
+        json={"days": [{"date": "2026-11-24", **FULL_DAY}]},
     )
     assert response.status_code == 200
 
@@ -54,7 +54,10 @@ def test_meal_exclusion_requires_an_all_day_availability(client, volunteer) -> N
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-25", "kind": "slot", "start": "09:00", "end": "12:00"}
+                {
+                    "date": "2026-11-25",
+                    "matin": {"kind": "slot", "start": "09:00", "end": "12:00"},
+                }
             ]
         },
     )
@@ -84,6 +87,13 @@ def test_meal_endpoints_require_authentication(client) -> None:
     assert response.status_code == 401
 
 
+# « Toute la journée » = les deux demi-journées remplies sur le même site.
+FULL_DAY = {
+    "matin": {"kind": "all_day"},
+    "apres_midi": {"kind": "all_day"},
+}
+
+
 def _save_day(client, token: str, **day) -> None:
     response = client.put(
         "/api/volunteer/periods/2026-11-24",
@@ -101,23 +111,23 @@ def _exclude(client, volunteer_id: str) -> None:
 
 
 def test_meal_exclusion_is_kept_when_all_day_is_saved_again(client, volunteer) -> None:
-    _save_day(client, volunteer["token"], kind="all_day")
+    _save_day(client, volunteer["token"], **FULL_DAY)
     _exclude(client, volunteer["id"])
 
-    _save_day(client, volunteer["token"], kind="all_day")
+    _save_day(client, volunteer["token"], **FULL_DAY)
     assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is True
 
 
 def test_meal_exclusion_is_reset_when_the_day_type_changes(client, volunteer) -> None:
     for other in (
-        {"kind": "slot", "start": "09:00", "end": "12:00"},
-        {"kind": "unavailable"},
+        {"matin": {"kind": "slot", "start": "09:00", "end": "12:00"}},
+        {"matin": {"kind": "unavailable"}, "apres_midi": {"kind": "unavailable"}},
     ):
-        _save_day(client, volunteer["token"], kind="all_day")
+        _save_day(client, volunteer["token"], **FULL_DAY)
         _exclude(client, volunteer["id"])
 
         _save_day(client, volunteer["token"], **other)
-        _save_day(client, volunteer["token"], kind="all_day")
+        _save_day(client, volunteer["token"], **FULL_DAY)
 
         day = _week_day(client, volunteer["id"], "2026-11-24")
         assert day["status"] == "all_day"
@@ -125,9 +135,15 @@ def test_meal_exclusion_is_reset_when_the_day_type_changes(client, volunteer) ->
 
 
 def test_meal_exclusion_is_reset_when_the_site_changes(client, volunteer) -> None:
-    _save_day(client, volunteer["token"], kind="all_day", site="vaire")
+    _save_day(client, volunteer["token"], **FULL_DAY)
     _exclude(client, volunteer["id"])
 
-    _save_day(client, volunteer["token"], kind="all_day", site="les-essarts")
-    _save_day(client, volunteer["token"], kind="all_day", site="vaire")
+    # Le matin change de site : la journée n'est plus tenue sur un seul site.
+    _save_day(
+        client,
+        volunteer["token"],
+        matin={"kind": "all_day", "site": "les-essarts"},
+        apres_midi={"kind": "all_day", "site": "vaire"},
+    )
+    _save_day(client, volunteer["token"], **FULL_DAY)
     assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is False

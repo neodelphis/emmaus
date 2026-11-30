@@ -52,8 +52,10 @@ clavier virtuel).
 
 **Origine :** besoin exprimé par le demandeur le 30/11/2026.
 **Spécification :** [spec-deux-creneaux.md](spec-deux-creneaux.md) — décisions validées.
-**Reste :** backend (modèle, contraintes, API, propositions, tests), puis frontend bénévole
-**à concevoir conjointement**, puis planning d'administration.
+**Backend : fait** (colonne `half_day`, migration idempotente, API par demi-journée,
+propositions et planning adaptés, 141 tests verts).
+**Reste :** frontend bénévole **à concevoir conjointement** (prochaine étape), puis refonte
+visuelle du planning d'administration.
 **Note :** la ligne d'AGENTS.md décrivant l'interface en trois colonnes est encore celle de
 l'ancien modèle (un jour atomique) ; elle sera réécrite avec le frontend.
 

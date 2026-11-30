@@ -1,13 +1,20 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from uuid import UUID
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import utcnow
-from app.domain.availability import TimeWindow, validate_day_answer
+from app.domain.availability import (
+    HALF_DAY_AFTERNOON,
+    HALF_DAY_MORNING,
+    HALF_DAYS,
+    TimeWindow,
+    meal_is_allowed,
+    validate_half_day_answer,
+)
 from app.domain.errors import DomainError
 from app.domain.periods import (
     WEEKDAY_LABELS,
@@ -31,8 +38,8 @@ from app.models import (
 )
 from app.schemas import (
     DayAnswerOut,
-    DaySaveIn,
     DayViewOut,
+    HalfDayAnswerOut,
     OpeningHoursOut,
     PeriodOptionOut,
     PeriodSaveIn,
@@ -99,7 +106,7 @@ def load_visible_responses(
 
 def load_history(
     session: Session, volunteer_id: UUID, today: date
-) -> dict[int, list[HistoryDay]]:
+) -> dict[tuple[int, str], list[HistoryDay]]:
     """Quatre dernières périodes achevées renseignées, par jour de la semaine."""
     # Le samedi de la période doit être strictement antérieur à aujourd'hui.
     last_start = today - timedelta(days=4)
@@ -114,12 +121,17 @@ def load_history(
         .options(selectinload(AvailabilityResponse.days))
     ).all()
 
-    history: dict[int, list[HistoryDay]] = {weekday: [] for weekday in WEEKDAY_LABELS}
+    # Une entrée par demi-journée : les propositions sont calculées séparément pour
+    # le matin et l'après-midi.
+    history: dict[tuple[int, str], list[HistoryDay]] = {
+        (weekday, half_day): [] for weekday in WEEKDAY_LABELS for half_day in HALF_DAYS
+    }
     for response in responses:
         for day in response.days:
-            if day.weekday not in history:
+            key = (day.weekday, day.half_day)
+            if key not in history:
                 continue
-            history[day.weekday].append(
+            history[key].append(
                 HistoryDay(
                     kind=day.kind,
                     start=day.start_time,
@@ -131,11 +143,23 @@ def load_history(
     return history
 
 
-def _answer_out(day: DayAvailability, default_site: str) -> DayAnswerOut:
+def _suggestion_out(suggested) -> HalfDayAnswerOut | None:
+    if suggested is None:
+        return None
+    return HalfDayAnswerOut(
+        kind=suggested.kind, start=suggested.start, end=suggested.end
+    )
+
+
+def _half_day_answer_out(
+    day: DayAvailability | None, default_site: str
+) -> HalfDayAnswerOut | None:
+    if day is None:
+        return None
     site = day.site or default_site
     if site not in {info.code for info in SITES}:
         site = DEFAULT_SITE
-    return DayAnswerOut(
+    return HalfDayAnswerOut(
         kind=day.kind,
         start=day.start_time,
         end=day.end_time,
@@ -148,28 +172,41 @@ def build_period_view(
     period_start: date,
     response: AvailabilityResponse | None,
     today: date,
-    history: dict[int, list[HistoryDay]],
+    history: dict[tuple[int, str], list[HistoryDay]],
     with_suggestions: bool,
     default_site: str,
 ) -> PeriodViewOut:
-    day_rows = {row.day_date: row for row in response.days} if response else {}
+    rows = (
+        {(row.day_date, row.half_day): row for row in response.days} if response else {}
+    )
     days: list[DayViewOut] = []
     for day_date in period_days(period_start):
         weekday = day_date.weekday()
-        row = day_rows.get(day_date)
+        answer = None
+        row_morning = rows.get((day_date, HALF_DAY_MORNING))
+        row_afternoon = rows.get((day_date, HALF_DAY_AFTERNOON))
+        if row_morning is not None or row_afternoon is not None:
+            answer = DayAnswerOut(
+                matin=_half_day_answer_out(row_morning, default_site),
+                apres_midi=_half_day_answer_out(row_afternoon, default_site),
+            )
         suggestion = None
         if with_suggestions and response is None:
-            suggested = suggest_day(history.get(weekday, []))
-            if suggested is not None:
+            suggested_morning = suggest_day(history.get((weekday, HALF_DAY_MORNING), []))
+            suggested_afternoon = suggest_day(
+                history.get((weekday, HALF_DAY_AFTERNOON), [])
+            )
+            if suggested_morning is not None or suggested_afternoon is not None:
                 suggestion = DayAnswerOut(
-                    kind=suggested.kind, start=suggested.start, end=suggested.end
+                    matin=_suggestion_out(suggested_morning),
+                    apres_midi=_suggestion_out(suggested_afternoon),
                 )
         days.append(
             DayViewOut(
                 date=day_date,
                 weekday=weekday,
                 editable=is_day_editable(day_date, today),
-                answer=_answer_out(row, default_site) if row else None,
+                answer=answer,
                 suggestion=suggestion,
             )
         )
@@ -260,18 +297,30 @@ def save_period(
     site_hours = {
         site.code: load_opening_hours(session, site.code) for site in SITES
     }
-    normalized: list[tuple[DaySaveIn, str | None]] = []
+
+    # Chaque demi-journée est validée séparément, puis normalisée (site retenu).
+    normalized: dict[tuple[date, str], tuple[str, time | None, time | None, str | None]] = {}
     for item in payload.days:
-        site = None
-        if item.kind != "unavailable":
-            site = ensure_known_site(item.site or default_site)
-        validate_day_answer(
-            kind=item.kind,
-            start=item.start,
-            end=item.end,
-            window=window_for(site_hours[site], item.date.weekday()) if site else None,
-        )
-        normalized.append((item, site))
+        for half_day in HALF_DAYS:
+            answer = getattr(item, half_day)
+            if answer is None:
+                continue
+            site = None
+            if answer.kind != "unavailable":
+                site = ensure_known_site(answer.site or default_site)
+            validate_half_day_answer(
+                half_day=half_day,
+                kind=answer.kind,
+                start=answer.start,
+                end=answer.end,
+                window=window_for(site_hours[site], item.date.weekday()) if site else None,
+            )
+            normalized[(item.date, half_day)] = (
+                answer.kind,
+                answer.start,
+                answer.end,
+                site,
+            )
 
     response = session.scalar(
         select(AvailabilityResponse).where(
@@ -288,37 +337,46 @@ def save_period(
         session.add(response)
         session.flush()
 
-    existing = {day.day_date: day for day in response.days}
-    stale_meal_days: list[date] = []
-    for item, site in normalized:
-        row = existing.get(item.date)
-        # Le retrait du repas décidé par l'administration ne survit qu'à un
-        # réenregistrement « toute la journée » sur le même site.
-        keeps_meal_choice = (
-            row is not None
-            and row.kind == "all_day"
-            and item.kind == "all_day"
-            and (row.site or DEFAULT_SITE) == site
+    existing = {(day.day_date, day.half_day): day for day in response.days}
+    stale_days: list[date] = []
+    for item in payload.days:
+        kinds = {
+            half_day: normalized.get((item.date, half_day), ("unavailable", None, None, None))
+            for half_day in HALF_DAYS
+        }
+        both_present = all(
+            kinds[half_day][0] != "unavailable" for half_day in HALF_DAYS
         )
-        if not keeps_meal_choice:
-            stale_meal_days.append(item.date)
-        if item.kind == "unavailable":
-            if row is not None:
-                session.delete(row)
-            continue
-        if row is None:
-            row = DayAvailability(response_id=response.id, day_date=item.date, kind=item.kind)
-            session.add(row)
-        row.kind = item.kind
-        row.start_time = item.start if item.kind == "slot" else None
-        row.end_time = item.end if item.kind == "slot" else None
-        row.site = site
+        sites = {kinds[half_day][3] for half_day in HALF_DAYS if kinds[half_day][3]}
+        # Le repas ne survit qu'à une journée complète tenue sur un seul site.
+        if not meal_is_allowed(both_present=both_present, same_site=len(sites) <= 1):
+            stale_days.append(item.date)
 
-    if stale_meal_days:
+        for half_day in HALF_DAYS:
+            kind, start, end, site = kinds[half_day]
+            row = existing.get((item.date, half_day))
+            if kind == "unavailable":
+                if row is not None:
+                    session.delete(row)
+                continue
+            if row is None:
+                row = DayAvailability(
+                    response_id=response.id,
+                    day_date=item.date,
+                    half_day=half_day,
+                    kind=kind,
+                )
+                session.add(row)
+            row.kind = kind
+            row.start_time = start if kind == "slot" else None
+            row.end_time = end if kind == "slot" else None
+            row.site = site
+
+    if stale_days:
         session.execute(
             delete(MealExclusion).where(
                 MealExclusion.volunteer_id == volunteer.id,
-                MealExclusion.day_date.in_(stale_meal_days),
+                MealExclusion.day_date.in_(stale_days),
             )
         )
 
@@ -382,20 +440,33 @@ def build_week_view(
     week_rows: list[WeekVolunteerOut] = []
     for volunteer in volunteers:
         response = responses.get(volunteer.id)
-        day_rows = {row.day_date: row for row in response.days} if response else {}
+        day_rows: dict[date, list[DayAvailability]] = {}
+        for row in response.days if response else []:
+            day_rows.setdefault(row.day_date, []).append(row)
         days: list[WeekDayOut] = []
         for day_date in week_dates:
-            row = day_rows.get(day_date)
+            # Le planning d'un site ne retient que les demi-journées déclarées sur ce site.
+            rows = [
+                row
+                for row in day_rows.get(day_date, [])
+                if (row.site or DEFAULT_SITE) == site
+            ]
             if response is None:
                 status = "unanswered"
                 start = end = None
-            elif row is None or (row.site or DEFAULT_SITE) != site:
+            elif not rows:
                 status = "unavailable"
                 start = end = None
             else:
-                status = row.kind
-                start = row.start_time
-                end = row.end_time
+                # Un jour peut cumuler matin et après-midi : la journée entière prime.
+                all_day = next((row for row in rows if row.kind == "all_day"), None)
+                if all_day is not None:
+                    status = "all_day"
+                    start = end = None
+                else:
+                    status = "slot"
+                    start = min(row.start_time for row in rows if row.start_time)
+                    end = max(row.end_time for row in rows if row.end_time)
             days.append(
                 WeekDayOut(
                     date=day_date,
@@ -404,7 +475,7 @@ def build_week_view(
                     start=start,
                     end=end,
                     meal_excluded=(
-                        status == "all_day"
+                        status != "unavailable"
                         and (volunteer.id, day_date) in excluded_meals
                     ),
                 )

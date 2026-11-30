@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utcnow
+from app.domain.availability import HALF_DAY_MORNING
 
 VOLUNTEER_NAME_MAX_LENGTH = 50
 
@@ -168,11 +169,21 @@ class AvailabilityResponse(Base):
 
 
 class DayAvailability(Base):
-    """Disponibilité d'une journée. Une journée sans ligne est indisponible."""
+    """Disponibilité d'une demi-journée.
+
+    Un jour comporte au plus deux lignes, une par demi-journée (matin, après-midi).
+    Une demi-journée sans ligne est indisponible ; un jour sans aucune ligne n'a pas
+    été répondu.
+    """
 
     __tablename__ = "day_availabilities"
     __table_args__ = (
-        UniqueConstraint("response_id", "day_date", name="uq_day_response_date"),
+        UniqueConstraint(
+            "response_id", "day_date", "half_day", name="uq_day_response_half"
+        ),
+        CheckConstraint(
+            "half_day IN ('matin', 'apres_midi')", name="day_half_day_allowed"
+        ),
         CheckConstraint(
             "kind IN ('all_day', 'slot')", name="day_kind_allowed"
         ),
@@ -198,6 +209,7 @@ class DayAvailability(Base):
         ForeignKey("availability_responses.id", ondelete="CASCADE"), index=True
     )
     day_date: Mapped[date] = mapped_column(Date)
+    half_day: Mapped[str] = mapped_column(String(16), default=HALF_DAY_MORNING)
     kind: Mapped[str] = mapped_column(String(16))
     start_time: Mapped[time | None] = mapped_column(Time)
     end_time: Mapped[time | None] = mapped_column(Time)

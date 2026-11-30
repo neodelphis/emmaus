@@ -93,6 +93,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "ADD COLUMN IF NOT EXISTS site VARCHAR(16)"
                 )
             )
+            # Deux demi-journées par jour : les lignes existantes deviennent le matin,
+            # l'ancienne unicité (jour seul) est remplacée par (jour, demi-journée).
+            connection.execute(
+                text(
+                    "ALTER TABLE day_availabilities "
+                    "ADD COLUMN IF NOT EXISTS half_day VARCHAR(16) "
+                    "NOT NULL DEFAULT 'matin'"
+                )
+            )
+            connection.execute(
+                text(
+                    "ALTER TABLE day_availabilities "
+                    "DROP CONSTRAINT IF EXISTS uq_day_response_date"
+                )
+            )
+            connection.execute(
+                text(
+                    "DO $$ BEGIN "
+                    "ALTER TABLE day_availabilities ADD CONSTRAINT uq_day_response_half "
+                    "UNIQUE (response_id, day_date, half_day); "
+                    "EXCEPTION WHEN duplicate_table THEN NULL; "
+                    "WHEN duplicate_object THEN NULL; END $$"
+                )
+            )
         with app.state.session_factory() as session:
             ensure_site_opening_hours(session)
             backfill_sites(session)
