@@ -20,6 +20,10 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
 
 Les travaux restants sont suivis dans [travaux-restants.md](travaux-restants.md).
 
+La spécification « deux créneaux par jour » (matin et après-midi, sites éventuellement
+différents) est dans [spec-deux-creneaux.md](spec-deux-creneaux.md) : décisions validées,
+implémentation à venir, volet frontend à concevoir avec le demandeur.
+
 ## Décisions d'implémentation
 
 1. **Semaine de service et périodes visibles.** La période « courante » est le mardi de la

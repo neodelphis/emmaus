@@ -48,15 +48,24 @@ Le point est donc clos : les trois corrections sont validées en bureau et en mo
 Seule limite : l'émulation ne remplace pas un appareil physique (tailles de police système,
 clavier virtuel).
 
+### 1bis. Deux créneaux par jour (matin et après-midi)
+
+**Origine :** besoin exprimé par le demandeur le 30/11/2026.
+**Spécification :** [spec-deux-creneaux.md](spec-deux-creneaux.md) — décisions validées.
+**Reste :** backend (modèle, contraintes, API, propositions, tests), puis frontend bénévole
+**à concevoir conjointement**, puis planning d'administration.
+**Note :** la ligne d'AGENTS.md décrivant l'interface en trois colonnes est encore celle de
+l'ancien modèle (un jour atomique) ; elle sera réécrite avec le frontend.
+
 ## Priorité moyenne
 
-### 2. Jour sur l'autre site — décision métier
+### 2. Jour sur l'autre site — **clos, comportement voulu**
 
 **Origine :** revue Claude, section D.
-**Constat :** `build_week_view` affiche « indisponible » un bénévole disponible sur l'autre
-site, sans indication. C'est peut-être voulu.
-**À décider :** soit documenter le comportement comme volontaire, soit distinguer dans
-l'interface « indisponible sur ce site ».
+**Décision (30/11/2026) :** le planning est filtré par site et ce sont les bénévoles qui
+choisissent leur site et leur créneau. Un bénévole disponible sur l'autre site ne doit pas
+apparaître : aucune indication « sur l'autre site » n'est ajoutée. Règle consignée dans
+AGENTS.md et dans [spec-deux-creneaux.md](spec-deux-creneaux.md).
 
 ### 3. Cas produit : administrateurs
 
