@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, FlaskConical, HeartHandshake, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { Eye, EyeOff, FlaskConical, ShieldCheck, Smartphone, Sparkles, UserRound } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
 import { Button } from '../components/ui/Button'
@@ -92,7 +92,7 @@ export function AdminLoginPage() {
           aria-hidden
         />
         <div className="relative">
-          <Logo />
+          <Logo size="lg" />
         </div>
         <div className="relative max-w-lg">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-300">
@@ -115,20 +115,28 @@ export function AdminLoginPage() {
               Des liens personnels sans compte, révocables à tout moment.
             </li>
             <li className="flex items-start gap-3">
-              <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden />
+              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" aria-hidden />
               Une interface pensée pour le téléphone comme pour l'ordinateur.
             </li>
           </ul>
         </div>
-        <p className="relative text-xs text-brand-200/50">
-          Application locale — Emmaüs
+        <p className="relative text-xs text-brand-200/60">
+          <a
+            href="https://neodelphis.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-brand-100 underline-offset-2 hover:underline"
+          >
+            Neodelphis
+          </a>
+          {' '}— Studio d'ingénierie en IA
         </p>
       </section>
 
       <section className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-8 flex justify-center lg:hidden">
-            <Logo variant="dark" />
+            <Logo variant="dark" size="lg" />
           </div>
           <div className="card p-6 sm:p-8">
             <p className="text-sm font-semibold text-brand-700">Connexion</p>
@@ -262,6 +270,18 @@ export function AdminLoginPage() {
           </div>
           <p className="mt-6 text-center text-xs text-stone-400">
             Les bénévoles n'ont pas besoin de compte : ils utilisent leur lien personnel.
+          </p>
+
+          <p className="mt-8 border-t border-stone-200 pt-4 text-center text-xs text-stone-500 lg:hidden">
+            <a
+              href="https://neodelphis.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-brand-700 underline-offset-2 hover:underline"
+            >
+              Neodelphis
+            </a>
+            {' '}— Studio d'ingénierie en IA
           </p>
         </div>
       </section>

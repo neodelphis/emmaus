@@ -1,30 +1,40 @@
-import { HeartHandshake } from 'lucide-react'
+import logoEmmaus from '../../assets/logo-emmaus.png'
 import { cn } from '../../lib/cn'
 
 export function Logo({
   variant = 'light',
   compact = false,
+  size = 'md',
 }: {
   variant?: 'light' | 'dark'
   compact?: boolean
+  /** `lg` sert à aligner le bloc sur un titre `text-4xl` (page de connexion). */
+  size?: 'md' | 'lg'
 }) {
+  const large = size === 'lg'
+
   return (
-    <div className="flex items-center gap-3">
-      <span
+    <div className={cn('flex items-center', large ? 'gap-4' : 'gap-3')}>
+      {/* Le logo fourni est carré et porte son propre fond vert : il n'est pas
+          recoloré, seul le cadre arrondi et l'ombre s'adaptent au fond de page. */}
+      <img
+        src={logoEmmaus}
+        alt=""
+        aria-hidden
         className={cn(
-          'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+          'shrink-0 rounded-xl object-cover',
+          large ? 'h-16 w-16 rounded-2xl sm:h-[4.5rem] sm:w-[4.5rem]' : 'h-10 w-10',
           variant === 'light'
-            ? 'bg-white/15 text-white ring-1 ring-white/25'
-            : 'bg-brand-700 text-white',
+            ? 'ring-1 ring-white/25'
+            : 'ring-1 ring-black/5 shadow-sm',
         )}
-      >
-        <HeartHandshake className="h-5 w-5" aria-hidden />
-      </span>
+      />
       {!compact && (
         <div>
           <p
             className={cn(
-              'text-base font-bold leading-tight',
+              'font-bold leading-tight',
+              large ? 'text-3xl sm:text-4xl' : 'text-base',
               variant === 'light' ? 'text-white' : 'text-stone-900',
             )}
           >
@@ -32,7 +42,8 @@ export function Logo({
           </p>
           <p
             className={cn(
-              'text-xs',
+              'leading-tight',
+              large ? 'text-lg sm:text-xl' : 'text-xs',
               variant === 'light' ? 'text-brand-100' : 'text-stone-500',
             )}
           >
