@@ -38,9 +38,9 @@ en fin de document et ne demandent plus d'action.
       zéro après une connexion réussie). Volontairement limité à `/login` : les autres
       routes s'appuient déjà sur des jetons, et nginx reste la bonne réponse pour un abus
       de charge.
-- [ ] **Énumération de comptes par le temps de réponse** sur `forgot-password` : l'envoi SMTP
-      est **synchrone** (`routers/admin_auth.py`) et n'a lieu que si le compte existe (jusqu'à
-      5 s de différence). Aucun `BackgroundTasks` dans le backend : déporter l'envoi.
+- [ ] **Énumération de comptes par le temps de réponse** — **corrigé** : l'envoi de
+      `forgot-password` est différé en tâche d'arrière-plan, le statut et le corps de la
+      réponse sont identiques que le compte existe ou non.
 - [ ] **SMTP sans STARTTLS** — **corrigé** (branche `fix/smtp-starttls`) : `starttls()` est
       négocié automatiquement avant `login()` quand le serveur l'annonce, et une
       authentification sans chiffrement disponible est refusée. Le staging, lui, utilisait
