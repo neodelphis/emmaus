@@ -170,6 +170,15 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     journalisée, aucun envoi) : les identifiants ne transitent jamais en clair. MailHog
     n'annonce pas STARTTLS et n'exige pas d'identifiants : le développement local reste
     inchangé.
+27. **Limitation des connexions.** Après **5 échecs** de connexion sur une fenêtre
+    glissante de **15 minutes**, `/api/admin/auth/login` répond **429** jusqu'à expiration.
+    Le compte est suivi par adresse courriel **et** par IP (deux compteurs indépendants) :
+    changer d'adresse IP ne contourne pas le compteur du compte. Une connexion réussie
+    remet les deux compteurs à zéro. Le compteur vit **en mémoire** du processus : il
+    suffit pour une petite équipe, mais il est remis à zéro au redémarrage et n'est pas
+    partagé entre plusieurs workers ou instances. Seule la connexion est limitée : les
+    routes bénévoles s'appuient sur leur jeton de 256 bits, et `/forgot-password` n'a pas
+    été ajouté pour ne pas bloquer un utilisateur légitime.
 
 ## Validation effectuée
 

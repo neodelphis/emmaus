@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+from app.services.login_throttle import FAILED_LOGIN_LIMIT
 from tests.conftest import login
 
 
@@ -28,6 +29,30 @@ def test_login_rejects_bad_password(client, admin_credentials) -> None:
     response = login(client, email, "MauvaisMotDePasse-123!")
     assert response.status_code == 401
     assert "incorrect" in response.json()["detail"].lower()
+
+
+def test_login_is_blocked_after_too_many_failures(client, app, admin_credentials) -> None:
+    email, password = admin_credentials
+    app.state.login_throttle.clear()
+    for _ in range(FAILED_LOGIN_LIMIT):
+        assert login(client, email, "MauvaisMotDePasse-123!").status_code == 401
+
+    blocked = login(client, email, "MauvaisMotDePasse-123!")
+    assert blocked.status_code == 429
+    assert "trop de tentatives" in blocked.json()["detail"].lower()
+    # Même le bon mot de passe est refusé pendant le blocage.
+    assert login(client, email, password).status_code == 429
+
+
+def test_successful_login_resets_failures(client, app, admin_credentials, admin) -> None:
+    email, password = admin_credentials
+    app.state.login_throttle.clear()
+    for _ in range(FAILED_LOGIN_LIMIT - 1):
+        assert login(client, email, "MauvaisMotDePasse-123!").status_code == 401
+
+    assert login(client, email, password).status_code == 200
+    # Le compteur a été remis à zéro : une nouvelle série d'échecs repart de zéro.
+    assert login(client, email, "MauvaisMotDePasse-123!").status_code == 401
 
 
 def test_forgot_password_is_generic_for_unknown_account(client, sent_emails) -> None:

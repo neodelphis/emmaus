@@ -26,6 +26,7 @@ from app.services.bootstrap import (
     ensure_first_admin,
     ensure_site_opening_hours,
 )
+from app.services.login_throttle import LoginThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = app_settings
+    app.state.login_throttle = LoginThrottle()
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):

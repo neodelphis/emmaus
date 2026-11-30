@@ -17,6 +17,7 @@ from app.security import (
 )
 from app.services.emails import EmailService
 from app.services.links import LinkService
+from app.services.login_throttle import LoginThrottle
 
 VOLUNTEER_TOKEN_HEADER = "X-Volunteer-Token"
 
@@ -41,6 +42,10 @@ def get_db(request: Request) -> Iterator[Session]:
 
 def get_today() -> date:
     return today_paris()
+
+
+def get_login_throttle(request: Request) -> LoginThrottle:
+    return request.app.state.login_throttle
 
 
 def require_admin(
