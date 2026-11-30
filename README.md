@@ -204,7 +204,9 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
   bénévole, lien et réponses supprimés en cascade.
 - Repas de midi (12:30–13:30) : les bénévoles disponibles toute la journée y sont inscrits
   par défaut. L'administration peut les retirer avec confirmation et les réinscrire ; les
-  bénévoles ayant seulement un créneau ne sont pas inscrits automatiquement.
+  bénévoles ayant seulement un créneau ne sont pas inscrits automatiquement. Un retrait
+  est conservé si le bénévole réenregistre « toute la journée » sur le même site, et
+  disparaît dès que sa journée change de type ou de site.
 
 ## Sécurité et données
 
