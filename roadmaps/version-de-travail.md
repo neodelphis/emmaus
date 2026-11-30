@@ -184,6 +184,12 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     réponse ne dépend plus du serveur SMTP et ne révèle donc plus si le compte existe.
     L'envoi du lien bénévole reste synchrone, car l'administration doit être informée
     immédiatement d'un échec (502).
+29. **Clés dérivées séparées.** `SECRET_KEY` n'est plus utilisée directement : la signature
+    des sessions et le chiffrement des liens utilisent deux clés dérivées par HKDF
+    (domaines `emmaus.session.v1` et `emmaus.link.v1`). Changer `SECRET_KEY` invalide donc
+    les sessions **et** rend illisibles les liens chiffrés : il faut les régénérer après une
+    rotation. La base de développement est recréée par `seed_demo.py`, aucun lien existant
+    n'a à être conservé.
 
 ## Validation effectuée
 

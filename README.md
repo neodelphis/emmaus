@@ -227,7 +227,11 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
   initial, création de compte et réinitialisation) ; sessions signées (JWT HS256) dans un
   cookie `HttpOnly`, `SameSite=Lax`, invalidées par une réinitialisation de mot de passe.
 - Jetons de lien générés avec `secrets.token_urlsafe(32)` (256 bits), stockés sous forme
-  d'empreinte SHA-256 et chiffrés (Fernet dérivé de `SECRET_KEY`) pour permettre le renvoi.
+  d'empreinte SHA-256 et chiffrés (Fernet dont la clé est dérivée de `SECRET_KEY`) pour
+  permettre le renvoi.
+- Signature de session et chiffrement des liens utilisent **deux clés dérivées distinctes**
+  (HKDF, domaines `emmaus.session.v1` et `emmaus.link.v1`) : une clé ne peut pas servir à
+  l'autre usage.
   Les jetons sont transmis dans le **fragment** de l'URL puis par en-tête HTTP : ils
   n'apparaissent ni dans les journaux d'accès du serveur ni dans les référents.
 - Les routes d'administration vérifient l'authentification côté serveur ; l'accès bénévole

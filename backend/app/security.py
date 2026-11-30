@@ -10,6 +10,8 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from app.config import Settings
 
@@ -21,6 +23,10 @@ _password_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 DUMMY_PASSWORD_HASH = _password_hasher.hash(secrets.token_urlsafe(24))
 
 SESSION_COOKIE_NAME = "emmaus_admin_session"
+
+# Domaines de dérivation : chaque usage possède sa propre clé dérivée de SECRET_KEY.
+SESSION_KEY_INFO = "emmaus.session.v1"
+LINK_KEY_INFO = "emmaus.link.v1"
 
 
 class InvalidSessionError(Exception):
@@ -60,14 +66,14 @@ def create_session_token(
         "iat": int(issued_at.timestamp()),
         "exp": int((issued_at + timedelta(hours=settings.session_hours)).timestamp()),
     }
-    return jwt.encode(payload, settings.secret, algorithm="HS256")
+    return jwt.encode(payload, _derive_key(settings, SESSION_KEY_INFO), algorithm="HS256")
 
 
 def decode_session_token(token: str, settings: Settings) -> dict:
     try:
         return jwt.decode(
             token,
-            settings.secret,
+            _derive_key(settings, SESSION_KEY_INFO),
             algorithms=["HS256"],
             options={"require": ["sub", "ver", "iat", "exp"]},
         )
@@ -75,8 +81,28 @@ def decode_session_token(token: str, settings: Settings) -> dict:
         raise InvalidSessionError from exc
 
 
+def _derive_key(settings: Settings, purpose: str) -> str:
+    """Dérive une clé propre à un usage à partir de SECRET_KEY (HKDF, RFC 5869).
+
+    Signature de session et chiffrement des liens n'utilisent plus le même secret :
+    une clé compromise pour un usage ne vaut pas pour l'autre, et chaque clé peut
+    être enrichie d'un numéro de version sans mélanger les domaines.
+    """
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=purpose.encode("ascii"),
+    ).derive(settings.secret.encode("utf-8")).hex()
+
+
 def _fernet(settings: Settings) -> Fernet:
-    digest = hashlib.sha256(settings.secret.encode("utf-8")).digest()
+    digest = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=LINK_KEY_INFO.encode("ascii"),
+    ).derive(settings.secret.encode("utf-8"))
     return Fernet(base64.urlsafe_b64encode(digest))
 
 
