@@ -16,7 +16,7 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
 | 4. Interface bénévole | Terminé | Vérification Chromium mobile et bureau |
 | 5. Interface d'administration | Terminé | Vérification Chromium mobile et bureau |
 | 6. Validation et finition | Terminé | Pile Docker reconstruite depuis un volume vierge |
-| 7. Déploiement distant (hors V1) | Non commencé | À planifier ultérieurement |
+| 7. Déploiement distant (hors V1) | Non commencé | Voir [mise-en-production.md](mise-en-production.md) |
 
 ## Décisions d'implémentation
 

@@ -59,8 +59,9 @@ en fin de document et ne demandent plus d'action.
 ### B. Architecture et maintenance
 
 - [ ] **Migrations ad hoc dans `lifespan`** (`main.py`) : `ALTER TABLE … IF NOT EXISTS` plus
-      backfills à chaque démarrage, risqué avec plusieurs workers. Alembic avant toute
-      production.
+      backfills à chaque démarrage, risqué avec plusieurs workers. **Décision : Alembic juste
+      avant la mise en production**, tracé dans
+      [mise-en-production.md](mise-en-production.md) (section 1).
 - [ ] **`app = create_app()` au niveau du module** : l'import exige un environnement complet,
       d'où les contournements de `conftest.py`. Passer à une factory explicite.
 - [ ] **Image Docker backend** : embarque `[dev]` (pytest, ruff) et les tests ; dépendances
