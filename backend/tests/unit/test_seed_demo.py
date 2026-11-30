@@ -22,8 +22,8 @@ DAYS_OF_WEEK = tuple(WEEK_START + timedelta(days=offset) for offset in range(7))
 def test_plan_contains_about_twenty_active_volunteers(today: date) -> None:
     plan = build_demo_plan(today)
     active = [spec for spec in plan.volunteers if spec.is_active]
-    assert len(active) == 20
-    assert len(plan.volunteers) == 21
+    assert len(active) == 21
+    assert len(plan.volunteers) == 22
     assert sum(1 for spec in plan.volunteers if not spec.is_active) == 1
     assert {spec.default_site for spec in active} == set(SITE_CODES)
 

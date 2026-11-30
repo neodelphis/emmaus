@@ -2,6 +2,7 @@ import type {
   AdminRole,
   AdminUser,
   DaySavePayload,
+  DemoAccounts,
   OpeningHours,
   PeriodView,
   Site,
@@ -207,6 +208,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ hours }),
     })
+  },
+
+  // Raccourcis de connexion (local et staging uniquement ; désactivés en production)
+  getDemoAccounts() {
+    return request<DemoAccounts>('/api/demo/accounts')
   },
 
   // Bénévole

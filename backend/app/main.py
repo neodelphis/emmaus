@@ -18,6 +18,7 @@ from app.routers import (
     admin_settings,
     admin_volunteers,
     admin_week,
+    demo,
     public_volunteer,
 )
 from app.services.bootstrap import (
@@ -174,6 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(public_volunteer.router)
+    app.include_router(demo.router)
     app.include_router(admin_auth.router)
     app.include_router(admin_volunteers.router)
     app.include_router(admin_week.router)

@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database import Base, utcnow
+from app.domain.availability import HALF_DAY_AFTERNOON, HALF_DAY_MORNING, half_day_of
 from app.domain.periods import (
     PARIS,
     current_period_start,
@@ -43,6 +44,10 @@ from app.services.links import LinkService
 DEMO_DOMAIN = "@demo.emmaus.fr"
 DEMO_ADMIN_EMAIL = f"admin.test{DEMO_DOMAIN}"
 DEMO_ADMIN_PASSWORD = "test-admin-123"
+# Administrateur principal de démonstration : il dispose de la modification des
+# horaires et de la création de comptes, pour tester les deux rôles.
+DEMO_SUPER_ADMIN_EMAIL = f"principal.test{DEMO_DOMAIN}"
+DEMO_SUPER_ADMIN_PASSWORD = "test-principal-123"
 
 DayKind = Literal["all_day", "slot"]
 PeriodKey = Literal["history", "current", "next"]
@@ -53,12 +58,17 @@ WEEKDAY_SHORT = ("mar.", "mer.", "jeu.", "ven.", "sam.")
 
 @dataclass(frozen=True)
 class DemoDay:
-    """Disponibilité d'un jour ; ``site`` vide reprend le site du bénévole."""
+    """Disponibilité d'un jour ; ``site`` vide reprend le site du bénévole.
+
+    ``second`` permet de décrire le cas rare d'un bénévole qui vient sur une
+    demi-journée puis sur l'autre, éventuellement sur un autre site.
+    """
 
     kind: DayKind
     start: time | None = None
     end: time | None = None
     site: SiteCode | None = None
+    second: DemoDay | None = None
 
 
 def all_day(site: SiteCode | None = None) -> DemoDay:
@@ -73,10 +83,30 @@ def slot(start: str, end: str, site: SiteCode | None = None) -> DemoDay:
     return DemoDay("slot", start_time, end_time, site)
 
 
+def two_slots(
+    first: DemoDay, second: DemoDay
+) -> DemoDay:
+    """Deux demi-journées sur le même jour, par exemple matin et après-midi."""
+    if first.kind != "slot" or second.kind != "slot":
+        raise ValueError("Deux demi-journées s'expriment avec deux créneaux horaires.")
+    if first.start is None or second.start is None:
+        raise ValueError("Créneau incomplet.")
+    if half_day_of(first.start) == half_day_of(second.start):
+        raise ValueError("Les deux créneaux doivent occuper des demi-journées différentes.")
+    return DemoDay(first.kind, first.start, first.end, first.site, second)
+
+
 def _slug(value: str) -> str:
-    """Forme ASCII minuscule utilisée dans les adresses de démonstration."""
+    """Forme ASCII minuscule utilisée dans les adresses de démonstration.
+
+    Les espaces et les tirets deviennent des points : « De La Roche » donne
+    « de.la.roche », ce qui produit une adresse valide.
+    """
     decomposed = unicodedata.normalize("NFKD", value)
-    return decomposed.encode("ascii", "ignore").decode("ascii").lower()
+    ascii_value = decomposed.encode("ascii", "ignore").decode("ascii").lower()
+    for separator in (" ", "-", "_"):
+        ascii_value = ascii_value.replace(separator, ".")
+    return ".".join(part for part in ascii_value.split(".") if part)
 
 
 @dataclass(frozen=True)
@@ -642,6 +672,40 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
             ),
         ),
     ),
+    # Jean-Pierre : prénom composé, et le cas rare d'un bénévole qui vient le
+    # matin sur un site puis l'après-midi sur l'autre. Le mardi montre deux
+    # créneaux sur deux sites, le jeudi une matinée seule, le samedi une
+    # journée complète sur un seul site (seul cas ouvrant droit au repas).
+    VolunteerSpec(
+        key="jean-pierre",
+        first_name="Jean-Pierre",
+        last_name="De La Roche",
+        gender="homme",
+        default_site="vaire",
+        responses=(
+            ResponsePattern(
+                period="current",
+                days={
+                    0: two_slots(
+                        slot("10:00", "11:00", "vaire"),
+                        slot("16:00", "17:00", "les-essarts"),
+                    ),
+                    # Ni le samedi ni le jeudi à Vairé : ces journées sont déjà au
+                    # plafond de 15 bénévoles, que les données de test ne dépassent pas.
+                    1: slot("09:00", "12:00", "les-essarts"),
+                },
+            ),
+            ResponsePattern(
+                period="next",
+                days={
+                    0: two_slots(
+                        slot("09:00", "12:00", "vaire"),
+                        slot("14:00", "18:00", "les-essarts"),
+                    ),
+                },
+            ),
+        ),
+    ),
     # Ancien bénévole : désactivé, avec un historique conservé.
     VolunteerSpec(
         key="ancien",
@@ -720,8 +784,10 @@ def daily_counts(plan: DemoPlan, period_start: date, site: str) -> tuple[int, ..
         if not spec.is_active:
             continue
         for offset, day in response.days.items():
-            if (day.site or spec.default_site) == site:
-                counts[offset] += 1
+            for half in (day, day.second):
+                if half is not None and (half.site or spec.default_site) == site:
+                    counts[offset] += 1
+                    break
     return tuple(counts)
 
 
@@ -735,17 +801,51 @@ def _add_response(session: Session, volunteer: Volunteer, planned: PlannedRespon
     session.flush()
     dates = period_days(planned.period_start)
     for offset, day in planned.days.items():
-        start, end = (day.start, day.end) if day.kind == "slot" else (None, None)
+        site = day.site or volunteer.default_site
+        if day.kind == "all_day":
+            # Une journée complète est stockée comme deux demi-journées, sur le
+            # même site : c'est ce que fait l'API, et c'est la seule forme que
+            # la base accepte depuis le passage à deux lignes par jour.
+            for half_day in (HALF_DAY_MORNING, HALF_DAY_AFTERNOON):
+                session.add(
+                    DayAvailability(
+                        response_id=response.id,
+                        day_date=dates[offset],
+                        half_day=half_day,
+                        kind="all_day",
+                        start_time=None,
+                        end_time=None,
+                        site=site,
+                    )
+                )
+            continue
+        # Un créneau n'occupe qu'une demi-journée, selon son heure de début.
+        assert day.start is not None
         session.add(
             DayAvailability(
                 response_id=response.id,
                 day_date=dates[offset],
-                kind=day.kind,
-                start_time=start,
-                end_time=end,
-                site=day.site or volunteer.default_site,
+                half_day=half_day_of(day.start),
+                kind="slot",
+                start_time=day.start,
+                end_time=day.end,
+                site=site,
             )
         )
+        if day.second is not None:
+            second = day.second
+            assert second.start is not None
+            session.add(
+                DayAvailability(
+                    response_id=response.id,
+                    day_date=dates[offset],
+                    half_day=half_day_of(second.start),
+                    kind="slot",
+                    start_time=second.start,
+                    end_time=second.end,
+                    site=second.site or volunteer.default_site,
+                )
+            )
 
 
 def seed_demo(
@@ -787,25 +887,32 @@ def seed_demo(
         for planned in plan.responses:
             _add_response(session, volunteers[planned.volunteer_key], planned)
 
-        demo_admin = session.scalar(
-            select(AdminUser).where(AdminUser.email == DEMO_ADMIN_EMAIL)
-        )
-        if demo_admin is None:
-            demo_admin = AdminUser(
-                email=DEMO_ADMIN_EMAIL,
-                password_hash=hash_password(DEMO_ADMIN_PASSWORD),
-                first_name="Admin",
-                last_name="Test",
-                role="admin",
-                gender="homme",
-                last_site=DEFAULT_SITE,
+        # Deux comptes de démonstration, un par rôle, pour tester les permissions.
+        for email, password, first_name, last_name, role in (
+            (DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD, "Admin", "Test", "admin"),
+            (
+                DEMO_SUPER_ADMIN_EMAIL,
+                DEMO_SUPER_ADMIN_PASSWORD,
+                "Principal",
+                "Test",
+                "super_admin",
+            ),
+        ):
+            demo_admin = session.scalar(
+                select(AdminUser).where(AdminUser.email == email)
             )
-            session.add(demo_admin)
-        else:
-            demo_admin.password_hash = hash_password(DEMO_ADMIN_PASSWORD)
-            demo_admin.first_name = "Admin"
-            demo_admin.last_name = "Test"
-            demo_admin.role = "admin"
+            if demo_admin is None:
+                demo_admin = AdminUser(
+                    email=email,
+                    password_hash=hash_password(password),
+                    gender="homme",
+                    last_site=DEFAULT_SITE,
+                )
+                session.add(demo_admin)
+            demo_admin.password_hash = hash_password(password)
+            demo_admin.first_name = first_name
+            demo_admin.last_name = last_name
+            demo_admin.role = role
             demo_admin.gender = "homme"
             demo_admin.last_site = DEFAULT_SITE
 
@@ -841,8 +948,12 @@ def main() -> int:
     for name, link, is_active in rows:
         suffix = "" if is_active else "  (bénévole désactivé : le lien est refusé)"
         print(f"- {name} : {link}{suffix}")
-    print("\nCompte administrateur de démonstration :")
+    print("\nComptes de démonstration :")
     print(f"- {DEMO_ADMIN_EMAIL} / {DEMO_ADMIN_PASSWORD} (rôle Administrateur)")
+    print(
+        f"- {DEMO_SUPER_ADMIN_EMAIL} / {DEMO_SUPER_ADMIN_PASSWORD} "
+        "(rôle Administrateur principal)"
+    )
     print(
         "\nRelancer cette commande remplace les bénévoles de démonstration "
         f"(adresses en {DEMO_DOMAIN}) et réinitialise le compte administrateur "

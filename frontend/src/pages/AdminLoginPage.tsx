@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, HeartHandshake, ShieldCheck, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, FlaskConical, HeartHandshake, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Logo } from '../components/ui/Logo'
+import type { DemoAccounts } from '../types'
 
 export function AdminLoginPage() {
   const { user, signIn } = useAuth()
@@ -16,12 +17,49 @@ export function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  // Raccourcis de démonstration : le serveur seul décide de leur présence.
+  const [demo, setDemo] = useState<DemoAccounts | null>(null)
+
+  useEffect(() => {
+    let active = true
+    api
+      .getDemoAccounts()
+      .then((value) => {
+        if (active) setDemo(value)
+      })
+      .catch(() => {
+        // En cas d'erreur, aucun raccourci n'est affiché : le formulaire reste seul.
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   if (user) {
     return <Navigate to="/admin/semaine" replace />
   }
 
   const from = (location.state as { from?: string } | null)?.from ?? '/admin/semaine'
+
+  const signInWith = async (account: { email: string; password: string }) => {
+    setEmail(account.email)
+    setPassword(account.password)
+    setError(null)
+    setLoading(true)
+    try {
+      const admin = await api.login(account.email, account.password)
+      signIn(admin)
+      navigate(from, { replace: true })
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'La connexion a échoué. Réessayez.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -163,6 +201,64 @@ export function AdminLoginPage() {
                 Se connecter
               </Button>
             </form>
+
+            {demo?.enabled && (
+              <div className="mt-6 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                  <FlaskConical className="h-4 w-4" aria-hidden />
+                  Accès rapide de démonstration
+                </p>
+                <p className="mt-1 text-xs text-amber-800/80">
+                  Environnement de test uniquement. Ces boutons n'existent pas en
+                  production.
+                </p>
+
+                {demo.admins.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {demo.admins.map((account) => (
+                      <Button
+                        key={account.email}
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="w-full justify-start"
+                        onClick={() => void signInWith(account)}
+                        leftIcon={<ShieldCheck className="h-4 w-4" />}
+                      >
+                        {account.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                {demo.volunteers.length > 0 && (
+                  <div className="mt-3 border-t border-amber-200 pt-3">
+                    <p className="text-xs font-medium text-amber-900">
+                      Espaces bénévoles
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {demo.volunteers.map((volunteer) => (
+                        <a
+                          key={volunteer.link}
+                          href={volunteer.link}
+                          className="flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-stone-700 transition hover:border-amber-300 hover:bg-amber-50"
+                        >
+                          <UserRound className="h-4 w-4 shrink-0 text-stone-400" aria-hidden />
+                          <span className="truncate">{volunteer.name}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {demo?.enabled && demo.admins.length === 0 && (
+              <p className="mt-4 text-xs text-stone-500">
+                Les comptes de démonstration n'ont pas encore été générés
+                (<code>seed_demo.py</code>).
+              </p>
+            )}
           </div>
           <p className="mt-6 text-center text-xs text-stone-400">
             Les bénévoles n'ont pas besoin de compte : ils utilisent leur lien personnel.
