@@ -18,12 +18,32 @@ export interface DayAnswer {
   site: SiteCode | null
 }
 
+// Un jour comporte deux demi-journées indépendantes ; `null` = indisponible.
+export interface HalfDayAnswers {
+  matin: DayAnswer | null
+  apres_midi: DayAnswer | null
+}
+
 export interface DayView {
   date: string
   weekday: number
   editable: boolean
-  answer: DayAnswer | null
-  suggestion: DayAnswer | null
+  answer: HalfDayAnswers | null
+  suggestion: HalfDayAnswers | null
+}
+
+/** Réponse envoyée à l'API pour une demi-journée. */
+export interface DaySavePayload {
+  date: string
+  matin?: HalfDayPayload | null
+  apres_midi?: HalfDayPayload | null
+}
+
+export interface HalfDayPayload {
+  kind: DayKind
+  start?: string | null
+  end?: string | null
+  site?: SiteCode | null
 }
 
 export interface PeriodView {
@@ -112,14 +132,6 @@ export interface WeekView {
   opening_hours: OpeningHours[]
   options: PeriodOption[]
   volunteers: WeekVolunteer[]
-}
-
-export interface DaySavePayload {
-  date: string
-  kind: DayKind
-  start?: string
-  end?: string
-  site?: SiteCode
 }
 
 export interface VolunteerPayload {

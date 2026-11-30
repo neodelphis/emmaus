@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquettes — deux demi-journées</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: { colors: { brand: {
+      50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',500:'#10b981',
+      600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b',950:'#022c22' } } } }
+  }
+</script>
+<style>
+  body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  .mock { max-width: 420px; margin: 0 auto; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body class="bg-stone-200 text-stone-900">
+
+<!-- Barre de sélection des maquettes -->
+<div class="sticky top-0 z-50 bg-stone-900 text-white px-3 py-2 shadow-lg">
+  <div class="mock flex gap-1 text-sm">
+    <button data-tab="a" class="tab flex-1 rounded-md px-2 py-2 font-medium bg-white text-stone-900">A · Deux blocs</button>
+    <button data-tab="b" class="tab flex-1 rounded-md px-2 py-2 font-medium text-stone-300">B · Compact</button>
+    <button data-tab="c" class="tab flex-1 rounded-md px-2 py-2 font-medium text-stone-300">C · Accordéon</button>
+  </div>
+</div>
+
+<!-- ============================ MAQUETTE A ============================ -->
+<section id="panel-a" class="mock">
+  <header class="bg-brand-950 text-white px-4 pt-6 pb-10">
+    <p class="text-xs font-medium text-brand-200">Votre espace personnel</p>
+    <h1 class="text-3xl font-bold mt-1">Bonjour Jean-Pierre</h1>
+    <p class="text-sm text-brand-100 mt-2">Indiquez vos disponibilités du mardi au samedi.</p>
+  </header>
+
+  <div class="-mt-6 px-3 pb-24 space-y-3">
+    <!-- Jour -->
+    <article class="bg-white rounded-xl shadow-md overflow-hidden">
+      <div class="px-4 pt-3 pb-2 border-b border-stone-100 flex items-baseline justify-between">
+        <div>
+          <p class="text-xs font-semibold text-brand-700 uppercase tracking-wide">Mardi</p>
+          <p class="text-lg font-bold">1 décembre</p>
+        </div>
+        <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full">Complet</span>
+      </div>
+
+      <!-- Matin -->
+      <div class="p-3 border-b border-stone-100">
+        <div class="flex items-center justify-between mb-2">
+          <p class="font-semibold text-sm">Matin</p>
+          <select class="text-sm border border-stone-300 rounded-lg px-2 py-1 bg-white" aria-label="Site du matin">
+            <option>Vairé</option><option>Les Essarts</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Disponible</button>
+          <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Horaires</button>
+          <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Indispo.</button>
+        </div>
+        <div class="mt-2 flex items-center gap-2 text-sm">
+          <input type="time" value="10:00" class="border border-stone-300 rounded-lg px-2 py-1 w-28">
+          <span class="text-stone-400">→</span>
+          <input type="time" value="11:00" class="border border-stone-300 rounded-lg px-2 py-1 w-28">
+        </div>
+      </div>
+
+      <!-- Après-midi -->
+      <div class="p-3">
+        <div class="flex items-center justify-between mb-2">
+          <p class="font-semibold text-sm">Après-midi</p>
+          <select class="text-sm border border-stone-300 rounded-lg px-2 py-1 bg-white" aria-label="Site de l'après-midi">
+            <option>Les Essarts</option><option>Vairé</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Disponible</button>
+          <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Horaires</button>
+          <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Indispo.</button>
+        </div>
+      </div>
+
+      <p class="px-4 pb-3 text-xs text-stone-500">Repas : non (deux sites différents).</p>
+    </article>
+
+    <!-- Jour simple -->
+    <article class="bg-white rounded-xl shadow-md p-4">
+      <div class="flex items-baseline justify-between mb-3">
+        <div>
+          <p class="text-xs font-semibold text-brand-700 uppercase tracking-wide">Mercredi</p>
+          <p class="text-lg font-bold">2 décembre</p>
+        </div>
+        <span class="text-xs font-medium text-stone-500 bg-stone-100 px-2 py-1 rounded-full">À renseigner</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Toute la journée</button>
+        <div class="grid grid-rows-2 gap-2">
+          <button class="seg rounded-lg border-2 border-stone-200 py-1 text-xs font-medium">Matin</button>
+          <button class="seg rounded-lg border-2 border-stone-200 py-1 text-xs font-medium">Après-midi</button>
+        </div>
+        <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Indisponible</button>
+      </div>
+    </article>
+  </div>
+
+  <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-stone-200 p-3">
+    <div class="mock"><button class="w-full bg-brand-700 text-white font-semibold py-3 rounded-xl">Enregistrer</button></div>
+  </div>
+</section>
+
+<!-- ============================ MAQUETTE B ============================ -->
+<section id="panel-b" class="mock" hidden>
+  <header class="bg-brand-950 text-white px-4 pt-6 pb-10">
+    <p class="text-xs font-medium text-brand-200">Votre espace personnel</p>
+    <h1 class="text-3xl font-bold mt-1">Bonjour Jean-Pierre</h1>
+  </header>
+
+  <div class="-mt-6 px-3 pb-24 space-y-3">
+    <article class="bg-white rounded-xl shadow-md overflow-hidden">
+      <div class="px-4 pt-3 pb-2 flex items-baseline justify-between">
+        <div>
+          <p class="text-xs font-semibold text-brand-700 uppercase tracking-wide">Mardi</p>
+          <p class="text-lg font-bold">1 décembre</p>
+        </div>
+        <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full">Complet</span>
+      </div>
+
+      <!-- Une ligne par demi-journée : état résumé + modification au toucher -->
+      <div class="divide-y divide-stone-100">
+        <div class="flex items-center gap-3 px-4 py-3">
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-semibold">Matin <span class="text-xs font-normal text-stone-500">· Vairé</span></p>
+            <p class="text-sm text-stone-600">10:00 – 11:00</p>
+          </div>
+          <button class="text-brand-700 text-sm font-medium px-3 py-2">Modifier</button>
+        </div>
+        <div class="flex items-center gap-3 px-4 py-3">
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-semibold">Après-midi <span class="text-xs font-normal text-stone-500">· Les Essarts</span></p>
+            <p class="text-sm text-stone-600">16:00 – 17:00</p>
+          </div>
+          <button class="text-brand-700 text-sm font-medium px-3 py-2">Modifier</button>
+        </div>
+      </div>
+      <p class="px-4 py-2 text-xs text-stone-500 bg-stone-50">Pas de repas (deux sites différents).</p>
+    </article>
+
+    <!-- Jour à renseigner : les deux demi-journées en une seule rangée compacte -->
+    <article class="bg-white rounded-xl shadow-md p-4">
+      <div class="flex items-baseline justify-between mb-3">
+        <div>
+          <p class="text-xs font-semibold text-brand-700 uppercase tracking-wide">Mercredi</p>
+          <p class="text-lg font-bold">2 décembre</p>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center gap-2">
+          <span class="w-20 text-sm font-medium shrink-0">Matin</span>
+          <select class="flex-1 text-sm border border-stone-300 rounded-lg px-2 py-2"><option>Disponible</option><option>Horaires</option><option>Indisponible</option></select>
+          <select class="text-sm border border-stone-300 rounded-lg px-2 py-2" aria-label="Site du matin"><option>Vairé</option><option>Essarts</option></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="w-20 text-sm font-medium shrink-0">Après-midi</span>
+          <select class="flex-1 text-sm border border-stone-300 rounded-lg px-2 py-2"><option>Disponible</option><option>Horaires</option><option>Indisponible</option></select>
+          <select class="text-sm border border-stone-300 rounded-lg px-2 py-2" aria-label="Site de l'après-midi"><option>Vairé</option><option>Essarts</option></select>
+        </div>
+      </div>
+      <button class="mt-3 w-full text-sm font-medium text-brand-700 border border-brand-200 bg-brand-50 rounded-lg py-2">Les deux sur le même site</button>
+    </article>
+  </div>
+
+  <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-stone-200 p-3">
+    <div class="mock"><button class="w-full bg-brand-700 text-white font-semibold py-3 rounded-xl">Enregistrer</button></div>
+  </div>
+</section>
+
+<!-- ============================ MAQUETTE C ============================ -->
+<section id="panel-c" class="mock" hidden>
+  <header class="bg-brand-950 text-white px-4 pt-6 pb-10">
+    <p class="text-xs font-medium text-brand-200">Votre espace personnel</p>
+    <h1 class="text-3xl font-bold mt-1">Bonjour Jean-Pierre</h1>
+    <p class="text-sm text-brand-100 mt-2">Ouvrez une demi-journée pour la modifier.</p>
+  </header>
+
+  <div class="-mt-6 px-3 pb-24 space-y-3">
+    <article class="bg-white rounded-xl shadow-md overflow-hidden">
+      <div class="px-4 py-3 flex items-baseline justify-between">
+        <div>
+          <p class="text-xs font-semibold text-brand-700 uppercase tracking-wide">Mardi</p>
+          <p class="text-lg font-bold">1 décembre</p>
+        </div>
+        <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full">Complet</span>
+      </div>
+
+      <!-- Matin replié -->
+      <div class="border-t border-stone-100">
+        <button class="w-full flex items-center gap-3 px-4 py-3 text-left">
+          <span class="text-brand-700">▾</span>
+          <span class="flex-1">
+            <span class="block text-sm font-semibold">Matin · Vairé</span>
+            <span class="block text-sm text-stone-600">10:00 – 11:00</span>
+          </span>
+        </button>
+        <div class="px-4 pb-3 grid grid-cols-3 gap-2 bg-stone-50 pt-2">
+          <button class="seg rounded-lg border-2 border-stone-200 bg-white py-2 text-xs font-medium">Disponible</button>
+          <button class="seg rounded-lg border-2 border-brand-500 bg-white py-2 text-xs font-semibold text-brand-700">Horaires</button>
+          <button class="seg rounded-lg border-2 border-stone-200 bg-white py-2 text-xs font-medium">Indispo.</button>
+        </div>
+      </div>
+
+      <!-- Après-midi replié -->
+      <div class="border-t border-stone-100">
+        <button class="w-full flex items-center gap-3 px-4 py-3 text-left">
+          <span class="text-stone-400">▸</span>
+          <span class="flex-1">
+            <span class="block text-sm font-semibold">Après-midi · Les Essarts</span>
+            <span class="block text-sm text-stone-600">16:00 – 17:00</span>
+          </span>
+        </button>
+      </div>
+
+      <p class="px-4 py-2 text-xs text-stone-500 bg-stone-50 border-t border-stone-100">Pas de repas (deux sites différents).</p>
+    </article>
+
+    <article class="bg-white rounded-xl shadow-md p-4">
+      <div class="flex items-baseline justify-between mb-3">
+        <div>
+          <p class="text-xs font-semibold text-brand-700 uppercase tracking-wide">Mercredi</p>
+          <p class="text-lg font-bold">2 décembre</p>
+        </div>
+        <span class="text-xs font-medium text-stone-500 bg-stone-100 px-2 py-1 rounded-full">À renseigner</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Toute la journée</button>
+        <div class="grid grid-rows-2 gap-2">
+          <button class="seg rounded-lg border-2 border-stone-200 py-1 text-xs font-medium">Matin</button>
+          <button class="seg rounded-lg border-2 border-stone-200 py-1 text-xs font-medium">Après-midi</button>
+        </div>
+        <button class="seg rounded-lg border-2 border-stone-200 py-3 text-xs font-medium">Indisponible</button>
+      </div>
+    </article>
+  </div>
+
+  <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-stone-200 p-3">
+    <div class="mock"><button class="w-full bg-brand-700 text-white font-semibold py-3 rounded-xl">Enregistrer</button></div>
+  </div>
+</section>
+
+<footer class="mock px-3 pb-6 text-xs text-stone-600" id="notes"></footer>
+
+<script>
+  const notes = {
+    a: "A · Deux blocs : le jour contient deux cartes (Matin, Après-midi), chacune avec site + 3 choix + horaires. Plus lisible, mais chaque jour devient plus haut.",
+    b: "B · Compact : une ligne par demi-journée, avec un résumé (site, horaires) et un bouton Modifier. Le plus dense : idéal pour voir plus de jours d'un coup.",
+    c: "C · Accordéon : une ligne par demi-journée qu'on déplie pour modifier. Réduit le bruit, mais demande un geste de plus pour chaque changement."
+  };
+  function show(tab) {
+    for (const t of ['a','b','c']) {
+      document.getElementById('panel-' + t).hidden = t !== tab;
+      const btn = document.querySelector('[data-tab="' + t + '"]');
+      btn.className = 'tab flex-1 rounded-md px-2 py-2 font-medium ' +
+        (t === tab ? 'bg-white text-stone-900' : 'text-stone-300');
+    }
+    document.getElementById('notes').textContent = notes[tab];
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('.tab').forEach(b =>
+    b.addEventListener('click', () => show(b.dataset.tab)));
+
+  // Les boutons "seg" se comportent comme un choix exclusif dans leur groupe.
+  document.querySelectorAll('.seg').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const siblings = btn.parentElement.querySelectorAll('.seg');
+      siblings.forEach(s => {
+        s.classList.remove('border-brand-500','bg-emerald-50','text-brand-800','font-semibold');
+        s.classList.add('border-stone-200');
+      });
+      btn.classList.remove('border-stone-200');
+      btn.classList.add('border-brand-500','bg-emerald-50','text-brand-800','font-semibold');
+    });
+  });
+  show('a');
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ import {
   Save,
 } from 'lucide-react'
 import { api, ApiError } from '../api'
-import { DayEditor, type DraftDay } from '../components/volunteer/DayEditor'
+import { DayEditor, type DayDraft, type DraftDay } from '../components/volunteer/DayEditor'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -23,10 +23,12 @@ import {
   formatPeriodChip,
   formatPeriodRange,
   formatShortDate,
+  minutesOf,
 } from '../lib/dates'
 import { cn } from '../lib/cn'
 import { useHashToken } from '../lib/token'
 import type {
+  DayAnswer,
   PeriodView,
   SiteCode,
   SiteWithHours,
@@ -37,9 +39,9 @@ function buildDrafts(
   period: PeriodView,
   sites: SiteWithHours[],
   defaultSite: SiteCode,
-): { drafts: Record<string, DraftDay>; suggested: string[] } {
+): { drafts: Record<string, DayDraft>; suggested: string[] } {
   const siteByCode = new Map(sites.map((item) => [item.code, item]))
-  const drafts: Record<string, DraftDay> = {}
+  const drafts: Record<string, DayDraft> = {}
   const suggested: string[] = []
 
   for (const day of period.days) {
@@ -52,24 +54,39 @@ function buildDrafts(
       fromSuggestion = true
     }
 
-    const site = answer?.site ?? defaultSite
-    const window = siteByCode
-      .get(site)
-      ?.opening_hours.find((item) => item.weekday === day.weekday)
-    const open = window?.open ?? '08:00'
-    const close = window?.close ?? '18:00'
-
-    if (answer) {
-      drafts[day.date] = {
-        kind: answer.kind,
-        start: answer.start ?? open,
-        end: answer.end ?? close,
+    // Une demi-journée a un site et des horaires propres ; la première renseignée
+    // ouvre le jour, la seconde est chargée dans le cadran « autre demi-journée ».
+    const toDraft = (half: DayAnswer | null): DraftDay | null => {
+      if (!half) return null
+      const site = half.site ?? defaultSite
+      const window = siteByCode
+        .get(site)
+        ?.opening_hours.find((item) => item.weekday === day.weekday)
+      return {
+        kind: half.kind,
+        start: half.start ?? window?.open ?? '08:00',
+        end: half.end ?? window?.close ?? '18:00',
         site,
       }
-      if (fromSuggestion) suggested.push(day.date)
-    } else {
-      drafts[day.date] = { kind: 'unavailable', start: open, end: close, site }
     }
+
+    const morning = toDraft(answer?.matin ?? null)
+    const afternoon = toDraft(answer?.apres_midi ?? null)
+    const fallbackSite = morning?.site ?? afternoon?.site ?? defaultSite
+    const fallbackWindow = siteByCode
+      .get(fallbackSite)
+      ?.opening_hours.find((item) => item.weekday === day.weekday)
+    const unavailable: DraftDay = {
+      kind: 'unavailable',
+      start: fallbackWindow?.open ?? '08:00',
+      end: fallbackWindow?.close ?? '18:00',
+      site: fallbackSite,
+    }
+
+    const main = morning ?? afternoon ?? unavailable
+    const second = morning && afternoon ? afternoon : undefined
+    drafts[day.date] = { main, ...(second ? { second } : {}) }
+    if (fromSuggestion) suggested.push(day.date)
   }
   return { drafts, suggested }
 }
@@ -108,7 +125,7 @@ export function VolunteerPage() {
   const [invalidLink, setInvalidLink] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [periodWindow, setPeriodWindow] = useState(0)
-  const [drafts, setDrafts] = useState<Record<string, DraftDay>>({})
+  const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
   const [suggested, setSuggested] = useState<Set<string>>(new Set())
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -259,7 +276,7 @@ export function VolunteerPage() {
     setSaveError(null)
   }
 
-  const updateDay = (date: string, draft: DraftDay) => {
+  const updateDay = (date: string, draft: DayDraft) => {
     setDrafts((current) => ({ ...current, [date]: draft }))
     setDirty(true)
     setSuggested((current) => {
@@ -273,20 +290,51 @@ export function VolunteerPage() {
   const handleSave = async () => {
     if (!token) return
     setSaveError(null)
-    const days = editableDays.map((day) => {
-      const draft = drafts[day.date]
-      if (!draft || draft.kind === 'unavailable') {
-        return { date: day.date, kind: 'unavailable' as const }
-      }
+    // Chaque demi-journée est envoyée séparément ; l'API décide laquelle est
+    // « matin » (avant 13:00) et laquelle est « après-midi ».
+    const toPayload = (draft: DraftDay) => {
+      if (draft.kind === 'unavailable') return { kind: 'unavailable' as const }
       if (draft.kind === 'all_day') {
-        return { date: day.date, kind: 'all_day' as const, site: draft.site }
+        return { kind: 'all_day' as const, site: draft.site }
       }
       return {
-        date: day.date,
         kind: 'slot' as const,
         start: draft.start,
         end: draft.end,
         site: draft.site,
+      }
+    }
+
+    const days = editableDays.map((day) => {
+      const draft = drafts[day.date]
+      if (!draft) {
+        return { date: day.date, matin: null, apres_midi: null }
+      }
+      // L'API range chaque réponse selon l'heure de début (coupure à 13:00) : on
+      // la place donc d'après son horaire, et non d'après l'ordre des cadrans.
+      const payloads: Array<{
+        half: 'matin' | 'apres_midi'
+        value: ReturnType<typeof toPayload>
+      }> = []
+      for (const draftDay of [draft.main, draft.second]) {
+        if (!draftDay) continue
+        const value = toPayload(draftDay)
+        if (value.kind === 'unavailable') continue
+        const half =
+          value.kind === 'all_day' || minutesOf(value.start) < minutesOf('13:00')
+            ? 'matin'
+            : 'apres_midi'
+        payloads.push({ half, value })
+      }
+      if (payloads.length === 2 && payloads[0].half === payloads[1].half) {
+        // Ne devrait pas arriver : deux créneaux dans la même demi-journée.
+        toast.error('Les deux horaires doivent être l’un le matin, l’autre l’après-midi.')
+        return { date: day.date, matin: null, apres_midi: null }
+      }
+      return {
+        date: day.date,
+        matin: payloads.find((item) => item.half === 'matin')?.value ?? null,
+        apres_midi: payloads.find((item) => item.half === 'apres_midi')?.value ?? null,
       }
     })
     if (days.length === 0) {
@@ -466,8 +514,8 @@ export function VolunteerPage() {
                     <DayEditor
                       key={day.date}
                       day={day}
-                      draft={draft}
-                      opening={openingFor(draft.site, day.weekday)}
+                      dayDraft={draft}
+                      opening={openingFor(draft.main.site, day.weekday)}
                       sites={access.sites}
                       suggested={suggested.has(day.date)}
                       onChange={(value) => updateDay(day.date, value)}
