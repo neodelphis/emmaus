@@ -20,9 +20,8 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
 
 Les travaux restants sont suivis dans [travaux-restants.md](travaux-restants.md).
 
-La spécification « deux créneaux par jour » (matin et après-midi, sites éventuellement
-différents) est dans [spec-deux-creneaux.md](spec-deux-creneaux.md) : décisions validées,
-implémentation à venir, volet frontend à concevoir avec le demandeur.
+La spécification « deux créneaux par jour » a été fusionnée dans les décisions
+d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 
 ## Décisions d'implémentation
 
@@ -196,6 +195,39 @@ implémentation à venir, volet frontend à concevoir avec le demandeur.
     les sessions **et** rend illisibles les liens chiffrés : il faut les régénérer après une
     rotation. La base de développement est recréée par `seed_demo.py`, aucun lien existant
     n'a à être conservé.
+30. **Deux demi-journées par jour.** Un jour comporte deux demi-journées indépendantes
+    (`matin`, `apres_midi`). Chacune est soit vide, soit « demi-journée entière », soit un
+    créneau horaire propre, et **porte son propre site**. **Deux créneaux au maximum par
+    jour**, un par demi-journée : on ne peut pas en déclarer deux dans la même moitié.
+    **La coupure est fixée à 13:00** : un créneau appartient au matin s'il commence avant,
+    à l'après-midi s'il commence à 13:00 ou après ; un créneau ne peut pas la traverser.
+31. **Sites différents dans une journée.** La règle « un seul site par jour » est
+    **abrogée** au profit de « un seul site par demi-journée » : le matin peut être à Vairé
+    et l'après-midi aux Essarts. Une demi-journée vide reprend le site par défaut du
+    bénévole lorsqu'elle est renseignée. Le planning d'administration reste filtré par
+    site : un bénévole disponible sur l'autre site n'y apparaît pas, car le choix du site
+    appartient au bénévole. Le constat de revue « jour sur l'autre site affiché comme
+    indisponible » est donc **clos sans modification** : ce comportement est voulu.
+32. **Repas et journée complète.** Le repas de midi n'est servi qu'aux bénévoles qui font
+    la **journée complète**, c'est-à-dire les **deux demi-journées renseignées sur un même
+    site**. Il n'est pas lié aux horaires précis : un bénévole qui personnalise ses heures
+    sur les deux demi-journées du même site y a droit, contrairement à celui qui change de
+    site en cours de journée. Un bénévole venu une seule demi-journée n'y a pas droit.
+33. **Modèle de données.** `day_availabilities` porte une colonne `half_day` ; l'unicité
+    `uq_day_response_date` (jour seul) est remplacée par `uq_day_response_half` sur
+    (`response_id`, `day_date`, `half_day`). La migration du `lifespan` est idempotente et
+    convertit les lignes existantes en `matin`. Un jour sans aucune ligne reste distinct
+    d'un jour « indisponible ». L'API `days[]` expose `matin` et `apres_midi` : une
+    demi-journée absente ou `kind: "unavailable"` vaut indisponible, et `kind: "all_day"`
+    signifie « jusqu'à/à partir de la coupure ». Les propositions sont calculées séparément
+    par demi-journée.
+34. **Interface bénévole : seconde demi-journée à la demande.** La ligne d'origine
+    (« Toute la journée | Matin / Après-midi | Indisponible ») est conservée. Sous un jour
+    déjà renseigné, un lien discret ouvre un second cadran avec ses propres horaires et son
+    propre site ; il ne s'affiche que si les deux demi-journées **diffèrent réellement**
+    (autre site ou horaires personnalisés), et **jamais** sur une journée déjà déclarée
+    « toute la journée », qui couvre déjà les deux moitiés. L'enregistrement reste porté par
+    le bouton global, toujours visible : il n'y a pas de bouton par jour.
 
 ## Validation effectuée
 
