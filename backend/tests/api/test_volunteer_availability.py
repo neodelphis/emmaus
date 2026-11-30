@@ -21,6 +21,7 @@ def _add_history(
     start=None,
     end=None,
     submitted_at: datetime | None = None,
+    half_day: str = "matin",
 ) -> None:
     response = AvailabilityResponse(
         volunteer_id=volunteer_id,
@@ -34,6 +35,7 @@ def _add_history(
             DayAvailability(
                 response_id=response.id,
                 day_date=period_start + timedelta(days=day_offset),
+                half_day=half_day,
                 kind=kind,
                 start_time=start,
                 end_time=end,
@@ -69,10 +71,22 @@ def test_save_partial_period_and_admin_distinction(client, volunteer) -> None:
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-18", "kind": "all_day"},
-                {"date": "2026-11-19", "kind": "slot", "start": "09:00", "end": "12:00"},
-                {"date": "2026-11-20", "kind": "unavailable"},
-                {"date": "2026-11-21", "kind": "slot", "start": "08:00", "end": "09:00"},
+                {
+                    "date": "2026-11-18",
+                    "matin": {"kind": "all_day"},
+                    "apres_midi": {"kind": "all_day"},
+                },
+                {
+                    "date": "2026-11-19",
+                    "matin": {"kind": "slot", "start": "09:00", "end": "12:00"},
+                    "apres_midi": {
+                        "kind": "slot",
+                        "start": "14:00",
+                        "end": "16:00",
+                    },
+                },
+                {"date": "2026-11-20", "matin": {"kind": "unavailable"}},
+                {"date": "2026-11-21", "matin": {"kind": "slot", "start": "08:00", "end": "09:00"}},
             ]
         },
     )
@@ -82,13 +96,14 @@ def test_save_partial_period_and_admin_distinction(client, volunteer) -> None:
     assert payload["submitted_at"] is not None
     days = {day["date"]: day for day in payload["days"]}
     assert days["2026-11-18"]["answer"] == {
-        "kind": "all_day",
-        "start": None,
-        "end": None,
-        "site": "vaire",
+        "matin": {"kind": "all_day", "start": None, "end": None, "site": "vaire"},
+        "apres_midi": {"kind": "all_day", "start": None, "end": None, "site": "vaire"},
     }
-    assert days["2026-11-19"]["answer"]["start"] == "09:00"
+    assert days["2026-11-19"]["answer"]["matin"]["start"] == "09:00"
+    assert days["2026-11-19"]["answer"]["apres_midi"]["start"] == "14:00"
     assert days["2026-11-20"]["answer"] is None
+    assert days["2026-11-21"]["answer"]["matin"]["start"] == "08:00"
+    assert days["2026-11-21"]["answer"]["apres_midi"] is None
     assert days["2026-11-17"]["answer"] is None  # non renseigné, donc indisponible
 
     response = client.get("/api/admin/week?period_start=2026-11-17")
@@ -112,8 +127,8 @@ def test_closed_day_rejects_the_whole_save(client, volunteer) -> None:
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-17", "kind": "all_day"},
-                {"date": "2026-11-18", "kind": "all_day"},
+                {"date": "2026-11-17", "matin": {"kind": "all_day"}},
+                {"date": "2026-11-18", "matin": {"kind": "all_day"}},
             ]
         },
     )
@@ -126,26 +141,30 @@ def test_closed_day_rejects_the_whole_save(client, volunteer) -> None:
 
 def test_slot_must_fit_opening_hours_and_step(client, volunteer) -> None:
     headers = volunteer_headers(volunteer["token"])
-    base = {"date": "2026-11-18", "kind": "slot"}
+    base = {"date": "2026-11-18", "matin": {"kind": "slot"}}
 
     response = client.put(
         "/api/volunteer/periods/2026-11-17",
         headers=headers,
-        json={"days": [{**base, "start": "07:30", "end": "09:00"}]},
+        json={"days": [{**base, "matin": {**base["matin"], "start": "07:30", "end": "09:00"}}]},
     )
     assert response.status_code == 400
 
     response = client.put(
         "/api/volunteer/periods/2026-11-17",
         headers=headers,
-        json={"days": [{**base, "start": "09:15", "end": "10:00"}]},
+        json={
+            "days": [{**base, "matin": {**base["matin"], "start": "09:15", "end": "10:00"}}]
+        },
     )
     assert response.status_code == 400
 
     response = client.put(
         "/api/volunteer/periods/2026-11-17",
         headers=headers,
-        json={"days": [{**base, "start": "12:00", "end": "09:00"}]},
+        json={
+            "days": [{**base, "matin": {**base["matin"], "start": "12:00", "end": "09:00"}}]
+        },
     )
     assert response.status_code == 400
 
@@ -256,10 +275,13 @@ def test_suggestions_use_four_most_recent_completed_periods(client, volunteer, d
     period = next(p for p in response.json()["periods"] if p["start"] == "2026-11-17")
     wednesday = next(day for day in period["days"] if day["date"] == "2026-11-18")
     assert wednesday["suggestion"] == {
-        "kind": "all_day",
-        "start": None,
-        "end": None,
-        "site": None,
+        "matin": {
+            "kind": "all_day",
+            "start": None,
+            "end": None,
+            "site": None,
+        },
+        "apres_midi": None,
     }
 
 
@@ -270,7 +292,10 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-19", "kind": "slot", "start": "08:00", "end": "17:00"}
+                {
+                    "date": "2026-11-19",
+                    "matin": {"kind": "slot", "start": "08:00", "end": "13:00"},
+                }
             ]
         },
     )
@@ -292,7 +317,7 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
         for day in access["periods"][0]["days"]
         if day["date"] == "2026-11-19"
     )
-    assert thursday["answer"]["start"] == "08:00"
+    assert thursday["answer"]["matin"]["start"] == "08:00"
 
     # Une nouvelle saisie doit respecter les nouvelles bornes.
     response = client.put(
@@ -300,7 +325,10 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-19", "kind": "slot", "start": "08:00", "end": "10:00"}
+                {
+                    "date": "2026-11-19",
+                    "matin": {"kind": "slot", "start": "08:00", "end": "10:00"},
+                }
             ]
         },
     )
@@ -311,7 +339,11 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-19", "kind": "slot", "start": "09:00", "end": "16:00"}
+                {
+                    "date": "2026-11-19",
+                    "matin": {"kind": "slot", "start": "09:00", "end": "13:00"},
+                    "apres_midi": {"kind": "slot", "start": "14:00", "end": "16:00"},
+                }
             ]
         },
     )
@@ -350,7 +382,7 @@ def test_period_save_waits_for_the_volunteer_lock(client, volunteer, engine) -> 
         result["response"] = client.put(
             "/api/volunteer/periods/2026-11-24",
             headers=volunteer_headers(volunteer["token"]),
-            json={"days": [{"date": "2026-11-24", "kind": "all_day"}]},
+            json={"days": [{"date": "2026-11-24", "matin": {"kind": "all_day"}}]},
         )
 
     with Session(engine) as other_transaction:

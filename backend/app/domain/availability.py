@@ -7,6 +7,15 @@ from app.domain.errors import DomainError
 
 SLOT_STEP_MINUTES = 30
 
+# Demi-journées d'un jour, dans l'ordre d'affichage.
+HALF_DAY_MORNING = "matin"
+HALF_DAY_AFTERNOON = "apres_midi"
+HALF_DAYS = (HALF_DAY_MORNING, HALF_DAY_AFTERNOON)
+HALF_DAY_LABELS = {HALF_DAY_MORNING: "matin", HALF_DAY_AFTERNOON: "après-midi"}
+
+# Coupure entre matin et après-midi ; le planning d'administration coupe aussi à 13:00.
+MIDDAY_CUTOFF = time(13, 0)
+
 
 @dataclass(frozen=True)
 class TimeWindow:
@@ -24,6 +33,18 @@ def is_on_step(value: time, step_minutes: int = SLOT_STEP_MINUTES) -> bool:
         and value.microsecond == 0
         and minutes_since_midnight(value) % step_minutes == 0
     )
+
+
+def half_day_of(start: time) -> str:
+    """Demi-journée d'un créneau : le matin s'il commence avant la coupure."""
+    return HALF_DAY_MORNING if start < MIDDAY_CUTOFF else HALF_DAY_AFTERNOON
+
+
+def half_day_window(window: TimeWindow, half_day: str) -> TimeWindow:
+    """Partie de la fenêtre d'ouverture qui revient à la demi-journée."""
+    if half_day == HALF_DAY_MORNING:
+        return TimeWindow(window.open_time, min(window.close_time, MIDDAY_CUTOFF))
+    return TimeWindow(max(window.open_time, MIDDAY_CUTOFF), window.close_time)
 
 
 def validate_time_window(window: TimeWindow) -> None:
@@ -66,3 +87,45 @@ def validate_day_answer(
             "Le créneau doit être compris dans les heures d'ouverture "
             f"({window.open_time.strftime('%H:%M')}–{window.close_time.strftime('%H:%M')})."
         )
+
+
+def validate_half_day_answer(
+    *,
+    half_day: str,
+    kind: str,
+    start: time | None,
+    end: time | None,
+    window: TimeWindow | None,
+) -> None:
+    """Valide une demi-journée : type, horaires et appartenance à la bonne moitié.
+
+    La validation générale d'un jour s'applique d'abord (pas de 30 minutes, bornes
+    d'ouverture), puis on vérifie que le créneau ne traverse pas la coupure de 13:00.
+    """
+    validate_day_answer(kind=kind, start=start, end=end, window=window)
+    if kind != "slot":
+        return
+    assert start is not None and end is not None  # garanti par validate_day_answer
+    if half_day_of(start) != half_day:
+        raise DomainError(
+            "Le créneau ne correspond pas à la demi-journée : "
+            f"un créneau du {HALF_DAY_LABELS[half_day]} doit "
+            + (
+                "commencer avant 13:00."
+                if half_day == HALF_DAY_MORNING
+                else "commencer à 13:00 ou après."
+            )
+        )
+    if half_day == HALF_DAY_MORNING and end > MIDDAY_CUTOFF:
+        raise DomainError("Un créneau du matin doit se terminer à 13:00 au plus tard.")
+
+
+def meal_is_allowed(*, both_present: bool, same_site: bool) -> bool:
+    """Le repas n'est servi qu'à une journée complète tenue sur un seul site.
+
+    Décision métier : « les repas sont seulement pour ceux qui font la journée
+    complète ». Une journée complète, c'est deux demi-journées remplies sur le même
+    site. Un bénévole qui ne vient qu'une demi-journée, ou qui change de site entre le
+    matin et l'après-midi, n'a pas de repas.
+    """
+    return both_present and same_site

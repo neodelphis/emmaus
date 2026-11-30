@@ -1,7 +1,7 @@
 # Spécification — deux créneaux par jour (matin et après-midi)
 
-Statut : **décisions validées, implémentation à venir**. Le volet frontend est volontairement
-laissé ouvert : l'ergonomie sera travaillée avec le demandeur.
+Statut : **backend implémenté** (branche `feat/deux-creneaux-backend`). Le volet frontend
+reste volontairement ouvert : l'ergonomie sera travaillée avec le demandeur.
 
 Document lié : [version-de-travail.md](version-de-travail.md) (décisions),
 [AGENTS.md](../AGENTS.md) (règles métier de référence).
@@ -89,17 +89,38 @@ Options non retenues ou à discuter :
 - affichage en deux blocs distincts (Matin / Après-midi), chacun avec son état, ses horaires
   et son site.
 
-## Découpage prévu
+## Découpage
 
-1. **Spécification et mise à jour de la documentation** (ce document, AGENTS.md, feuille de
-   route).
-2. **Backend** : modèle, contraintes, règles de validation, API, propositions, tests.
-   La contrainte « un seul site par jour » disparaît des vérifications.
-3. **Frontend bénévole** : conception conjointe avec le demandeur.
-4. **Planning d'administration** : ajustement à l'affichage par demi-journée.
+1. **Spécification et mise à jour de la documentation** — fait.
+2. **Backend** — **fait** : colonne `half_day`, unicité remplacée par
+   `(response_id, day_date, half_day)`, API `days[]` avec `matin` et `apres_midi`, coupure
+   à 13:00, repas limité à la journée complète sur un seul site, propositions par
+   demi-journée, planning filtré par demi-journée. 141 tests.
+3. **Frontend bénévole** : conception conjointe avec le demandeur — à faire.
+4. **Planning d'administration** : l'API reste un statut par jour (la journée entière
+   prime, sinon fusion des créneaux) en attendant la refonte visuelle.
 
 ## Hors périmètre
 
 - Plus de deux créneaux par jour.
 - Un créneau qui traverse 13:00.
 - Repas sur deux sites différents.
+
+## Format de l'API (implémenté)
+
+```jsonc
+// PUT /api/volunteer/periods/{date}
+{
+  "days": [
+    {
+      "date": "2026-11-25",
+      "matin": {"kind": "slot", "start": "10:00", "end": "11:00", "site": "vaire"},
+      "apres_midi": {"kind": "slot", "start": "16:00", "end": "17:00", "site": "les-essarts"}
+    }
+  ]
+}
+```
+
+- une demi-journée absente ou `kind: "unavailable"` vaut indisponible ;
+- `kind: "all_day"` sur une demi-journée signifie « jusqu'à/à partir de la coupure » ;
+- en lecture, chaque jour expose `answer.matin` et `answer.apres_midi`, à `null` si vide.

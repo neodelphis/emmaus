@@ -50,15 +50,29 @@ def test_volunteer_default_site_and_other_site_choice(client, admin) -> None:
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-18", "kind": "all_day", "site": "vaire"},
-                {"date": "2026-11-19", "kind": "slot", "start": "09:00", "end": "12:00", "site": "les-essarts"},
+                {
+                    "date": "2026-11-18",
+                    "matin": {"kind": "all_day", "site": "vaire"},
+                    "apres_midi": {"kind": "all_day", "site": "vaire"},
+                },
+                {
+                    "date": "2026-11-19",
+                    "matin": {
+                        "kind": "slot",
+                        "start": "09:00",
+                        "end": "12:00",
+                        "site": "les-essarts",
+                    },
+                },
             ]
         },
     )
     assert response.status_code == 200, response.text
     days = {day["date"]: day for day in response.json()["days"]}
-    assert days["2026-11-18"]["answer"]["site"] == "vaire"
-    assert days["2026-11-19"]["answer"]["site"] == "les-essarts"
+    assert days["2026-11-18"]["answer"]["matin"]["site"] == "vaire"
+    assert days["2026-11-18"]["answer"]["apres_midi"]["site"] == "vaire"
+    assert days["2026-11-19"]["answer"]["matin"]["site"] == "les-essarts"
+    assert days["2026-11-19"]["answer"]["apres_midi"] is None
 
     week_vaire = client.get(
         "/api/admin/week?period_start=2026-11-17&site=vaire"
@@ -117,7 +131,10 @@ def test_opening_hours_are_independent_per_site(client, admin) -> None:
         headers=headers,
         json={
             "days": [
-                {"date": "2026-11-19", "kind": "slot", "start": "08:00", "end": "10:00"}
+                {
+                    "date": "2026-11-19",
+                    "matin": {"kind": "slot", "start": "08:00", "end": "10:00"},
+                }
             ]
         },
     )
@@ -130,10 +147,12 @@ def test_opening_hours_are_independent_per_site(client, admin) -> None:
             "days": [
                 {
                     "date": "2026-11-19",
-                    "kind": "slot",
-                    "start": "08:00",
-                    "end": "10:00",
-                    "site": "vaire",
+                    "matin": {
+                        "kind": "slot",
+                        "start": "08:00",
+                        "end": "10:00",
+                        "site": "vaire",
+                    },
                 }
             ]
         },

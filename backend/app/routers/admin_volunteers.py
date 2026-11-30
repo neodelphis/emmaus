@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, get_email_service, get_link_service, require_admin
+from app.domain.availability import HALF_DAY_AFTERNOON, HALF_DAY_MORNING
 from app.domain.sites import DEFAULT_SITE
 from app.models import (
     AvailabilityResponse,
@@ -36,8 +37,14 @@ router = APIRouter(
 
 
 def _ensure_all_day(session: Session, volunteer_id: UUID, day_date: date) -> None:
-    day = session.scalar(
-        select(DayAvailability.id)
+    """Le repas n'existe que pour une journée complète tenue sur un seul site.
+
+    Il faut les deux demi-journées renseignées, et le même site le matin et
+    l'après-midi : un bénévole qui vient uniquement le matin, ou qui change de
+    site en cours de journée, ne déjeune pas.
+    """
+    rows = session.scalars(
+        select(DayAvailability)
         .join(
             AvailabilityResponse,
             AvailabilityResponse.id == DayAvailability.response_id,
@@ -45,13 +52,23 @@ def _ensure_all_day(session: Session, volunteer_id: UUID, day_date: date) -> Non
         .where(
             AvailabilityResponse.volunteer_id == volunteer_id,
             DayAvailability.day_date == day_date,
-            DayAvailability.kind == "all_day",
         )
+    ).all()
+    by_half = {row.half_day: row for row in rows}
+    morning = by_half.get(HALF_DAY_MORNING)
+    afternoon = by_half.get(HALF_DAY_AFTERNOON)
+    same_site = (
+        morning is not None
+        and afternoon is not None
+        and (morning.site or DEFAULT_SITE) == (afternoon.site or DEFAULT_SITE)
     )
-    if day is None:
+    if not same_site:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Ce bénévole n’est pas disponible toute la journée à cette date.",
+            detail=(
+                "Ce bénévole n’est pas disponible toute la journée sur un même site "
+                "à cette date."
+            ),
         )
 
 
