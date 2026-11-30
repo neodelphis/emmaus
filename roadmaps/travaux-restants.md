@@ -35,8 +35,18 @@ Dernière mise à jour : 30/11/2026.
 - Après un 409 forcé sur la sauvegarde, la page recharge ses données (3 `GET
   /api/volunteer`) et affiche le message d'erreur une seule fois.
 
-Reste à confirmer : le rendu sur un vrai appareil mobile (les tests ont été faits en
-fenêtre de bureau).
+**Vérification mobile (30/11/2026)**, viewport 390×844 émulé (iPhone) dans Chrome :
+
+- Prénom composé : « Bonjour Jean-Pierre » s'affiche correctement, titre complet.
+- Ligne à trois colonnes préservée (Toute la journée / Matin-Après-midi / Indisponible),
+  sans débordement horizontal (`scrollWidth` ≤ 390).
+- Après un 409, la page recharge (`GET /api/volunteer`) et affiche le message dans un
+  encart lisible, sans chevauchement avec la barre « Enregistrer » fixe.
+- `/bidule` appelle bien `/api/admin/auth/me` (401).
+
+Le point est donc clos : les trois corrections sont validées en bureau et en mobile émulé.
+Seule limite : l'émulation ne remplace pas un appareil physique (tailles de police système,
+clavier virtuel).
 
 ## Priorité moyenne
 
