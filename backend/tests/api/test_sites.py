@@ -7,7 +7,8 @@ def _create_volunteer(client, *, default_site: str = "vaire") -> dict:
     response = client.post(
         "/api/admin/volunteers",
         json={
-            "name": "Camille Site",
+            "first_name": "Camille",
+            "last_name": "Site",
             "email": "camille.site@example.com",
             "gender": "femme",
             "default_site": default_site,
