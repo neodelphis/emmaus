@@ -147,7 +147,11 @@ def regular_admin(client, engine):
 def volunteer(client, admin):
     response = client.post(
         "/api/admin/volunteers",
-        json={"name": "Marie Dupont", "email": "marie@example.com"},
+        json={
+            "first_name": "Marie",
+            "last_name": "Dupont",
+            "email": "marie@example.com",
+        },
     )
     assert response.status_code == 201, response.text
     data = response.json()

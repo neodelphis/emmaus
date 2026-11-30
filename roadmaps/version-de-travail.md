@@ -123,11 +123,14 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     utilise une base PostgreSQL interne, le SMTP OVH pour les courriels et un seul
     routeur public HTTPS. L’environnement GitHub `staging` porte les secrets SSH ; le fichier
     `.env.staging` reste uniquement sur le serveur. La production reste hors périmètre.
-21. **Prénom et nom des bénévoles.** La fiche bénévole stocke `first_name` et
-    `last_name` en plus du `name` complet utilisé dans les plannings, liens et courriels.
-    Le formulaire d’administration demande deux champs distincts. Les données historiques
-    sont séparées au premier espace au démarrage ; le script de démonstration renseigne
-    aussi les deux champs.
+21. **Prénom et nom des bénévoles.** La fiche bénévole stocke uniquement `first_name` et
+    `last_name`, deux colonnes obligatoires de 50 caractères maximum (limite validée par
+    l’API et la base). Il n’existe plus de colonne `name` : le nom complet « Prénom Nom »
+    est calculé pour les plannings, liens et courriels. Les listes sont triées par nom de
+    famille puis prénom. Le formulaire d’administration demande deux champs distincts, et
+    le script de démonstration renseigne les deux. Aucune migration des données
+    historiques : les bases de développement et de staging sont recréées puis repeuplées
+    avec `seed_demo.py`.
 22. **Planning par demi-journées.** La vue administration présente une carte par jour,
     avec deux listes : **Matin** (avant 13:00) et **Après-midi** (dès 13:00). Chaque
     bénévole y figure avec ses horaires réels, sans positionnement horaire, afin de rester
@@ -177,8 +180,9 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
   vérification Chromium de l’affichage sous « Connecté » dans la barre latérale.
 - Rôles administrateur : tests API des accès autorisés/interdits et vérification
   Chromium des interfaces Administrateur et Administrateur principal.
-- Prénom/nom des bénévoles : tests API de création, mise à jour et validation, puis
-  vérification Chromium des deux champs dans la fiche.
+- Prénom/nom des bénévoles : tests API de création, mise à jour, champs obligatoires,
+  limite de 50 caractères et tri par nom de famille, puis vérification Chromium des deux
+  champs dans la fiche.
 - Déploiement staging : `docker compose --env-file .env.staging.example -f
   docker-compose.staging.yml config` et `actionlint` validés localement ; premier
   déploiement à effectuer après configuration des secrets et du serveur.

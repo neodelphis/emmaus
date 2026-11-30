@@ -200,6 +200,13 @@ gh run watch
 Après le premier déploiement, se connecter avec les identifiants
 `ADMIN_EMAIL` / `ADMIN_PASSWORD` du fichier `.env.staging`.
 
+> **Changement de schéma des bénévoles.** La colonne `volunteers.name` est supprimée au
+> profit de `first_name` et `last_name` obligatoires, sans migration. Une base staging
+> créée avant ce changement doit être recréée avant le déploiement : sur le serveur,
+> `docker compose --env-file .env.staging -f docker-compose.staging.yml down -v`
+> (détruit le volume `emmaus_staging_postgres_data`), puis relancer le déploiement. Les
+> bénévoles sont à ressaisir ou à recréer avec `seed_demo.py`.
+
 ### 6.2 Redéploiement manuel
 
 ```sh

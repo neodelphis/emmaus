@@ -78,13 +78,11 @@ function buildSections(day: PlanningDay): DaySections {
     if (end > SPLIT_MINUTES) afternoon.push(item)
   }
 
+  // Le tri est stable : à horaire égal, l'ordre de l'API (nom, puis prénom) est conservé.
   const sortItems = (items: SectionItem[]) =>
     items.sort((left, right) => {
       if (left.isAllDay !== right.isAllDay) return left.isAllDay ? -1 : 1
-      return (
-        left.sortStart - right.sortStart ||
-        left.entry.name.localeCompare(right.entry.name, 'fr')
-      )
+      return left.sortStart - right.sortStart
     })
 
   sortItems(morning)

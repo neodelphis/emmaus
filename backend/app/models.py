@@ -20,6 +20,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utcnow
 
+VOLUNTEER_NAME_MAX_LENGTH = 50
+
 
 class AdminUser(Base):
     __tablename__ = "admin_users"
@@ -93,14 +95,17 @@ class Volunteer(Base):
             "default_site IS NULL OR default_site IN ('vaire', 'les-essarts')",
             name="volunteer_default_site_allowed",
         ),
+        CheckConstraint(
+            "btrim(first_name) <> '' AND btrim(last_name) <> ''",
+            name="volunteer_names_not_blank",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    first_name: Mapped[str | None] = mapped_column(String(80))
-    last_name: Mapped[str | None] = mapped_column(String(80))
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    first_name: Mapped[str] = mapped_column(String(VOLUNTEER_NAME_MAX_LENGTH), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(VOLUNTEER_NAME_MAX_LENGTH), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255))
     gender: Mapped[str | None] = mapped_column(String(8))
     default_site: Mapped[str | None] = mapped_column(String(16))
@@ -115,6 +120,11 @@ class Volunteer(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+    @property
+    def name(self) -> str:
+        """Nom complet affiché (« Prénom Nom »), calculé : il n'est pas stocké."""
+        return f"{self.first_name} {self.last_name}"
 
     responses: Mapped[list[AvailabilityResponse]] = relationship(
         back_populates="volunteer", cascade="all, delete-orphan"

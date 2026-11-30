@@ -772,7 +772,6 @@ def seed_demo(
         links: dict[str, str] = {}
         for spec in plan.volunteers:
             volunteer = Volunteer(
-                name=spec.name,
                 first_name=spec.first_name,
                 last_name=spec.last_name,
                 email=spec.email,
