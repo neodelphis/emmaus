@@ -241,3 +241,28 @@ class WeekViewOut(BaseModel):
 
 class MessageOut(BaseModel):
     message: str
+
+
+class DemoAccountOut(BaseModel):
+    """Compte de démonstration proposé sur la page de connexion (hors production)."""
+
+    label: str
+    email: str
+    password: str
+    role: str
+
+
+class DemoVolunteerOut(BaseModel):
+    """Bénévole de démonstration, avec son lien personnel direct."""
+
+    name: str
+    link: str
+    site: str | None = None
+
+
+class DemoAccountsOut(BaseModel):
+    """Comptes et liens de démonstration, pour les environnements de test."""
+
+    enabled: bool
+    admins: list[DemoAccountOut]
+    volunteers: list[DemoVolunteerOut]

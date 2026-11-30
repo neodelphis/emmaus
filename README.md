@@ -148,32 +148,55 @@ docker compose exec api python scripts/seed_demo.py
 ```
 
 Le script remplace les bénévoles dont l'adresse se termine par `@demo.emmaus.fr`,
-crée ou réinitialise le compte administrateur de démonstration, puis affiche les liens à
-ouvrir. Le jeu compte une vingtaine de bénévoles (20 actifs et un désactivé), répartis
-entre Vairé et Les Essarts : le samedi de la première période ouverte réunit 15 bénévoles
-à Vairé et le mercredi en réunit 8 aux Essarts, pour vérifier l'affichage des journées
-chargées. Toutes les périodes (historique, période en cours et suivante) sont recalculées
+crée ou réinitialise les deux comptes administrateurs de démonstration, puis affiche les
+liens à ouvrir. Le jeu compte une vingtaine de bénévoles (21 actifs et un désactivé),
+répartis entre Vairé et Les Essarts : le samedi de la première période ouverte réunit
+15 bénévoles à Vairé et le mercredi en réunit 9 aux Essarts, pour vérifier l'affichage
+des journées chargées. Cette densité de 15 par demi-journée et par site est un maximum
+que les données de démonstration ne dépassent jamais (vérifié par les tests). Toutes les périodes (historique, période en cours et suivante) sont recalculées
 à partir de la date du jour dans le fuseau `Europe/Paris` : chaque exécution décale les
 données sur la semaine courante. Les profils couvrent aussi les cas utiles : propositions
 issues de l'historique (Marie), réponses enregistrées et jours clôturés (Jean), absence
 totale de réponse (Fatima), semaine suivante entièrement disponible (Paul), créneaux
 variés (Karim) et bénévole désactivé dont le lien est refusé (Ancien Bénévole). Certains
-jours illustrent l'intervention sur l'autre site. Le script affiche un récapitulatif des
-disponibilités par jour et par site. Il refuse de s'exécuter si `APP_ENV=production`.
+jours illustrent l'intervention sur l'autre site.
 
-#### Compte administrateur de démonstration
+**Jean-Pierre De La Roche** (prénom composé) illustre le cas de deux demi-journées
+distinctes : le mardi, il vient le matin à Vairé puis l'après-midi aux Essarts ; le
+mercredi, il n'est disponible que le matin aux Essarts. C'est le profil à ouvrir pour
+tester le second cadran de la page bénévole.
 
-Pour tester le rôle **Administrateur** standard :
+Le script affiche un récapitulatif des disponibilités par jour et par site. Il refuse de
+s'exécuter si `APP_ENV=production`. Les lignes existantes (créneaux, demi-journées) sont
+créées dans le format actuel de la base, avec deux demi-journées par jour plein.
 
-- adresse : `admin.test@demo.emmaus.fr` ;
-- mot de passe : `test-admin-123` ;
-- rôle : **Administrateur** (accès au planning, aux bénévoles et au profil) ;
-- pas d'accès aux horaires ni à la gestion des comptes.
+#### Comptes administrateurs de démonstration
 
-Ce compte est volontairement doté d'un mot de passe simple et reste réservé au
-développement local. Il ne doit jamais être utilisé en production. Le compte
-administrateur principal reste celui défini par `ADMIN_EMAIL` et `ADMIN_PASSWORD`.
-Relancer `seed_demo` réinitialise le mot de passe de ce compte de démonstration.
+Deux comptes couvrent les deux rôles :
+
+| Rôle | Adresse | Mot de passe |
+| --- | --- | --- |
+| **Administrateur principal** | `principal.test@demo.emmaus.fr` | `test-principal-123` |
+| **Administrateur** | `admin.test@demo.emmaus.fr` | `test-admin-123` |
+
+Ces comptes ont volontairement des mots de passe simples et restent réservés au
+développement local et au staging. **Ils ne doivent jamais être utilisés en production.**
+Le compte administrateur principal réel reste celui défini par `ADMIN_EMAIL` et
+`ADMIN_PASSWORD`. Relancer `seed_demo` réinitialise leur mot de passe.
+
+#### Connexion rapide (hors production)
+
+Sur les environnements de test (`APP_ENV` valant `local`, `test` ou `staging`), la page
+`/admin/connexion` affiche des boutons qui connectent en un clic :
+
+- un bouton par compte administrateur de démonstration (les champs sont remplis et le
+  formulaire est envoyé) ;
+- trois liens directs vers des espaces bénévoles de démonstration.
+
+Ces boutons sont commandés par le serveur, via `GET /api/demo/accounts`. **En production,
+cette route renvoie `enabled: false` et aucune donnée** : les boutons n'existent pas.
+Tout nom d'environnement inconnu, vide ou mal orthographié désactive également les
+raccourcis. C'est un choix délibéré : en cas de doute, on ferme.
 
 ### Test de fumée Docker
 

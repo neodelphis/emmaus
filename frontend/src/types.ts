@@ -130,3 +130,25 @@ export interface VolunteerPayload {
   default_site?: SiteCode
   is_active?: boolean
 }
+
+/** Compte de démonstration proposé sur la page de connexion (hors production). */
+export interface DemoAccount {
+  label: string
+  email: string
+  password: string
+  role: string
+}
+
+/** Bénévole de démonstration, avec son lien personnel direct. */
+export interface DemoVolunteer {
+  name: string
+  link: string
+  site: string | null
+}
+
+/** Raccourcis de connexion : toujours désactivés en production. */
+export interface DemoAccounts {
+  enabled: boolean
+  admins: DemoAccount[]
+  volunteers: DemoVolunteer[]
+}
