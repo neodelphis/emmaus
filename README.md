@@ -211,7 +211,8 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
 ## Sécurité et données
 
 - Aucun secret n'est versionné ; `.env` est ignoré par Git.
-- Mots de passe administrateurs hachés avec Argon2 ; sessions signées (JWT HS256) dans un
+- Mots de passe administrateurs hachés avec Argon2 et de 12 caractères minimum (compte
+  initial, création de compte et réinitialisation) ; sessions signées (JWT HS256) dans un
   cookie `HttpOnly`, `SameSite=Lax`, invalidées par une réinitialisation de mot de passe.
 - Jetons de lien générés avec `secrets.token_urlsafe(32)` (256 bits), stockés sous forme
   d'empreinte SHA-256 et chiffrés (Fernet dérivé de `SECRET_KEY`) pour permettre le renvoi.

@@ -3,8 +3,13 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import EmailStr, Field, SecretStr, field_validator
+from pydantic import EmailStr, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Longueur minimale des mots de passe administrateur, partagée par le compte initial,
+# la création de compte et la réinitialisation.
+PASSWORD_MIN_LENGTH = 12
+PASSWORD_MAX_LENGTH = 256
 
 
 class Settings(BaseSettings):
@@ -38,7 +43,6 @@ class Settings(BaseSettings):
     session_hours: int = 12
     cookie_secure: bool = False
     reset_token_minutes: int = 60
-    password_min_length: int = Field(default=12, ge=8)
 
     @field_validator("admin_gender", mode="before")
     @classmethod
@@ -71,9 +75,9 @@ class Settings(BaseSettings):
             raise RuntimeError(
                 "ADMIN_EMAIL et ADMIN_PASSWORD doivent être définis ensemble."
             )
-        if len(self.admin_password.get_secret_value()) < self.password_min_length:
+        if len(self.admin_password.get_secret_value()) < PASSWORD_MIN_LENGTH:
             raise RuntimeError(
-                f"ADMIN_PASSWORD doit contenir au moins {self.password_min_length} caractères."
+                f"ADMIN_PASSWORD doit contenir au moins {PASSWORD_MIN_LENGTH} caractères."
             )
 
 

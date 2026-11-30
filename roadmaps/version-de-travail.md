@@ -145,6 +145,10 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Le filtre d'inclusion des bénévoles désactivés a été
     retiré : seuls les bénévoles actifs apparaissent dans le planning.
+23. **Mot de passe administrateur.** La longueur minimale est fixée à **12 caractères**
+    par une constante unique (`PASSWORD_MIN_LENGTH`), appliquée au compte initial
+    (`ADMIN_PASSWORD`), à la création d'un compte et à la réinitialisation. Il n'existe
+    plus de réglage d'environnement pour la modifier.
 
 ## Validation effectuée
 
