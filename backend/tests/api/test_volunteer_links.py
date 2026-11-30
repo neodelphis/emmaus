@@ -25,6 +25,7 @@ def test_link_is_created_with_volunteer(client, admin) -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["volunteer_name"] == "Jean Martin"
+    assert payload["first_name"] == "Jean"
     assert "email" not in payload
     assert len(payload["periods"]) == 5
     assert payload["default_site"] == "vaire"
@@ -158,3 +159,23 @@ def test_first_volunteer_created_has_unique_token(client, admin) -> None:
     first = _create(client, "Premier Bénévole")
     second = _create(client, "Second Bénévole")
     assert first["token"] != second["token"]
+
+
+def test_compound_first_name_is_returned_separately(client, admin) -> None:
+    """La page bénévole salue le prénom réel, pas le premier mot du nom complet."""
+    response = client.post(
+        "/api/admin/volunteers",
+        json={
+            "first_name": "Jean-Pierre",
+            "last_name": "De La Roche",
+            "email": "jp@example.com",
+        },
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()
+    token = data["link"].split("#", 1)[1]
+
+    payload = client.get("/api/volunteer", headers=volunteer_headers(token)).json()
+
+    assert payload["volunteer_name"] == "Jean-Pierre De La Roche"
+    assert payload["first_name"] == "Jean-Pierre"
