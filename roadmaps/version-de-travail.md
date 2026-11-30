@@ -18,6 +18,8 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
 | 6. Validation et finition | Terminé | Pile Docker reconstruite depuis un volume vierge |
 | 7. Déploiement distant (hors V1) | Non commencé | Voir [mise-en-production.md](mise-en-production.md) |
 
+Les travaux restants sont suivis dans [travaux-restants.md](travaux-restants.md).
+
 ## Décisions d'implémentation
 
 1. **Semaine de service et périodes visibles.** La période « courante » est le mardi de la

@@ -71,13 +71,12 @@ en fin de document et ne demandent plus d'action.
 
 ### C. Frontend
 
-- [ ] **`AuthProvider`** (`auth.tsx`) : `pathname.startsWith('/b')` matche aussi `/bidule`.
-      Comparer à `/b` exactement (ou à `/b/…`).
-- [ ] **Prénom composé** (`pages/VolunteerPage.tsx`) : `access.volunteer_name.split(' ')[0]`
-      est faux pour « Jean-Pierre » ou « Marie  Claire ». Exposer `first_name` dans la réponse
-      dédiée à la page bénévole.
-- [ ] **Page ouverte après minuit** : la sauvegarde renvoie 409 sans recharger les données ;
-      proposer un rafraîchissement automatique ou un message explicite.
+- [ ] **`AuthProvider`** (`auth.tsx`) — **corrigé** : comparaison stricte sur `/b` (et `/b/…`),
+      `/bidule` n'est plus traité comme une page bénévole.
+- [ ] **Prénom composé** (`pages/VolunteerPage.tsx`) — **corrigé** : l'API expose
+      `first_name`, la page ne découpe plus le nom complet.
+- [ ] **Page ouverte après minuit** — **corrigé** : après un 409, la page recharge les
+      données pour afficher les jours réellement modifiables.
 
 ### D. Point métier à clarifier
 
