@@ -1,6 +1,6 @@
 # Debian (glibc) est requis : le binaire natif de Rollup utilisé par Vite
 # échoue sur l'image Alpine (musl) avec la version actuelle.
-FROM node:24-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 
 WORKDIR /app
 
