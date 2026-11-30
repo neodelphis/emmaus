@@ -1,6 +1,5 @@
-import { Plus, Save, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
+import { Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
 import type { DayKind, DayView, OpeningHours, SiteCode, SiteWithHours } from '../../types'
-import { Button } from '../ui/Button'
 import { cn } from '../../lib/cn'
 import { formatDayDate, formatDayMonth, minutesOf, timeFromMinutes } from '../../lib/dates'
 
@@ -73,10 +72,6 @@ interface DayEditorProps {
   sites: SiteWithHours[]
   suggested: boolean
   onChange: (draft: DayDraft) => void
-  /** Validation de cette seule journée, sans faire défiler jusqu'en bas. */
-  onSave: () => void
-  saving: boolean
-  dirty: boolean
 }
 
 export function DayEditor({
@@ -86,9 +81,6 @@ export function DayEditor({
   sites,
   suggested,
   onChange,
-  onSave,
-  saving,
-  dirty,
 }: DayEditorProps) {
   const current = dayDraft.main
   const open = opening?.open ?? '08:00'
@@ -328,20 +320,6 @@ export function DayEditor({
           </div>
         )}
 
-        {dirty && (
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
-            <p className="text-xs text-stone-500">Ce jour n'est pas encore enregistré.</p>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onSave}
-              loading={saving}
-              leftIcon={<Save className="h-4 w-4" />}
-            >
-              Enregistrer ce jour
-            </Button>
-          </div>
-        )}
         {current.kind !== 'unavailable' && (
           <SecondHalfDay
             day={day}
@@ -398,10 +376,12 @@ function SecondHalfDay({
     onChange(next)
   }
 
-  // Un jour déjà déclaré « toute la journée » couvre les deux demi-journées :
-  // il ne doit pas proposer d'en ajouter une seconde.
+  // Un jour déjà déclaré « toute la journée » couvre les deux demi-journées : ni
+  // le cadran ni le lien d'ajout ne doivent apparaître, y compris si une seconde
+  // demi-journée reste en mémoire (héritée d'un choix précédent).
+  if (dayDraft.main.kind === 'all_day') return null
+
   if (!second) {
-    if (dayDraft.main.kind === 'all_day') return null
     return (
       <div className="mt-3 border-t border-dashed border-stone-200 pt-3">
         <button

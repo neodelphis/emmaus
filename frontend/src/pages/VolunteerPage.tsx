@@ -140,10 +140,6 @@ export function VolunteerPage() {
   const [suggested, setSuggested] = useState<Set<string>>(new Set())
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
-  // Jour dont le bouton « Enregistrer » est en cours (validation individuelle).
-  const [savingDate, setSavingDate] = useState<string | null>(null)
-  // Jours modifiés depuis le dernier enregistrement.
-  const [dirtyDays, setDirtyDays] = useState<Set<string>>(new Set())
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -198,13 +194,6 @@ export function VolunteerPage() {
     setDrafts(built.drafts)
     setSuggested(new Set(built.suggested))
     setDirty(false)
-    // Une réponse rechargée depuis le serveur n'a aucun jour en attente : si un
-    // autre jour reste modifié localement, il est repris à l'enregistrement.
-    setDirtyDays((current) => {
-      const next = new Set(current)
-      for (const day of period.days) next.delete(day.date)
-      return next
-    })
   }, [access, selected])
 
   useEffect(() => {
@@ -301,12 +290,6 @@ export function VolunteerPage() {
   const updateDay = (date: string, draft: DayDraft) => {
     setDrafts((current) => ({ ...current, [date]: draft }))
     setDirty(true)
-    setDirtyDays((current) => {
-      if (current.has(date)) return current
-      const next = new Set(current)
-      next.add(date)
-      return next
-    })
     setSuggested((current) => {
       if (!current.has(date)) return current
       const next = new Set(current)
@@ -369,13 +352,12 @@ export function VolunteerPage() {
    * jour revient donc à transmettre l'état courant de tous les jours ouverts,
    * dont celui qui vient d'être modifié.
    */
-  const saveDays = async (dates?: string[]) => {
+  const handleSave = async () => {
     if (!token) return
     setSaveError(null)
-    const targets = dates ? editableDays.filter((day) => dates.includes(day.date)) : editableDays
     let days
     try {
-      days = targets.map((day) => dayPayload(day.date))
+      days = editableDays.map((day) => dayPayload(day.date))
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Enregistrement impossible.'
       toast.error(message)
@@ -386,7 +368,6 @@ export function VolunteerPage() {
       return
     }
     setSaving(true)
-    setSavingDate(dates?.length === 1 ? dates[0] : null)
     try {
       const updated = await api.saveVolunteerPeriod(token, period.start, days)
       setAccess((current) =>
@@ -400,12 +381,7 @@ export function VolunteerPage() {
           : current,
       )
       toast.success('Vos disponibilités ont été enregistrées.')
-      setDirtyDays((current) => {
-        const next = new Set(current)
-        for (const day of targets) next.delete(day.date)
-        return next
-      })
-      if (!dates) window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (caught) {
       const message =
         caught instanceof ApiError
@@ -420,11 +396,8 @@ export function VolunteerPage() {
       }
     } finally {
       setSaving(false)
-      setSavingDate(null)
     }
   }
-
-  const handleSave = () => saveDays()
 
   return (
     <div className="min-h-screen bg-stone-100">
@@ -563,9 +536,6 @@ export function VolunteerPage() {
                       sites={access.sites}
                       suggested={suggested.has(day.date)}
                       onChange={(value) => updateDay(day.date, value)}
-                      onSave={() => void saveDays([day.date])}
-                      saving={savingDate === day.date}
-                      dirty={dirtyDays.has(day.date)}
                     />
                   )
                 })}
