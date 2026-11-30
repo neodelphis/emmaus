@@ -156,6 +156,13 @@ initiale et de [AGENTS.md](../AGENTS.md) restent la référence.
     deux requêtes simultanées (double clic, deux appareils) ne violent plus les
     contraintes d'unicité ; la seconde attend puis met à jour la réponse, le dernier
     enregistrement l'emporte.
+25. **Vérifications sur pull request.** Le workflow `.github/workflows/ci.yml` exécute le
+    lint et les tests backend (PostgreSQL de service) ainsi que le lint et le build
+    frontend à chaque pull request visant `main`. Aligné sur le job `tests` du workflow de
+    staging (mêmes versions de Python/Node, mêmes commandes, actions épinglées par SHA),
+    il rend la règle « ne jamais fusionner sans vérifications » effective avant la
+    fusion. Les doublons assumés sont possibles : une PR puis le push de fusion relancent
+    les deux workflows, ce qui reste préférable à une vérification après coup.
 
 ## Validation effectuée
 
