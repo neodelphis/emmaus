@@ -1,5 +1,6 @@
-import { Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
+import { Plus, Save, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
 import type { DayKind, DayView, OpeningHours, SiteCode, SiteWithHours } from '../../types'
+import { Button } from '../ui/Button'
 import { cn } from '../../lib/cn'
 import { formatDayDate, formatDayMonth, minutesOf, timeFromMinutes } from '../../lib/dates'
 
@@ -72,6 +73,10 @@ interface DayEditorProps {
   sites: SiteWithHours[]
   suggested: boolean
   onChange: (draft: DayDraft) => void
+  /** Validation de cette seule journée, sans faire défiler jusqu'en bas. */
+  onSave: () => void
+  saving: boolean
+  dirty: boolean
 }
 
 export function DayEditor({
@@ -81,6 +86,9 @@ export function DayEditor({
   sites,
   suggested,
   onChange,
+  onSave,
+  saving,
+  dirty,
 }: DayEditorProps) {
   const current = dayDraft.main
   const open = opening?.open ?? '08:00'
@@ -317,6 +325,21 @@ export function DayEditor({
           <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
             <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             Prérempli d'après vos réponses passées. Vous pouvez modifier ce choix.
+          </div>
+        )}
+
+        {dirty && (
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+            <p className="text-xs text-stone-500">Ce jour n'est pas encore enregistré.</p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onSave}
+              loading={saving}
+              leftIcon={<Save className="h-4 w-4" />}
+            >
+              Enregistrer ce jour
+            </Button>
           </div>
         )}
         {current.kind !== 'unavailable' && (
