@@ -45,6 +45,17 @@ backfills à chaque démarrage. Cela devient dangereux avec de vraies données :
 - [ ] Documenter la procédure dans le README et `DEPLOYMENT_STAGING.md`.
 - [ ] Répéter la migration complète sur le staging avant la production.
 
+### À évaluer au même moment : factory d'application
+
+`app/main.py` appelle `create_app()` au niveau du module, donc l'import construit
+l'application et exige l'environnement complet. C'est l'origine des contournements dans
+`tests/conftest.py`, et cela gênerait un outil de migration qui doit importer les modèles.
+
+**Pertinence à décider seulement lors de la mise en production**, pas maintenant : ce n'est
+pas un défaut fonctionnel. Si l'introduction d'Alembic rend le contournement pénible, faire
+de `create_app()` une vraie factory (`uvicorn --factory app.main:create_app`, point d'entrée
+explicite, commande de conteneur et `conftest.py` mis à jour) ; sinon, laisser tel quel.
+
 ## 2. Données de production
 
 - [ ] **Retirer la création automatique des identifiants de démonstration** : le compte
