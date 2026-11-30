@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.config import Settings
 from app.deps import (
     get_db,
     get_email_service,
+    get_login_throttle,
     get_settings,
     require_admin,
     require_super_admin,
@@ -38,6 +39,7 @@ from app.security import (
 )
 from app.services.emails import EmailDeliveryError, EmailService
 from app.services.links import LinkService
+from app.services.login_throttle import FAILED_LOGIN_WINDOW_SECONDS, LoginThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -60,24 +62,42 @@ def _set_session_cookie(response: Response, token: str, settings: Settings) -> N
 def login(
     payload: LoginIn,
     response: Response,
+    request: Request,
     session: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    throttle: LoginThrottle = Depends(get_login_throttle),
 ) -> AdminOut:
+    account = str(payload.email).lower()
+    client_ip = request.client.host if request.client else None
+    if throttle.is_blocked(account=account, client_ip=client_ip):
+        # Message distinct des identifiants erronés : l'utilisateur légitime comprend
+        # qu'il doit patienter au lieu de croire à une faute de frappe.
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Trop de tentatives de connexion. "
+                f"Réessayez dans {FAILED_LOGIN_WINDOW_SECONDS // 60} minutes."
+            ),
+        )
+
     admin = session.scalar(
-        select(AdminUser).where(AdminUser.email == str(payload.email).lower())
+        select(AdminUser).where(AdminUser.email == account)
     )
     if admin is None:
         # Coût de vérification équivalent à celui d'un compte existant.
         verify_password(payload.password, DUMMY_PASSWORD_HASH)
+        throttle.register_failure(account=account, client_ip=client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Adresse courriel ou mot de passe incorrect.",
         )
     if not verify_password(payload.password, admin.password_hash):
+        throttle.register_failure(account=account, client_ip=client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Adresse courriel ou mot de passe incorrect.",
         )
+    throttle.reset(account=account, client_ip=client_ip)
     token = create_session_token(admin.id, settings, session_version=admin.session_version)
     _set_session_cookie(response, token, settings)
     return AdminOut.model_validate(admin)

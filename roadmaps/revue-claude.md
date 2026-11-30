@@ -33,10 +33,11 @@ en fin de document et ne demandent plus d'action.
 
 ### A. Sécurité (priorité haute)
 
-- [ ] **Limitation de débit absente.** Aucune occurrence de `limit_req` (nginx), slowapi ou
-      équivalent dans le dépôt. `/login`, `/forgot-password` et les routes bénévoles sont
-      exposés au brute-force et à l'envoi massif de courriels. À traiter par `limit_req` dans
-      nginx (ou équivalent applicatif), avec une limite plus stricte sur `/login`.
+- [ ] **Limitation de débit absente** — **corrigé pour la connexion** : après 5 échecs sur
+      15 minutes, `/login` répond 429 (compteurs en mémoire par compte et par IP, remis à
+      zéro après une connexion réussie). Volontairement limité à `/login` : les autres
+      routes s'appuient déjà sur des jetons, et nginx reste la bonne réponse pour un abus
+      de charge.
 - [ ] **Énumération de comptes par le temps de réponse** sur `forgot-password` : l'envoi SMTP
       est **synchrone** (`routers/admin_auth.py`) et n'a lieu que si le compte existe (jusqu'à
       5 s de différence). Aucun `BackgroundTasks` dans le backend : déporter l'envoi.
