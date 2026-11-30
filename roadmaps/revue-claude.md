@@ -45,8 +45,10 @@ en fin de document et ne demandent plus d'action.
       négocié automatiquement avant `login()` quand le serveur l'annonce, et une
       authentification sans chiffrement disponible est refusée. Le staging, lui, utilisait
       déjà SMTPS sur le port 465 : le défaut était latent, pas actif.
-- [ ] **Une seule `SECRET_KEY`** pour la signature JWT et le chiffrement des liens : une
-      rotation casse tous les liens renvoyables. Prévoir des clés dérivées distinctes.
+- [ ] **Une seule `SECRET_KEY`** — **corrigé** : signature de session et chiffrement des
+      liens dérivent désormais deux clés distinctes par HKDF (domaines `emmaus.session.v1`
+      et `emmaus.link.v1`). Une rotation de `SECRET_KEY` invalide toujours les liens
+      chiffrés : ils sont régénérés, aucun n'a à être conservé en développement.
 - [ ] **Pas de HSTS** dans nginx (à vérifier côté Traefik) et `/api/docs` reste exposé en
       staging.
 - [ ] **CSRF** : `SameSite=lax` suffit aujourd'hui ; un contrôle de `Origin` sur les routes
