@@ -122,18 +122,6 @@ function splitAt(scale: Scale): number | null {
   return split > scale.open && split < scale.close ? split : null
 }
 
-function entryTooltip(item: Segment): string {
-  return [
-    item.entry.name,
-    `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`,
-    item.entry.email,
-    item.entry.isActive ? null : 'Bénévole désactivé',
-    item.entry.mealExcluded ? 'Retiré du repas' : null,
-  ]
-    .filter(Boolean)
-    .join('\n')
-}
-
 interface Scale {
   open: number
   close: number
@@ -297,7 +285,6 @@ function Band({
     <div
       className="group absolute left-1/2 z-10 -translate-x-1/2"
       style={{ top: item.top, height: item.height, width: BAND_WIDTH + BAND_GAP }}
-      title={entryTooltip(item)}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}
