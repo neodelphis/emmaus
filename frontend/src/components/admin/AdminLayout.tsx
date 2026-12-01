@@ -2,7 +2,9 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   CalendarDays,
   Clock3,
+  Info,
   LogOut,
+  ShieldCheck,
   UserCog,
   Users,
   type LucideIcon,
@@ -21,9 +23,14 @@ interface NavItem {
 const navItems: NavItem[] = [
   { to: '/admin/semaine', label: 'Planning de la semaine', shortLabel: 'Planning', icon: CalendarDays },
   { to: '/admin/benevoles', label: 'Bénévoles', shortLabel: 'Bénévoles', icon: Users },
+  { to: '/admin/administrateurs', label: 'Administrateurs', shortLabel: 'Admins', icon: ShieldCheck },
   { to: '/admin/horaires', label: 'Horaires', shortLabel: 'Horaires', icon: Clock3 },
   { to: '/admin/compte', label: 'Compte', shortLabel: 'Compte', icon: UserCog },
+  { to: '/admin/a-propos', label: 'À propos', shortLabel: 'À propos', icon: Info },
 ]
+
+/** Pages réservées à l'administrateur principal. */
+const superAdminOnly = new Set(['/admin/horaires', '/admin/administrateurs'])
 
 function DesktopNavItem({ item }: { item: NavItem }) {
   const Icon = item.icon
@@ -79,7 +86,7 @@ export function AdminLayout() {
   const location = useLocation()
   const isSuperAdmin = user?.role === 'super_admin'
   const visibleNavItems = navItems.filter(
-    (item) => item.to !== '/admin/horaires' || isSuperAdmin,
+    (item) => !superAdminOnly.has(item.to) || isSuperAdmin,
   )
   const activeItem = visibleNavItems.find((item) =>
     location.pathname.startsWith(item.to),

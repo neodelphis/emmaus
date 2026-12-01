@@ -231,6 +231,40 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
     éviter de faire défiler la page jusqu'en bas après une modification d'une journée haute.
     Elle se teinte en vert dès qu'une modification n'est pas enregistrée.
+35. **Administration : second affichage du planning en bandes horaires.** Quand une seule
+    journée est affichée (filtre par jour sur ordinateur, ou jour sélectionné sur mobile),
+    deux onglets apparaissent au-dessus du panneau : **Liste** (l'affichage d'origine sur
+    deux demi-journées, inchangé) et **Planning**. L'onglet Planning trace une échelle
+    horaire verticale de l'ouverture à la fermeture du site, avec la coupure de 13:00
+    rappelée en pointillés, et une **bande verticale par présence** : elle démarre à l'heure
+    d'arrivée, finit à l'heure de départ, et porte seulement les **initiales** en haut pour
+    rester fine. Au survol, une infobulle donne le nom complet, les horaires et le courriel.
+    Les bandes qui se chevauchent sont réparties en colonnes successives. Une présence qui
+    traverse 13:00 est **découpée en deux bandes** (les initiales ne figurent que sur la
+    première) pour ne pas traverser la ligne médiane. La journée complète couvre toute
+    l'ouverture du site. L'infobulle est rendue dans un portail, au-dessus du tracé et hors
+    de la zone qui défile horizontalement, et se replace pour rester entièrement visible :
+    au-dessus de la bande quand celle-ci touche le bas de la fenêtre, décalée à gauche
+    quand elle touche le bord droit. Elle est aussi accessible au clavier (bandes
+    focalisables). Le repas n'est plus une ligne par personne : il devient un **bloc
+    unique** à la hauteur de 12:30–13:30 indiquant le nombre de personnes inscrites ; le
+    retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
+    affichage évoluera encore.
+
+36. **Administration : gestion des administrateurs séparée du compte.** Le compte personnel
+    (prénom, nom, genre, mot de passe, déconnexion) reste dans l'onglet **Compte**, désormais
+    accessible sans distinction de rôle et sans la gestion des autres comptes. La liste des
+    administrateurs et la création d'un nouveau compte passent dans une page **Administrateurs**
+    dédiée, accessible depuis la navigation sous **Bénévoles**, réservée à l'administrateur
+    principal (entrée masquée pour les autres rôles, et redirection vers le planning si l'URL
+    est saisie directement). Les fonctionnalités existantes sont conservées à l'identique.
+37. **Administration : page « À propos ».** Une entrée **À propos** de la même facture que
+    les autres liens de navigation est placée juste sous **Compte**, pour tous les rôles (et
+    reprise dans la barre du bas sur mobile). La page présente l'application, le fait qu'elle est proposée bénévolement par
+    Neodelphis — Studio d'ingénierie en Intelligence Artificielle, avec un lien vers le site,
+    et la **version** affichée en bas. Pour l'instant la version lue est celle de
+    `frontend/package.json` (`0.1.0`) ; la mise en production fera foi par un **tag git**, qui
+    deviendra alors la source de la version.
 
 ## Validation effectuée
 
