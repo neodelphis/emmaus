@@ -54,7 +54,7 @@ jobs:
         run: pytest
 
   frontend:
-    name: Frontend (lint et build)
+    name: Frontend (lint, tests et build)
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le dépôt
@@ -74,6 +74,10 @@ jobs:
       - name: Vérifier le lint frontend
         working-directory: frontend
         run: npm run lint
+
+      - name: Exécuter les tests frontend
+        working-directory: frontend
+        run: npm test
 
       - name: Construire l'interface
         working-directory: frontend

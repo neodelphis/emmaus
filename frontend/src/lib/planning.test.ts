@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import { daysToTimeline } from './planning'
+import type { PlanningDay } from '../components/admin/WeekPlanning'
+import type { OpeningHours } from '../types'
+
+const OPENING: OpeningHours = {
+  weekday: 2,
+  open: '08:00',
+  close: '18:00',
+}
+
+function entry(id: string, start: string | null, end: string | null, mealExcluded = false) {
+  return {
+    id,
+    name: id,
+    email: `${id}@demo.emmaus.fr`,
+    isActive: true,
+    start,
+    end,
+    mealExcluded,
+  }
+}
+
+function day(overrides: Partial<PlanningDay> = {}): PlanningDay {
+  return {
+    date: '2026-12-01',
+    weekday: 1,
+    opening: OPENING,
+    allDay: [],
+    slots: [],
+    unavailableCount: 0,
+    isClosed: false,
+    ...overrides,
+  }
+}
+
+/** Comptage du repas tel que l'affiche le bloc de la vue Planning. */
+function mealCount(
+  entries: ReturnType<typeof daysToTimeline>[number]['entries'],
+): number {
+  return entries.filter((item) => item.isMealEligible && !item.mealExcluded)
+    .length
+}
+
+describe('daysToTimeline', () => {
+  it('marque une journée complète comme éligible au repas', () => {
+    const [mapped] = daysToTimeline([day({ allDay: [entry('a', null, null)] })])
+    expect(mapped.entries).toHaveLength(1)
+    expect(mapped.entries[0].isAllDay).toBe(true)
+    expect(mapped.entries[0].isMealEligible).toBe(true)
+    // La bande d'une journée complète couvre toute l'ouverture du site.
+    expect(mapped.entries[0].start).toBe('08:00')
+    expect(mapped.entries[0].end).toBe('18:00')
+  })
+
+  it("n'ouvre pas le repas à une demi-journée, même si elle chevauche midi", () => {
+    // Régression : un créneau 08:00–18:00 recouvre 12:30–13:30 sans donner
+    // droit au repas, car seul un bénévole présent toute la journée déjeune.
+    const [mapped] = daysToTimeline([
+      day({ slots: [entry('midi', '10:00', '16:00')] }),
+    ])
+    expect(mapped.entries).toHaveLength(1)
+    expect(mapped.entries[0].isAllDay).toBe(false)
+    expect(mapped.entries[0].isMealEligible).toBe(false)
+    expect(mealCount(mapped.entries)).toBe(0)
+  })
+
+  it('compte les convives comme la vue Liste sur une journée mixte', () => {
+    const [mapped] = daysToTimeline([
+      day({
+        // Deux journées complètes, dont une retirée du repas.
+        allDay: [entry('jour1', null, null), entry('jour2', null, null, true)],
+        // Trois demi-journées, dont une couvrant entièrement la pause déjeuner.
+        slots: [
+          entry('matin', '08:00', '12:00'),
+          entry('apresmidi', '14:00', '18:00'),
+          entry('midi', '10:00', '16:00'),
+        ],
+      }),
+    ])
+    expect(mapped.entries).toHaveLength(5)
+    // Seule jour1 déjeune : jour2 est exclue, les créneaux ne comptent pas.
+    expect(mealCount(mapped.entries)).toBe(1)
+    // La vue Liste ne transmet que les journées complètes au bloc repas.
+    expect(
+      mapped.entries.filter((item) => item.isAllDay && !item.mealExcluded),
+    ).toHaveLength(1)
+  })
+
+  it('ignore un créneau sans horaires', () => {
+    const [mapped] = daysToTimeline([day({ slots: [entry('vide', null, null)] })])
+    expect(mapped.entries).toHaveLength(0)
+  })
+
+  it("n'ouvre jamais le repas à une demi-journée retirée du repas", () => {
+    const [mapped] = daysToTimeline([
+      day({ slots: [entry('midi', '10:00', '16:00', true)] }),
+    ])
+    expect(mapped.entries[0].mealExcluded).toBe(false)
+    expect(mealCount(mapped.entries)).toBe(0)
+  })
+})
