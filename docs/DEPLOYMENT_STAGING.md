@@ -267,6 +267,81 @@ Messages fréquents :
 - `proxy-net introuvable` : Traefik n’est pas installé/configuré comme prévu ;
 - `healthcheck unhealthy` : consulter les logs du conteneur indiqué.
 
+### Image `:staging` périmée ou `docker compose pull` refusé
+
+Les images publiées portent deux tags : `staging`, mobile à chaque déploiement, et
+`sha-<commit>`, immuable. Le tag `:staging` présent **sur le serveur** peut être figé sur un
+ancien manifeste, et `docker compose pull` y échoue hors workflow (`error from registry:
+denied`) car le serveur n’est pas connecté à GHCR en dehors de la CI.
+
+Symptôme typique : un fichier pourtant présent dans le dépôt manque dans le conteneur
+(`python: can't open file '/app/scripts/seed_demo.py'`).
+
+Comparer le conteneur au tag immuable du dernier déploiement :
+
+```sh
+ssh staging
+cd ~/emmaus
+cat .deployed-image-tag                      # ex. sha-92dac0a5b65...
+docker exec emmaus-staging-api ls /app/scripts
+```
+
+Relancer la pile sur l’image immuable, sans dépendre du tag mobile ni de GHCR :
+
+```sh
+IMAGE_TAG="$(cat .deployed-image-tag)" \
+  docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-build
+```
+
+Le prochain déploiement par la CI republie et retaguera `:staging` avec ses propres
+identifiants. Pour un redéploiement propre, préférer le workflow manuel du § 6.2, qui
+connecte le serveur à GHCR.
+
+### Schéma de base périmé (`column "name" ... does not exist` ou NOT NULL)
+
+Le schéma n’est affiché que par SQLAlchemy au démarrage : il **n’est pas migré** (Alembic
+n’est pas encore en place). Une base créée avant un changement de colonnes reste donc en
+ancien format, et le code échoue à l’écriture (`NotNullViolation` sur une colonne supprimée
+du modèle, par exemple).
+
+Vérifier le format réel :
+
+```sh
+ssh staging
+cd ~/emmaus
+docker exec emmaus-staging-db psql -U "$(grep -E '^POSTGRES_USER=' .env.staging | cut -d= -f2-)" \
+  -d "$(grep -E '^POSTGRES_DB=' .env.staging | cut -d= -f2-)" -c '\d volunteers'
+```
+
+La colonne `name` ne doit plus exister ; `first_name` et `last_name` sont obligatoires.
+
+Recréer la base (détruit toutes les données du staging) :
+
+```sh
+docker compose --env-file .env.staging -f docker-compose.staging.yml down -v
+IMAGE_TAG="$(cat .deployed-image-tag)" \
+  docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-build
+```
+
+Le volume `emmaus_staging_postgres_data` est supprimé, le schéma recréé par l’API au
+démarrage et le premier administrateur recréé depuis `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Le
+compte existant sur le staging est remplacé : il faut se reconnecter.
+
+### Recharger le jeu de démonstration
+
+Le script `scripts/seed_demo.py` est embarqué dans l’image de l’API (dossier `backend/scripts`
+copié par `backend/Dockerfile`) et refuse de s’exécuter si `APP_ENV=production`.
+
+```sh
+ssh staging
+cd ~/emmaus
+docker exec emmaus-staging-api python scripts/seed_demo.py
+```
+
+Il remplace les bénévoles en `@demo.emmaus.fr`, réinitialise les deux comptes de
+démonstration et affiche les liens personnels. La commande ne fonctionne que sur une image
+à jour : voir l’entrée ci-dessus si `/app/scripts` est absent.
+
 ### HTTPS ou domaine incorrect
 
 ```sh
