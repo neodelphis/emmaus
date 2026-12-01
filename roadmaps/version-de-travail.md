@@ -231,6 +231,21 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
     éviter de faire défiler la page jusqu'en bas après une modification d'une journée haute.
     Elle se teinte en vert dès qu'une modification n'est pas enregistrée.
+35. **Administration : second affichage du planning en bandes horaires.** Quand une seule
+    journée est affichée (filtre par jour sur ordinateur, ou jour sélectionné sur mobile),
+    deux onglets apparaissent au-dessus du panneau : **Liste** (l'affichage d'origine sur
+    deux demi-journées, inchangé) et **Planning**. L'onglet Planning trace une échelle
+    horaire verticale de l'ouverture à la fermeture du site, avec la coupure de 13:00
+    rappelée en pointillés, et une **bande verticale par présence** : elle démarre à l'heure
+    d'arrivée, finit à l'heure de départ, et porte seulement les **initiales** en haut pour
+    rester fine. Au survol, une infobulle donne le nom complet, les horaires et le courriel.
+    Les bandes qui se chevauchent sont réparties en colonnes successives. Une présence qui
+    traverse 13:00 est **découpée en deux bandes** (les initiales ne figurent que sur la
+    première) pour ne pas traverser la ligne médiane. La journée complète couvre toute
+    l'ouverture du site. Le repas n'est plus une ligne par personne : il devient un **bloc
+    unique** à la hauteur de 12:30–13:30 indiquant le nombre de personnes inscrites ; le
+    retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
+    affichage évoluera encore.
 
 ## Validation effectuée
 

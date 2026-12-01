@@ -1,0 +1,434 @@
+import { useMemo } from 'react'
+import { UtensilsCrossed, X } from 'lucide-react'
+import { cn } from '../../lib/cn'
+import { MEAL_END, MEAL_LABEL, MEAL_START } from '../../lib/meal'
+import { formatDayDate, minutesOf, timeFromMinutes, weekdayLabel } from '../../lib/dates'
+import { initialsOf } from '../../lib/names'
+import type { OpeningHours } from '../../types'
+
+/** Hauteur en pixels d'une heure du planning. */
+const HOUR_HEIGHT = 56
+/** Largeur en pixels d'une bande de présence. */
+const BAND_WIDTH = 34
+/** Espacement en pixels entre deux bandes. */
+const BAND_GAP = 4
+/** Coupure de lecture entre le matin et l'après-midi. */
+const SPLIT_MINUTES = 13 * 60
+
+export interface TimelineEntry {
+  id: string
+  name: string
+  email: string | null
+  isActive: boolean
+  /** Horaires de présence sur la demi-journée. */
+  start: string
+  end: string
+  /** Journée complète sur un seul site : la bande couvre toute l'ouverture. */
+  isAllDay: boolean
+  mealExcluded: boolean
+}
+
+export interface TimelineDay {
+  date: string
+  weekday: number
+  opening: OpeningHours | null
+  entries: TimelineEntry[]
+}
+
+export type MealAction = (entry: TimelineEntry, date: string) => void
+
+interface Segment {
+  key: string
+  entry: TimelineEntry
+  start: number
+  end: number
+  top: number
+  height: number
+  /** Deuxième moitié d'un créneau qui chevauche 13:00 : pas de rappel des initiales. */
+  continuation: boolean
+}
+
+type Lane = number[]
+
+/**
+ * Empile les bandes qui se chevauchent dans des colonnes successives.
+ * Un bénévole n'a au plus qu'un créneau par demi-journée, mais plusieurs
+ * bénévoles peuvent se chevaucher : on minimise le nombre de colonnes.
+ */
+function assignLanes(placed: Segment[]): Segment[][] {
+  const lanes: Lane[] = []
+  const result: Segment[][] = []
+  for (const item of placed) {
+    let lane = 0
+    while (lane < lanes.length && lanes[lane].some((end) => end > item.start)) {
+      lane += 1
+    }
+    if (lane === lanes.length) {
+      lanes.push([])
+      result.push([])
+    }
+    lanes[lane].push(item.end)
+    result[lane].push(item)
+  }
+  return result
+}
+
+/**
+ * Découpe les présences à la coupure de 13:00 : une journée complète ne doit
+ * pas apparaître comme une bande continue qui traverse le repas de midi.
+ */
+function buildSegments(day: TimelineDay, scale: Scale): Segment[] {
+  const segments: Segment[] = []
+  for (const entry of day.entries) {
+    const start = minutesOf(entry.start)
+    const end = minutesOf(entry.end)
+    const pieces: { start: number; end: number; continuation: boolean }[] = []
+    if (splitAt(scale) !== null && start < splitAt(scale)! && end > splitAt(scale)!) {
+      pieces.push({ start, end: splitAt(scale)!, continuation: false })
+      pieces.push({ start: splitAt(scale)!, end, continuation: true })
+    } else {
+      pieces.push({ start, end, continuation: false })
+    }
+    for (const piece of pieces) {
+      segments.push({
+        key: `${entry.id}-${piece.start}`,
+        entry,
+        start: piece.start,
+        end: piece.end,
+        top: ((piece.start - scale.open) / 60) * HOUR_HEIGHT,
+        height: Math.max(((piece.end - piece.start) / 60) * HOUR_HEIGHT, 18),
+        continuation: piece.continuation,
+      })
+    }
+  }
+  return segments.sort(
+    (left, right) => left.start - right.start || right.end - left.end,
+  )
+}
+
+/** Minute de la coupure matin/après-midi, si elle tombe dans la plage affichée. */
+function splitAt(scale: Scale): number | null {
+  const split = SPLIT_MINUTES
+  return split > scale.open && split < scale.close ? split : null
+}
+
+function entryTooltip(item: Segment): string {
+  return [
+    item.entry.name,
+    `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`,
+    item.entry.email,
+    item.entry.isActive ? null : 'Bénévole désactivé',
+    item.entry.mealExcluded ? 'Retiré du repas' : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+interface Scale {
+  open: number
+  close: number
+}
+
+/** Bornes horaires du graphique : ouverture du site, étendue aux créneaux réels. */
+function dayScale(day: TimelineDay): Scale {
+  let open = day.opening ? minutesOf(day.opening.open) : 8 * 60
+  let close = day.opening ? minutesOf(day.opening.close) : 18 * 60
+  for (const entry of day.entries) {
+    open = Math.min(open, minutesOf(entry.start))
+    close = Math.max(close, minutesOf(entry.end))
+  }
+  // Aligne les bornes sur l'heure pleine pour des libellés lisibles.
+  open = Math.floor(open / 60) * 60
+  close = Math.ceil(close / 60) * 60
+  if (close <= open) close = open + 60
+  return { open, close }
+}
+
+function mealWindow(scale: Scale): { start: number; end: number } | null {
+  const start = minutesOf(MEAL_START)
+  const end = minutesOf(MEAL_END)
+  if (end <= scale.open || start >= scale.close) return null
+  return { start: Math.max(start, scale.open), end: Math.min(end, scale.close) }
+}
+
+function TimeAxis({ scale }: { scale: Scale }) {
+  const hours = useMemo(() => {
+    const marks: number[] = []
+    for (let minute = scale.open; minute <= scale.close; minute += 60) {
+      marks.push(minute)
+    }
+    return marks
+  }, [scale])
+
+  return (
+    <div className="relative w-12 shrink-0" aria-hidden>
+      {hours.map((minute) => (
+        <div
+          key={minute}
+          className="absolute right-1.5 -translate-y-1/2 text-[10px] font-medium tabular-nums text-stone-400"
+          style={{ top: ((minute - scale.open) / 60) * HOUR_HEIGHT }}
+        >
+          {timeFromMinutes(minute)}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Band({
+  item,
+  date,
+  onRemoveMeal,
+}: {
+  item: Segment
+  date: string
+  onRemoveMeal?: MealAction
+}) {
+  const entry = item.entry
+  const active = entry.isActive
+  const compact = item.height < 34
+  const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
+
+  return (
+    // La zone de survol est un peu plus large que la bande pour faciliter le
+    // pointage à la souris sans épaissir visuellement le tracé.
+    <div
+      className="group absolute left-1/2 z-10 -translate-x-1/2"
+      style={{ top: item.top, height: item.height, width: BAND_WIDTH + BAND_GAP }}
+      title={entryTooltip(item)}
+    >
+      <div
+        className={cn(
+          'h-full w-full overflow-hidden rounded-md border px-1 shadow-sm transition',
+          active && entry.isAllDay && 'border-brand-200 bg-brand-100/80',
+          active && !entry.isAllDay && 'border-sky-200 bg-sky-100/80',
+          !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
+          'group-hover:ring-2 group-hover:ring-stone-900/30',
+        )}
+        aria-label={`${entry.name}, ${timeLabel}`}
+      >
+        <p
+          className={cn(
+            'text-center text-[10px] font-bold leading-[1.15] tracking-tight',
+            compact ? 'pt-0.5' : 'pt-1',
+            active && entry.isAllDay && 'text-brand-800',
+            active && !entry.isAllDay && 'text-sky-900',
+            !active && 'text-stone-500',
+          )}
+        >
+          {item.continuation ? '' : initialsOf(entry.name)}
+        </p>
+      </div>
+
+      {/* Nom complet et horaires au survol : complète l'info-bulle native. */}
+      <div className="pointer-events-none absolute left-0 top-full z-30 hidden w-max max-w-[14rem] flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-[11px] leading-tight text-white shadow-lg group-hover:flex">
+        <span className="font-semibold">{entry.name}</span>
+        <span className="tabular-nums text-stone-300">{timeLabel}</span>
+        {entry.email && <span className="truncate text-stone-400">{entry.email}</span>}
+        {entry.isAllDay && <span className="text-brand-300">Toute la journée</span>}
+        {!active && <span className="text-amber-300">Bénévole désactivé</span>}
+        {entry.mealExcluded && <span className="text-amber-300">Retiré du repas</span>}
+        {onRemoveMeal && entry.isAllDay && !entry.mealExcluded && (
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onRemoveMeal(entry, date)}
+            className="pointer-events-auto mt-0.5 inline-flex items-center gap-1 self-start rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/20"
+          >
+            <X className="h-2.5 w-2.5" aria-hidden />
+            Retirer du repas
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function MealBlock({
+  date,
+  entries,
+  scale,
+  onRemoveMeal,
+}: {
+  date: string
+  entries: TimelineEntry[]
+  scale: Scale
+  onRemoveMeal?: MealAction
+}) {
+  const meal = mealWindow(scale)
+  if (!meal) return null
+
+  const included = entries.filter((entry) => !entry.mealExcluded)
+  const excluded = entries.filter((entry) => entry.mealExcluded)
+  const top = ((meal.start - scale.open) / 60) * HOUR_HEIGHT
+  const height = ((meal.end - meal.start) / 60) * HOUR_HEIGHT
+  const single = included.length === 1 ? included[0] : null
+
+  return (
+    <div
+      className="absolute inset-x-0 z-20"
+      style={{ top, height }}
+      title={
+        included.length === 0
+          ? `Repas ${MEAL_LABEL} — personne`
+          : `Repas ${MEAL_LABEL} — ${included.length} personne${
+              included.length > 1 ? 's' : ''
+            }${single ? ` : ${single.name}` : ''}${
+              excluded.length > 0
+                ? ` (${excluded.length} sans repas : ${excluded
+                    .map((entry) => entry.name)
+                    .join(', ')})`
+                : ''
+            }`
+      }
+    >
+      <div className="flex h-full items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50/95 px-2 py-1 shadow-sm">
+        <UtensilsCrossed className="h-3 w-3 shrink-0 text-amber-700" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-amber-900">
+          {included.length === 0
+            ? 'Repas : personne'
+            : single
+              ? `Repas : ${single.name}`
+              : `Repas : ${included.length} personnes`}
+        </span>
+        {single?.mealExcluded === false && onRemoveMeal && (
+          <button
+            type="button"
+            onClick={() => onRemoveMeal(single, date)}
+            className="rounded p-0.5 text-amber-700/70 transition hover:bg-amber-100 hover:text-amber-900"
+            aria-label={`Retirer ${single.name} du repas`}
+            title={`Retirer ${single.name} du repas`}
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function DayTimeline({
+  day,
+  onRemoveMeal,
+}: {
+  day: TimelineDay
+  onRemoveMeal?: MealAction
+}) {
+  const scale = useMemo(() => dayScale(day), [day])
+  const placed = useMemo(() => buildSegments(day, scale), [day, scale])
+
+  const lanes = useMemo(() => assignLanes(placed), [placed])
+  const height = ((scale.close - scale.open) / 60) * HOUR_HEIGHT
+  const hours = Math.round((scale.close - scale.open) / 60)
+  const split = splitAt(scale)
+  const splitTop = split === null ? 0 : ((split - scale.open) / 60) * HOUR_HEIGHT
+
+  return (
+    <article className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
+      <header className="border-b border-stone-200 bg-stone-50/70 px-3 py-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+          {weekdayLabel(day.weekday)}
+        </p>
+        <p className="text-sm font-bold leading-tight text-stone-900">
+          {formatDayDate(day.date)}
+        </p>
+        <p className="mt-0.5 text-[10px] text-stone-400">
+          {day.opening
+            ? `Ouvert de ${day.opening.open} à ${day.opening.close}`
+            : 'Horaires non définis'}
+        </p>
+      </header>
+
+      <div className="flex gap-1 px-3 py-3">
+        <TimeAxis scale={scale} />
+
+        {/* Colonnes de bandes : largeur déduite du nombre de colonnes nécessaires. */}
+        <div
+          className="relative shrink-0"
+          style={{
+            width: Math.max(lanes.length, 1) * (BAND_WIDTH + BAND_GAP),
+            height,
+          }}
+        >
+          {lanes.map((lane, laneIndex) => (
+            <div
+              key={laneIndex}
+              className="absolute top-0"
+              style={{
+                left: laneIndex * (BAND_WIDTH + BAND_GAP),
+                width: BAND_WIDTH,
+              }}
+            >
+              {lane.map((segment) => (
+                <Band
+                  key={segment.key}
+                  item={segment}
+                  date={day.date}
+                  onRemoveMeal={onRemoveMeal}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {/* Reste de la largeur : grille horaire et bloc repas. */}
+        <div className="relative min-w-0 flex-1" style={{ height }}>
+          {/* Grille horaire */}
+          {Array.from({ length: hours + 1 }, (_, index) => (
+            <div
+              key={index}
+              className="absolute inset-x-0 border-t border-stone-100"
+              style={{ top: index * HOUR_HEIGHT }}
+              aria-hidden
+            />
+          ))}
+
+          {/* Coupure matin / après-midi */}
+          {split !== null && (
+            <div
+              className="absolute inset-x-0 border-t border-dashed border-stone-300"
+              style={{ top: splitTop }}
+              aria-hidden
+            >
+              <span className="absolute -top-4 right-0 text-[9px] font-medium uppercase tracking-wide text-stone-400">
+                13:00
+              </span>
+            </div>
+          )}
+
+          <MealBlock
+            date={day.date}
+            entries={day.entries}
+            scale={scale}
+            onRemoveMeal={onRemoveMeal}
+          />
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export function DayTimelinePlanning({
+  days,
+  onRemoveMeal,
+}: {
+  days: TimelineDay[]
+  onRemoveMeal?: MealAction
+}) {
+  if (days.length === 0) return null
+
+  return (
+    <div className="overflow-x-auto">
+      <div
+        className="grid gap-3"
+        style={{
+          gridTemplateColumns: `repeat(${days.length}, minmax(15rem, 1fr))`,
+        }}
+      >
+        {days.map((day) => (
+          <DayTimeline key={day.date} day={day} onRemoveMeal={onRemoveMeal} />
+        ))}
+      </div>
+    </div>
+  )
+}

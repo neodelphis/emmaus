@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   CalendarDays,
+  CalendarRange,
   CheckCircle2,
+  List,
   RefreshCw,
   Users,
 } from 'lucide-react'
@@ -18,6 +20,11 @@ import {
   type PlanningDay,
   type PlanningEntry,
 } from '../components/admin/WeekPlanning'
+import {
+  DayTimelinePlanning,
+  type TimelineDay,
+  type TimelineEntry,
+} from '../components/admin/DayTimelinePlanning'
 import { useAuth } from '../auth'
 import { useToast } from '../toast'
 import { cn } from '../lib/cn'
@@ -37,10 +44,101 @@ function availableCount(day: PlanningDay): number {
   return day.allDay.length + day.slots.length
 }
 
+/**
+ * Convertit les jours du planning en bandes horaires pour la vue « Planning ».
+ * Une journée complète devient une bande sur toute l'ouverture du site ; une
+ * demi-journée garde ses horaires réels.
+ */
+function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
+  return days.map((day) => {
+    const open = day.opening?.open ?? '08:00'
+    const close = day.opening?.close ?? '18:00'
+    const entries: TimelineEntry[] = []
+
+    for (const allDay of day.allDay) {
+      entries.push({
+        id: allDay.id,
+        name: allDay.name,
+        email: allDay.email,
+        isActive: allDay.isActive,
+        start: open,
+        end: close,
+        isAllDay: true,
+        mealExcluded: allDay.mealExcluded,
+      })
+    }
+    for (const slot of day.slots) {
+      if (!slot.start || !slot.end) continue
+      entries.push({
+        id: `${slot.id}-${slot.start}`,
+        name: slot.name,
+        email: slot.email,
+        isActive: slot.isActive,
+        start: slot.start,
+        end: slot.end,
+        isAllDay: false,
+        mealExcluded: slot.mealExcluded,
+      })
+    }
+
+    return {
+      date: day.date,
+      weekday: day.weekday,
+      opening: day.opening,
+      entries,
+    }
+  })
+}
+
 interface MealRemovalTarget {
   volunteerId: string
   name: string
   date: string
+}
+
+type DayView = 'liste' | 'planning'
+
+function DayViewTabs({
+  value,
+  onChange,
+}: {
+  value: DayView
+  onChange: (next: DayView) => void
+}) {
+  const tabs: { id: DayView; label: string; icon: typeof List }[] = [
+    { id: 'liste', label: 'Liste', icon: List },
+    { id: 'planning', label: 'Planning', icon: CalendarRange },
+  ]
+  return (
+    <div
+      role="tablist"
+      aria-label="Affichage du planning"
+      className="mb-3 inline-flex rounded-xl border border-stone-200 bg-stone-100/70 p-1"
+    >
+      {tabs.map((tab) => {
+        const selected = value === tab.id
+        const Icon = tab.icon
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(tab.id)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
+              selected
+                ? 'bg-white text-stone-900 shadow-sm'
+                : 'text-stone-500 hover:text-stone-800',
+            )}
+          >
+            <Icon className="h-3.5 w-3.5" aria-hidden />
+            {tab.label}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 export function AdminWeekPage() {
@@ -57,6 +155,7 @@ export function AdminWeekPage() {
   const [error, setError] = useState<string | null>(null)
   const [dayFilter, setDayFilter] = useState<number | null>(null)
   const [mobileWeekday, setMobileWeekday] = useState<number | null>(null)
+  const [dayView, setDayView] = useState<'liste' | 'planning'>('liste')
   const loadSequence = useRef(0)
 
   useEffect(() => {
@@ -208,6 +307,13 @@ export function AdminWeekPage() {
   )
   const mobileDay =
     planningDays.find((day) => day.weekday === mobileWeekday) ?? planningDays[0]
+
+  const timelineDays = useMemo<TimelineDay[]>(() => daysToTimeline(desktopDays), [
+    desktopDays,
+  ])
+
+  /** Le second affichage n'a de sens que sur une seule journée. */
+  const showDayTabs = desktopDays.length === 1
 
   const requestMealRemoval = (entry: PlanningEntry, date: string) => {
     setMealRemoval({ volunteerId: entry.id, name: entry.name, date })
@@ -392,12 +498,22 @@ export function AdminWeekPage() {
                     </button>
                   ))}
                 </div>
-                <WeekPlanning
-                  days={desktopDays}
-                  single={desktopDays.length === 1}
-                  onRemoveMeal={requestMealRemoval}
-                  onAddMeal={(entry, date) => void addMeal(entry, date)}
-                />
+                {showDayTabs && (
+                  <DayViewTabs value={dayView} onChange={setDayView} />
+                )}
+                {dayView === 'planning' && showDayTabs ? (
+                  <DayTimelinePlanning
+                    days={timelineDays}
+                    onRemoveMeal={requestMealRemoval}
+                  />
+                ) : (
+                  <WeekPlanning
+                    days={desktopDays}
+                    single={desktopDays.length === 1}
+                    onRemoveMeal={requestMealRemoval}
+                    onAddMeal={(entry, date) => void addMeal(entry, date)}
+                  />
+                )}
               </div>
 
               <div className="xl:hidden">
@@ -440,14 +556,21 @@ export function AdminWeekPage() {
                     )
                   })}
                 </div>
-                {mobileDay && (
-                  <WeekPlanning
-                    days={[mobileDay]}
-                    single
-                    onRemoveMeal={requestMealRemoval}
-                    onAddMeal={(entry, date) => void addMeal(entry, date)}
-                  />
-                )}
+                <DayViewTabs value={dayView} onChange={setDayView} />
+                {mobileDay &&
+                  (dayView === 'planning' ? (
+                    <DayTimelinePlanning
+                      days={daysToTimeline([mobileDay])}
+                      onRemoveMeal={requestMealRemoval}
+                    />
+                  ) : (
+                    <WeekPlanning
+                      days={[mobileDay]}
+                      single
+                      onRemoveMeal={requestMealRemoval}
+                      onAddMeal={(entry, date) => void addMeal(entry, date)}
+                    />
+                  ))}
               </div>
 
               <div className="space-y-2 pt-1">
@@ -470,12 +593,27 @@ export function AdminWeekPage() {
                   </span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-stone-400">
-                  Les bénévoles sont listés par demi-journée. Un créneau qui chevauche
-                  13:00 apparaît dans les deux listes avec ses horaires réels. Les
-                  journées entières apparaissent sur fond vert dans les deux listes et
-                  sont inscrites au repas de {MEAL_LABEL} par défaut ; le retrait du repas
-                  demande une confirmation. Les bénévoles indisponibles ne sont pas
-                  listés : leur nombre est indiqué dans l'en-tête de chaque jour.
+                  {showDayTabs && dayView === 'planning' ? (
+                    <>
+                      Chaque bande représente la présence d'un bénévole : elle commence à
+                      l'heure d'arrivée et finit à l'heure de départ, avec ses initiales
+                      en haut. Survolez une bande pour afficher le nom complet et les
+                      horaires. Un créneau qui chevauche 13:00 (ligne pointillée) est
+                      découpé en deux bandes. Le bloc Repas indique le nombre de personnes
+                      inscrites au repas de {MEAL_LABEL}.
+                    </>
+                  ) : (
+                    <>
+                      Les bénévoles sont listés par demi-journée. Un créneau qui chevauche
+                      13:00 apparaît dans les deux listes avec ses horaires réels. Les
+                      journées entières apparaissent sur fond vert dans les deux listes et
+                      sont inscrites au repas de {MEAL_LABEL} par défaut ; le retrait du
+                      repas demande une confirmation. Les bénévoles indisponibles ne sont
+                      pas listés : leur nombre est indiqué dans l'en-tête de chaque jour.
+                      {showDayTabs &&
+                        ' L\'onglet Planning propose un affichage horaire de la journée.'}
+                    </>
+                  )}
                 </p>
               </div>
             </>
