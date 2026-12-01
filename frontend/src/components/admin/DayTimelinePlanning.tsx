@@ -37,6 +37,8 @@ export interface TimelineEntry {
   end: string
   /** Journée complète sur un seul site : la bande couvre toute l'ouverture. */
   isAllDay: boolean
+  /** Seule une journée complète donne droit au repas de midi. */
+  isMealEligible: boolean
   mealExcluded: boolean
 }
 
@@ -374,8 +376,11 @@ function MealBlock({
   const meal = mealWindow(scale)
   if (!meal) return null
 
-  const included = entries.filter((entry) => !entry.mealExcluded)
-  const excluded = entries.filter((entry) => entry.mealExcluded)
+  // Comme dans la vue Liste, seuls les bénévoles présents toute la journée sont
+  // comptés au repas ; une bande de demi-journée n'est jamais un convive.
+  const eligible = entries.filter((entry) => entry.isMealEligible)
+  const included = eligible.filter((entry) => !entry.mealExcluded)
+  const excluded = eligible.filter((entry) => entry.mealExcluded)
   const top = ((meal.start - scale.open) / 60) * HOUR_HEIGHT
   const height = ((meal.end - meal.start) / 60) * HOUR_HEIGHT
   const single = included.length === 1 ? included[0] : null
