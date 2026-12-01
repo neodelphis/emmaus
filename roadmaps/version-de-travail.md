@@ -230,7 +230,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     le bouton global, toujours visible : il n'y a pas de bouton par jour. La barre
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
     éviter de faire défiler la page jusqu'en bas après une modification d'une journée haute.
-    Elle se teinte en vert dès qu'une modification n'est pas enregistrée.
+    Elle se teinte en vert dès qu'une modification n'est pas enregistrée. Le bouton
+    **Enregistrer** reste grisé tant qu'aucune modification n'a été faite, et redevient vert
+    (action disponible) dès qu'un changement intervient ; il repasse au gris après
+    l'enregistrement.
 35. **Administration : second affichage du planning en bandes horaires.** Quand une seule
     journée est affichée (filtre par jour sur ordinateur, ou jour sélectionné sur mobile),
     deux onglets apparaissent au-dessus du panneau : **Liste** (l'affichage d'origine sur

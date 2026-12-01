@@ -566,6 +566,9 @@ export function VolunteerPage() {
                   <Button
                     onClick={() => void handleSave()}
                     loading={saving}
+                    // Grisé tant que rien n'a changé : l'action n'a de sens qu'après
+                    // une modification.
+                    disabled={!dirty}
                     leftIcon={<Save className="h-4 w-4" />}
                   >
                     Enregistrer
