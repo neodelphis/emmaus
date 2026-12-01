@@ -64,6 +64,9 @@ function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
         start: open,
         end: close,
         isAllDay: true,
+        // Seule une journée complète ouvre droit au repas : les bandes de
+        // demi-journée ne doivent jamais être comptées comme convives.
+        isMealEligible: true,
         mealExcluded: allDay.mealExcluded,
       })
     }
@@ -77,7 +80,8 @@ function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
         start: slot.start,
         end: slot.end,
         isAllDay: false,
-        mealExcluded: slot.mealExcluded,
+        isMealEligible: false,
+        mealExcluded: false,
       })
     }
 
