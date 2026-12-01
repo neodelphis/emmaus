@@ -258,9 +258,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     dédiée, accessible depuis la navigation sous **Bénévoles**, réservée à l'administrateur
     principal (entrée masquée pour les autres rôles, et redirection vers le planning si l'URL
     est saisie directement). Les fonctionnalités existantes sont conservées à l'identique.
-37. **Administration : page « À propos ».** Un lien discret **À propos** est placé en bas à
-    droite du panneau latéral, sous **Compte** (et dans l'en-tête sur mobile), pour tous les
-    rôles. La page présente l'application, le fait qu'elle est proposée bénévolement par
+37. **Administration : page « À propos ».** Une entrée **À propos** de la même facture que
+    les autres liens de navigation est placée juste sous **Compte**, pour tous les rôles (et
+    reprise dans la barre du bas sur mobile). La page présente l'application, le fait qu'elle est proposée bénévolement par
     Neodelphis — Studio d'ingénierie en Intelligence Artificielle, avec un lien vers le site,
     et la **version** affichée en bas. Pour l'instant la version lue est celle de
     `frontend/package.json` (`0.1.0`) ; la mise en production fera foi par un **tag git**, qui
