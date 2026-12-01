@@ -381,8 +381,10 @@ function MealBlock({
   const single = included.length === 1 ? included[0] : null
 
   return (
+    // Le bloc ne prend que la largeur de son texte : étiré sur toute la largeur du
+    // graphique, il donnait l'impression de remplir la journée.
     <div
-      className="absolute inset-x-0 z-20"
+      className="absolute left-0 z-20 max-w-full"
       style={{ top, height }}
       title={
         included.length === 0
@@ -398,9 +400,9 @@ function MealBlock({
             }`
       }
     >
-      <div className="flex h-full items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50/95 px-2 py-1 shadow-sm">
+      <div className="inline-flex h-full items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50/95 px-2 py-1 shadow-sm">
         <UtensilsCrossed className="h-3 w-3 shrink-0 text-amber-700" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-amber-900">
+        <span className="whitespace-nowrap text-[11px] font-semibold text-amber-900">
           {included.length === 0
             ? 'Repas : personne'
             : single
