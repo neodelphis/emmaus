@@ -24,6 +24,8 @@ const SPLIT_MINUTES = 13 * 60
 const VIEWPORT_MARGIN = 8
 /** Largeur maximale de l'infobulle. */
 const TOOLTIP_WIDTH = 224
+/** Recouvrement entre l'infobulle et sa bande, pour pouvoir l'atteindre au curseur. */
+const TOOLTIP_OVERLAP = 6
 
 export interface TimelineEntry {
   id: string
@@ -187,10 +189,13 @@ function placeTooltip(anchor: DOMRect): { left: number; top: number } {
   }
   left = Math.max(VIEWPORT_MARGIN, left)
 
-  let top = anchor.bottom + 4
-  // La bande est tout en bas : on bascule l'infobulle au-dessus.
+  // L'infobulle chevauche la bande de quelques pixels : le curseur peut ainsi
+  // glisser de la bande jusqu'au bouton « Retirer du repas » sans la perdre.
+  let top = anchor.bottom - TOOLTIP_OVERLAP
+  // La bande est tout en bas : on bascule l'infobulle au-dessus, avec le même
+  // recouvrement depuis le haut de la bande.
   if (top + estimatedHeight > winHeight - VIEWPORT_MARGIN) {
-    top = Math.max(VIEWPORT_MARGIN, anchor.top - estimatedHeight - 4)
+    top = Math.max(VIEWPORT_MARGIN, anchor.top - estimatedHeight + TOOLTIP_OVERLAP)
   }
 
   return { left, top }
@@ -201,11 +206,15 @@ function BandTooltip({
   position,
   date,
   onRemoveMeal,
+  onPointerEnter,
+  onPointerLeave,
 }: {
   item: Segment
   position: { left: number; top: number }
   date: string
   onRemoveMeal?: MealAction
+  onPointerEnter: () => void
+  onPointerLeave: () => void
 }) {
   const entry = item.entry
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
@@ -215,8 +224,10 @@ function BandTooltip({
   return createPortal(
     <div
       role="tooltip"
-      className="pointer-events-none fixed z-50 flex w-56 flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-[11px] leading-tight text-white shadow-xl"
+      className="fixed z-50 flex w-56 flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-[11px] leading-tight text-white shadow-xl"
       style={{ left: position.left, top: position.top }}
+      onMouseEnter={onPointerEnter}
+      onMouseLeave={onPointerLeave}
     >
       <span className="font-semibold">{entry.name}</span>
       <span className="tabular-nums text-stone-300">{timeLabel}</span>
@@ -257,11 +268,32 @@ function Band({
     null,
   )
 
+  const closeTimer = useRef<number | null>(null)
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
+  }, [])
+
   const show = useCallback(() => {
+    cancelClose()
     const node = anchorRef.current
     if (node) setPosition(placeTooltip(node.getBoundingClientRect()))
-  }, [])
-  const hide = useCallback(() => setPosition(null), [])
+  }, [cancelClose])
+
+  // Fermeture différée : le curseur met quelques millisecondes à passer de la
+  // bande à l'infobulle qui la chevauche.
+  const hide = useCallback(() => {
+    cancelClose()
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null
+      setPosition(null)
+    }, 120)
+  }, [cancelClose])
+
+  useEffect(() => cancelClose, [cancelClose])
 
   // Le panneau défile : on recalcule la position pour garder l'infobulle
   // collée à sa bande et dans la fenêtre.
@@ -320,6 +352,8 @@ function Band({
           position={position}
           date={date}
           onRemoveMeal={onRemoveMeal}
+          onPointerEnter={show}
+          onPointerLeave={hide}
         />
       )}
     </div>

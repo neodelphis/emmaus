@@ -251,6 +251,21 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
     affichage évoluera encore.
 
+36. **Administration : gestion des administrateurs séparée du compte.** Le compte personnel
+    (prénom, nom, genre, mot de passe, déconnexion) reste dans l'onglet **Compte**, désormais
+    accessible sans distinction de rôle et sans la gestion des autres comptes. La liste des
+    administrateurs et la création d'un nouveau compte passent dans une page **Administrateurs**
+    dédiée, accessible depuis la navigation sous **Bénévoles**, réservée à l'administrateur
+    principal (entrée masquée pour les autres rôles, et redirection vers le planning si l'URL
+    est saisie directement). Les fonctionnalités existantes sont conservées à l'identique.
+37. **Administration : page « À propos ».** Un lien discret **À propos** est placé en bas à
+    droite du panneau latéral, sous **Compte** (et dans l'en-tête sur mobile), pour tous les
+    rôles. La page présente l'application, le fait qu'elle est proposée bénévolement par
+    Neodelphis — Studio d'ingénierie en Intelligence Artificielle, avec un lien vers le site,
+    et la **version** affichée en bas. Pour l'instant la version lue est celle de
+    `frontend/package.json` (`0.1.0`) ; la mise en production fera foi par un **tag git**, qui
+    deviendra alors la source de la version.
+
 ## Validation effectuée
 
 - `pytest` : 102 tests backend, exécutés dans le conteneur API avec PostgreSQL.

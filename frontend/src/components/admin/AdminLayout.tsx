@@ -2,7 +2,9 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   CalendarDays,
   Clock3,
+  Info,
   LogOut,
+  ShieldCheck,
   UserCog,
   Users,
   type LucideIcon,
@@ -21,9 +23,13 @@ interface NavItem {
 const navItems: NavItem[] = [
   { to: '/admin/semaine', label: 'Planning de la semaine', shortLabel: 'Planning', icon: CalendarDays },
   { to: '/admin/benevoles', label: 'Bénévoles', shortLabel: 'Bénévoles', icon: Users },
+  { to: '/admin/administrateurs', label: 'Administrateurs', shortLabel: 'Admins', icon: ShieldCheck },
   { to: '/admin/horaires', label: 'Horaires', shortLabel: 'Horaires', icon: Clock3 },
   { to: '/admin/compte', label: 'Compte', shortLabel: 'Compte', icon: UserCog },
 ]
+
+/** Pages réservées à l'administrateur principal. */
+const superAdminOnly = new Set(['/admin/horaires', '/admin/administrateurs'])
 
 function DesktopNavItem({ item }: { item: NavItem }) {
   const Icon = item.icon
@@ -79,7 +85,7 @@ export function AdminLayout() {
   const location = useLocation()
   const isSuperAdmin = user?.role === 'super_admin'
   const visibleNavItems = navItems.filter(
-    (item) => item.to !== '/admin/horaires' || isSuperAdmin,
+    (item) => !superAdminOnly.has(item.to) || isSuperAdmin,
   )
   const activeItem = visibleNavItems.find((item) =>
     location.pathname.startsWith(item.to),
@@ -104,7 +110,21 @@ export function AdminLayout() {
             <DesktopNavItem key={item.to} item={item} />
           ))}
         </nav>
-        <div className="mt-6 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+        <NavLink
+          to="/admin/a-propos"
+          className={({ isActive }) =>
+            cn(
+              'mb-3 flex items-center justify-end gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition',
+              isActive
+                ? 'text-white'
+                : 'text-brand-100/60 hover:text-white',
+            )
+          }
+        >
+          <Info className="h-3.5 w-3.5" aria-hidden />
+          À propos
+        </NavLink>
+        <div className="rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
           <p className="truncate text-xs text-brand-100/70">
             {user?.gender === 'femme' ? 'Connectée' : 'Connecté'}
           </p>
@@ -136,6 +156,18 @@ export function AdminLayout() {
         <Logo variant="dark" />
         <div className="flex items-center gap-3">
           <span className="max-w-[9rem] truncate text-xs text-stone-500">{user?.email}</span>
+          <NavLink
+            to="/admin/a-propos"
+            aria-label="À propos"
+            className={({ isActive }) =>
+              cn(
+                'rounded-lg p-2 transition hover:bg-stone-100',
+                isActive ? 'text-brand-700' : 'text-stone-500 hover:text-stone-800',
+              )
+            }
+          >
+            <Info className="h-5 w-5" aria-hidden />
+          </NavLink>
           <button
             type="button"
             onClick={() => void signOut()}

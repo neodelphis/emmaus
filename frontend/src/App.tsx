@@ -12,6 +12,8 @@ import { AdminWeekPage } from './pages/AdminWeekPage'
 import { AdminVolunteersPage } from './pages/AdminVolunteersPage'
 import { AdminHoursPage } from './pages/AdminHoursPage'
 import { AdminAccountPage } from './pages/AdminAccountPage'
+import { AdminAdministratorsPage } from './pages/AdminAdministratorsPage'
+import { AdminAboutPage } from './pages/AdminAboutPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 export default function App() {
@@ -38,7 +40,16 @@ export default function App() {
                     </RequireSuperAdmin>
                   }
                 />
+                <Route
+                  path="administrateurs"
+                  element={
+                    <RequireSuperAdmin>
+                      <AdminAdministratorsPage />
+                    </RequireSuperAdmin>
+                  }
+                />
                 <Route path="compte" element={<AdminAccountPage />} />
+                <Route path="a-propos" element={<AdminAboutPage />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFoundPage />} />
