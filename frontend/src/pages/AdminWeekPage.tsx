@@ -23,8 +23,8 @@ import {
 import {
   DayTimelinePlanning,
   type TimelineDay,
-  type TimelineEntry,
 } from '../components/admin/DayTimelinePlanning'
+import { daysToTimeline } from '../lib/planning'
 import { useAuth } from '../auth'
 import { useToast } from '../toast'
 import { cn } from '../lib/cn'
@@ -42,56 +42,6 @@ import type { Site, SiteCode, WeekView } from '../types'
 
 function availableCount(day: PlanningDay): number {
   return day.allDay.length + day.slots.length
-}
-
-/**
- * Convertit les jours du planning en bandes horaires pour la vue « Planning ».
- * Une journée complète devient une bande sur toute l'ouverture du site ; une
- * demi-journée garde ses horaires réels.
- */
-function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
-  return days.map((day) => {
-    const open = day.opening?.open ?? '08:00'
-    const close = day.opening?.close ?? '18:00'
-    const entries: TimelineEntry[] = []
-
-    for (const allDay of day.allDay) {
-      entries.push({
-        id: allDay.id,
-        name: allDay.name,
-        email: allDay.email,
-        isActive: allDay.isActive,
-        start: open,
-        end: close,
-        isAllDay: true,
-        // Seule une journée complète ouvre droit au repas : les bandes de
-        // demi-journée ne doivent jamais être comptées comme convives.
-        isMealEligible: true,
-        mealExcluded: allDay.mealExcluded,
-      })
-    }
-    for (const slot of day.slots) {
-      if (!slot.start || !slot.end) continue
-      entries.push({
-        id: `${slot.id}-${slot.start}`,
-        name: slot.name,
-        email: slot.email,
-        isActive: slot.isActive,
-        start: slot.start,
-        end: slot.end,
-        isAllDay: false,
-        isMealEligible: false,
-        mealExcluded: false,
-      })
-    }
-
-    return {
-      date: day.date,
-      weekday: day.weekday,
-      opening: day.opening,
-      entries,
-    }
-  })
 }
 
 interface MealRemovalTarget {

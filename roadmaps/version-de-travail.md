@@ -274,6 +274,7 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 - `pytest` : 102 tests backend, exécutés dans le conteneur API avec PostgreSQL.
 - `ruff check app tests scripts` : aucune erreur.
 - `npm run lint` : aucune erreur ni avertissement.
+- `npm test` : tests frontend (Vitest), exécutés aussi par la CI depuis la PR de tests du planning.
 - `npm run build` : compilation TypeScript et build Vite réussis.
 - `python backend/scripts/smoke_test.py` : API, PostgreSQL, MailHog et Nginx validés
   de bout en bout sur une pile reconstruite depuis un volume vierge.
@@ -331,8 +332,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 - Ajouter des migrations versionnées (Alembic) avant tout déploiement distant.
 - Décider des limites de sécurité pour un usage hors réseau local (limitation des essais
   de connexion, en-têtes supplémentaires, sauvegardes).
-- Éventuellement ajouter des tests frontend automatisés (Vitest/Playwright) ; la feuille
-  de route initiale ne demandait que lint et build.
+- Étendre la couverture des tests frontend (Vitest en place depuis les tests du planning) ;
+  la feuille de route initiale ne demandait que lint et build.
 
 ## Rapport final
 
@@ -370,8 +371,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
    jusqu'au déploiement distant ?
 6. **Migrations** : faut-il introduire Alembic dès maintenant ou le réserver à la phase de
    déploiement ?
-7. **Tests frontend** : faut-il ajouter Vitest/Playwright en V1, sachant que la feuille de
-   route initiale ne demandait que lint et build ?
+7. **Tests frontend** : **Vitest est retenu** pour les fonctions pures (le runbook et la CI
+   l'exécutent via `npm test`). Playwright reste à décider pour les parcours d'interface.
 8. **Coupure matin/après-midi** : elle est fixée à **13:00**. Faut-il la placer à 12:00,
    ou préférer un autre découpage ?
 9. **Horaire du repas** : il est fixé à **12:30–13:30**. Faut-il le rendre configurable ou
