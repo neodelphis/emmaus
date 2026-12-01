@@ -1,8 +1,14 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { MEAL_END, MEAL_LABEL, MEAL_START } from '../../lib/meal'
-import { formatDayDate, minutesOf, timeFromMinutes, weekdayLabel } from '../../lib/dates'
+import {
+  formatDayDate,
+  minutesOf,
+  timeFromMinutes,
+  weekdayLabel,
+} from '../../lib/dates'
 import { initialsOf } from '../../lib/names'
 import type { OpeningHours } from '../../types'
 
@@ -14,6 +20,10 @@ const BAND_WIDTH = 34
 const BAND_GAP = 4
 /** Coupure de lecture entre le matin et l'après-midi. */
 const SPLIT_MINUTES = 13 * 60
+/** Marge minimale entre l'infobulle et le bord de la fenêtre. */
+const VIEWPORT_MARGIN = 8
+/** Largeur maximale de l'infobulle. */
+const TOOLTIP_WIDTH = 224
 
 export interface TimelineEntry {
   id: string
@@ -175,6 +185,72 @@ function TimeAxis({ scale }: { scale: Scale }) {
   )
 }
 
+/** Place l'infobulle dans la fenêtre et la retourne si elle sortirait de l'écran. */
+function placeTooltip(anchor: DOMRect): { left: number; top: number } {
+  const winWidth = window.innerWidth
+  const winHeight = window.innerHeight
+  const width = TOOLTIP_WIDTH
+  const estimatedHeight = 76
+
+  let left = anchor.left
+  // La bande est tout à droite : on décale l'infobulle vers la gauche.
+  if (left + width > winWidth - VIEWPORT_MARGIN) {
+    left = winWidth - VIEWPORT_MARGIN - width
+  }
+  left = Math.max(VIEWPORT_MARGIN, left)
+
+  let top = anchor.bottom + 4
+  // La bande est tout en bas : on bascule l'infobulle au-dessus.
+  if (top + estimatedHeight > winHeight - VIEWPORT_MARGIN) {
+    top = Math.max(VIEWPORT_MARGIN, anchor.top - estimatedHeight - 4)
+  }
+
+  return { left, top }
+}
+
+function BandTooltip({
+  item,
+  position,
+  date,
+  onRemoveMeal,
+}: {
+  item: Segment
+  position: { left: number; top: number }
+  date: string
+  onRemoveMeal?: MealAction
+}) {
+  const entry = item.entry
+  const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
+
+  // Rendu dans un portail : les colonnes défilent horizontalement et rognent
+  // leur contenu, l'infobulle doit s'afficher par-dessus le tracé.
+  return createPortal(
+    <div
+      role="tooltip"
+      className="pointer-events-none fixed z-50 flex w-56 flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-[11px] leading-tight text-white shadow-xl"
+      style={{ left: position.left, top: position.top }}
+    >
+      <span className="font-semibold">{entry.name}</span>
+      <span className="tabular-nums text-stone-300">{timeLabel}</span>
+      {entry.email && <span className="truncate text-stone-400">{entry.email}</span>}
+      {entry.isAllDay && <span className="text-brand-300">Toute la journée</span>}
+      {!entry.isActive && <span className="text-amber-300">Bénévole désactivé</span>}
+      {entry.mealExcluded && <span className="text-amber-300">Retiré du repas</span>}
+      {onRemoveMeal && entry.isAllDay && !entry.mealExcluded && (
+        <button
+          type="button"
+          onClick={() => onRemoveMeal(entry, date)}
+          className="pointer-events-auto mt-0.5 inline-flex items-center gap-1 self-start rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/20"
+        >
+          <X className="h-2.5 w-2.5" aria-hidden />
+          Retirer du repas
+        </button>
+      )}
+    </div>,
+    document.body,
+  )
+}
+
 function Band({
   item,
   date,
@@ -188,6 +264,32 @@ function Band({
   const active = entry.isActive
   const compact = item.height < 34
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(
+    null,
+  )
+
+  const show = useCallback(() => {
+    const node = anchorRef.current
+    if (node) setPosition(placeTooltip(node.getBoundingClientRect()))
+  }, [])
+  const hide = useCallback(() => setPosition(null), [])
+
+  // Le panneau défile : on recalcule la position pour garder l'infobulle
+  // collée à sa bande et dans la fenêtre.
+  useEffect(() => {
+    if (!position) return
+    const update = () => {
+      const node = anchorRef.current
+      if (node) setPosition(placeTooltip(node.getBoundingClientRect()))
+    }
+    window.addEventListener('scroll', update, true)
+    window.addEventListener('resize', update)
+    return () => {
+      window.removeEventListener('scroll', update, true)
+      window.removeEventListener('resize', update)
+    }
+  }, [position])
 
   return (
     // La zone de survol est un peu plus large que la bande pour faciliter le
@@ -196,6 +298,11 @@ function Band({
       className="group absolute left-1/2 z-10 -translate-x-1/2"
       style={{ top: item.top, height: item.height, width: BAND_WIDTH + BAND_GAP }}
       title={entryTooltip(item)}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+      tabIndex={0}
     >
       <div
         className={cn(
@@ -203,7 +310,7 @@ function Band({
           active && entry.isAllDay && 'border-brand-200 bg-brand-100/80',
           active && !entry.isAllDay && 'border-sky-200 bg-sky-100/80',
           !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
-          'group-hover:ring-2 group-hover:ring-stone-900/30',
+          'group-hover:ring-2 group-hover:ring-stone-900/30 group-focus-visible:ring-2 group-focus-visible:ring-brand-600',
         )}
         aria-label={`${entry.name}, ${timeLabel}`}
       >
@@ -216,30 +323,18 @@ function Band({
             !active && 'text-stone-500',
           )}
         >
-          {item.continuation ? '' : initialsOf(entry.name)}
+          {item.continuation ? '\u00a0' : initialsOf(entry.name)}
         </p>
       </div>
-
-      {/* Nom complet et horaires au survol : complète l'info-bulle native. */}
-      <div className="pointer-events-none absolute left-0 top-full z-30 hidden w-max max-w-[14rem] flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-[11px] leading-tight text-white shadow-lg group-hover:flex">
-        <span className="font-semibold">{entry.name}</span>
-        <span className="tabular-nums text-stone-300">{timeLabel}</span>
-        {entry.email && <span className="truncate text-stone-400">{entry.email}</span>}
-        {entry.isAllDay && <span className="text-brand-300">Toute la journée</span>}
-        {!active && <span className="text-amber-300">Bénévole désactivé</span>}
-        {entry.mealExcluded && <span className="text-amber-300">Retiré du repas</span>}
-        {onRemoveMeal && entry.isAllDay && !entry.mealExcluded && (
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onRemoveMeal(entry, date)}
-            className="pointer-events-auto mt-0.5 inline-flex items-center gap-1 self-start rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/20"
-          >
-            <X className="h-2.5 w-2.5" aria-hidden />
-            Retirer du repas
-          </button>
-        )}
-      </div>
+      <div ref={anchorRef} className="pointer-events-none absolute inset-0" aria-hidden />
+      {position && (
+        <BandTooltip
+          item={item}
+          position={position}
+          date={date}
+          onRemoveMeal={onRemoveMeal}
+        />
+      )}
     </div>
   )
 }

@@ -242,7 +242,11 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     Les bandes qui se chevauchent sont réparties en colonnes successives. Une présence qui
     traverse 13:00 est **découpée en deux bandes** (les initiales ne figurent que sur la
     première) pour ne pas traverser la ligne médiane. La journée complète couvre toute
-    l'ouverture du site. Le repas n'est plus une ligne par personne : il devient un **bloc
+    l'ouverture du site. L'infobulle est rendue dans un portail, au-dessus du tracé et hors
+    de la zone qui défile horizontalement, et se replace pour rester entièrement visible :
+    au-dessus de la bande quand celle-ci touche le bas de la fenêtre, décalée à gauche
+    quand elle touche le bord droit. Elle est aussi accessible au clavier (bandes
+    focalisables). Le repas n'est plus une ligne par personne : il devient un **bloc
     unique** à la hauteur de 12:30–13:30 indiquant le nombre de personnes inscrites ; le
     retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
     affichage évoluera encore.
