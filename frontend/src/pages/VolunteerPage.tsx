@@ -26,81 +26,8 @@ import {
 } from '../lib/dates'
 import { cn } from '../lib/cn'
 import { useHashToken } from '../lib/token'
-import type {
-  DayAnswer,
-  PeriodView,
-  SiteCode,
-  SiteWithHours,
-  VolunteerAccess,
-} from '../types'
-
-function buildDrafts(
-  period: PeriodView,
-  sites: SiteWithHours[],
-  defaultSite: SiteCode,
-): { drafts: Record<string, DayDraft>; suggested: string[] } {
-  const siteByCode = new Map(sites.map((item) => [item.code, item]))
-  const drafts: Record<string, DayDraft> = {}
-  const suggested: string[] = []
-
-  for (const day of period.days) {
-    if (!day.editable) continue
-
-    let answer = day.answer
-    let fromSuggestion = false
-    if (!answer && !period.submitted && day.suggestion) {
-      answer = day.suggestion
-      fromSuggestion = true
-    }
-
-    // Une demi-journée a un site et des horaires propres ; la première renseignée
-    // ouvre le jour, la seconde est chargée dans le cadran « autre demi-journée ».
-    const toDraft = (half: DayAnswer | null): DraftDay | null => {
-      if (!half) return null
-      const site = half.site ?? defaultSite
-      const window = siteByCode
-        .get(site)
-        ?.opening_hours.find((item) => item.weekday === day.weekday)
-      return {
-        kind: half.kind,
-        start: half.start ?? window?.open ?? '08:00',
-        end: half.end ?? window?.close ?? '18:00',
-        site,
-      }
-    }
-
-    const morning = toDraft(answer?.matin ?? null)
-    const afternoon = toDraft(answer?.apres_midi ?? null)
-    const fallbackSite = morning?.site ?? afternoon?.site ?? defaultSite
-    const fallbackWindow = siteByCode
-      .get(fallbackSite)
-      ?.opening_hours.find((item) => item.weekday === day.weekday)
-    const unavailable: DraftDay = {
-      kind: 'unavailable',
-      start: fallbackWindow?.open ?? '08:00',
-      end: fallbackWindow?.close ?? '18:00',
-      site: fallbackSite,
-    }
-
-    // Une journée complète sur un même site est un seul choix : elle ne doit pas
-    // ouvrir le cadran « autre demi-journée ». Celui-ci n'apparaît que si les deux
-    // demi-journées diffèrent réellement (autre site, ou horaires personnalisés).
-    const sameHalfDays =
-      morning != null &&
-      afternoon != null &&
-      morning.kind === afternoon.kind &&
-      morning.site === afternoon.site &&
-      morning.start === afternoon.start &&
-      morning.end === afternoon.end
-
-    const main = morning ?? afternoon ?? unavailable
-    const second =
-      morning && afternoon && !sameHalfDays ? afternoon : undefined
-    drafts[day.date] = { main, ...(second ? { second } : {}) }
-    if (fromSuggestion) suggested.push(day.date)
-  }
-  return { drafts, suggested }
-}
+import { buildPeriodDrafts } from '../lib/drafts'
+import type { SiteCode, VolunteerAccess } from '../types'
 
 function InvalidLink() {
   return (
@@ -138,7 +65,10 @@ export function VolunteerPage() {
   const [periodWindow, setPeriodWindow] = useState(0)
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
   const [suggested, setSuggested] = useState<Set<string>>(new Set())
+  // Une proposition n'est pas un choix : `dirty` compare chaque cadran à l'état
+  // chargé (propositions comprises) pour ne signaler qu'une vraie modification.
   const [dirty, setDirty] = useState(false)
+  const [baseline, setBaseline] = useState<Record<string, DayDraft>>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -190,11 +120,19 @@ export function VolunteerPage() {
     if (selected !== period.start) {
       setSelected(period.start)
     }
-    const built = buildDrafts(period, access.sites, access.default_site)
+    const built = buildPeriodDrafts(period, access.sites, access.default_site)
     setDrafts(built.drafts)
+    setBaseline(built.drafts)
     setSuggested(new Set(built.suggested))
     setDirty(false)
   }, [access, selected])
+
+  // Une proposition laissée telle quelle ne vaut pas un choix : seuls les cadrans
+  // modifiés sont signalés comme non enregistrés.
+  const hasChanges = (next: Record<string, DayDraft>) =>
+    Object.keys(next).some(
+      (date) => JSON.stringify(next[date]) !== JSON.stringify(baseline[date]),
+    )
 
   useEffect(() => {
     document.title = access
@@ -287,15 +225,39 @@ export function VolunteerPage() {
     setSaveError(null)
   }
 
-  const updateDay = (date: string, draft: DayDraft) => {
-    setDrafts((current) => ({ ...current, [date]: draft }))
-    setDirty(true)
-    setSuggested((current) => {
-      if (!current.has(date)) return current
-      const next = new Set(current)
-      next.delete(date)
+  /**
+   * Met à jour un cadran.
+   *
+   * `keepSuggestion` est vrai quand le bénévole reprend le préremplissage : la
+   * proposition devient alors son choix. Toute autre modification, y compris
+   * revenir sur la valeur d'origine, retire le préremplissage : le jour n'est
+   * plus laissé tel quel.
+   */
+  const updateDay = (date: string, draft: DayDraft, keepSuggestion = false) => {
+    // Mise à jour fonctionnelle : deux modifications rapprochées (valider puis
+    // ajuster) partent de l'état à jour et non d'une capture périmée du rendu.
+    setDrafts((current) => {
+      const next = { ...current, [date]: draft }
+      // Un clic de validation ne fait que retirer le préremplissage : le cadran,
+      // lui, ne change pas, et c'est ce retrait qui rend le jour un vrai choix.
+      setDirty(hasChanges(next) || keepSuggestion)
       return next
     })
+    setSuggested((current) => {
+      const shouldSuggest = keepSuggestion && !period?.submitted
+      if (shouldSuggest === current.has(date)) return current
+      const updated = new Set(current)
+      if (shouldSuggest) updated.add(date)
+      else updated.delete(date)
+      return updated
+    })
+  }
+
+  /** Reprend la proposition de ce jour, et l'enregistre avec la période. */
+  const acceptSuggestion = (date: string) => {
+    const draft = drafts[date]
+    if (!draft) return
+    updateDay(date, draft, true)
   }
 
   // Chaque demi-journée est envoyée séparément ; l'API décide laquelle est
@@ -315,7 +277,10 @@ export function VolunteerPage() {
 
   const dayPayload = (date: string) => {
     const draft = drafts[date]
-    if (!draft) {
+    // Un jour prérempli mais laissé tel quel n'est pas un choix : il n'est pas
+    // enregistré, pour que le préremplissage reste une suggestion à la prochaine
+    // ouverture (une réponse ne réaffiche jamais de proposition).
+    if (!draft || suggested.has(date)) {
       return { date, matin: null, apres_midi: null }
     }
     // L'API range chaque réponse selon l'heure de début (coupure à 13:00) : on
@@ -381,6 +346,9 @@ export function VolunteerPage() {
           : current,
       )
       toast.success('Vos disponibilités ont été enregistrées.')
+      // Les propositions non retenues restent des propositions : la journée
+      // enregistrée comme « sans réponse » l'est restée.
+      setSuggested(new Set())
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (caught) {
       const message =
@@ -536,6 +504,8 @@ export function VolunteerPage() {
                       sites={access.sites}
                       suggested={suggested.has(day.date)}
                       onChange={(value) => updateDay(day.date, value)}
+                      onAccept={() => acceptSuggestion(day.date)}
+                      accepting={saving}
                     />
                   )
                 })}

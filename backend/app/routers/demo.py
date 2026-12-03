@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -28,8 +28,16 @@ DEMO_SUPER_ADMIN_PASSWORD = "test-principal-123"
 # jamais ; un nom inconnu ou vide désactive les raccourcis.
 DEMO_ENVIRONMENTS = frozenset({"local", "test", "staging"})
 
-# Nombre de bénévoles proposés en accès direct, pour ne pas saturer les boutons.
-DEMO_VOLUNTEER_LIMIT = 3
+# Bénévoles proposés en accès direct, par prénom et nom : un profil avec un
+# historique régulier (préremplissage « toute la journée » et créneaux), un autre
+# historique différent (même s'il a déjà répondu à la semaine prochaine) et une
+# fiche sans aucune réponse. L'adresse dépend du jeu de `seed_demo.py`, le nom
+# reste stable.
+DEMO_VOLUNTEER_NAMES = (
+    ("Marie", "Dupont"),
+    ("Paul", "Durand"),
+    ("Fatima", "Benali"),
+)
 
 
 def _is_demo_environment(settings: Settings) -> bool:
@@ -71,15 +79,17 @@ def get_demo_accounts(
     link_service = LinkService(settings)
     volunteers = []
     rows = session.scalars(
-        select(Volunteer)
-        .where(
+        select(Volunteer).where(
             Volunteer.is_active.is_(True),
-            Volunteer.email.like(f"%{DEMO_DOMAIN}"),
+            tuple_(Volunteer.first_name, Volunteer.last_name).in_(DEMO_VOLUNTEER_NAMES),
         )
-        .order_by(Volunteer.last_name.asc(), Volunteer.first_name.asc())
-        .limit(DEMO_VOLUNTEER_LIMIT)
     ).all()
-    for volunteer in rows:
+    # L'ordre suit la liste du raccourci plutôt que celui de la requête.
+    order = {name: index for index, name in enumerate(DEMO_VOLUNTEER_NAMES)}
+    for volunteer in sorted(
+        rows,
+        key=lambda item: order.get((item.first_name, item.last_name), len(order)),
+    ):
         link = link_service.volunteer_link(volunteer)
         if link is None:
             continue

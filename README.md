@@ -161,6 +161,12 @@ totale de réponse (Fatima), semaine suivante entièrement disponible (Paul), cr
 variés (Karim) et bénévole désactivé dont le lien est refusé (Ancien Bénévole). Certains
 jours illustrent l'intervention sur l'autre site.
 
+L'**accès rapide de démonstration** de la page de connexion propose directement Marie
+Dupont et Paul Durand, qui ont un historique et affichent donc des propositions de
+remplissage pour une semaine encore sans réponse, ainsi que Fatima Benali, qui illustre
+l'absence totale de réponse. Les autres profils restent accessibles par les liens
+affichés par le script.
+
 **Jean-Pierre De La Roche** (prénom composé) illustre le cas de deux demi-journées
 distinctes : le mardi, il vient le matin à Vairé puis l'après-midi aux Essarts ; le
 mercredi, il n'est disponible que le matin aux Essarts. C'est le profil à ouvrir pour
