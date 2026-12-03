@@ -284,6 +284,14 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     en tête lorsque la proposition n'a qu'un créneau d'après-midi, pour que l'API ne
     refuse pas l'enregistrement (coupure à 13:00). La préparation des cadrans est extraite
     dans `frontend/src/lib/drafts.ts` pour être testée.
+39. **Propositions signalées en jaune.** Sur un jour prérempli, les choix **Toute la
+    journée**, **Matin**, **Après-midi** et **Indisponible** reçoivent le fond ambre du
+    bandeau de proposition (celui qui commence par « Proposition d'après vos réponses
+    passées »). Seul le bouton qui porte réellement la valeur proposée a un fond ambre
+    plein ; les autres restent clairs, et la bordure garde la couleur du choix (vert pour
+    une journée entière, bleu pour une demi-journée) afin que la forme reste lisible. Le
+    marquage disparaît en même temps que le bandeau : dès que le bénévole modifie le jour,
+    et après l'enregistrement, les boutons retrouvent leur style habituel.
 
 ## Validation effectuée
 
@@ -294,6 +302,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
   du raccourci et les propositions réellement renvoyées pour Marie et Paul. Parcours
   vérifié dans Chromium : validation de la proposition, ajustement d'un horaire puis
   enregistrement, la ligne enregistrée correspondant au choix modifié.
+- Propositions en jaune : vérification Chromium sur ordinateur (1280 px) et mobile
+  (390 px), confirmant le fond ambre du seul choix proposé, le retour au style habituel
+  après modification, et l'activation du bouton Enregistrer inchangée.
 - `ruff check app tests scripts` : aucune erreur.
 - `npm run lint` : aucune erreur ni avertissement.
 - `npm test` : tests frontend (Vitest), exécutés aussi par la CI depuis la PR de tests du planning.
