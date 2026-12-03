@@ -101,8 +101,8 @@ export function DayEditor({
   const afternoonPreset = presetRange('afternoon', open, close)
   const halfDay = halfDayOf(current)
   // Le préremplissage reste une proposition tant que le bénévole n'y touche pas :
-  // les boutons qui portent la valeur proposée prennent alors le fond ambre du
-  // bandeau, pour se distinguer d'une réponse réellement enregistrée.
+  // le bouton qui porte la valeur proposée prend alors un fond jaune clair à
+  // liseré jaune plus foncé, pour se distinguer d'une réponse enregistrée.
   const proposed = suggested ? day.suggestion : null
   const proposedAllDay = proposed?.matin?.kind === 'all_day'
   const proposedHalfDays = [
@@ -198,29 +198,19 @@ export function DayEditor({
           </select>
         </div>
 
-        <div
-          data-suggested={suggested || undefined}
-          className={cn(
-            'mt-3 grid grid-cols-3 items-stretch gap-2',
-            // Fond ambre dans la forme du bandeau de proposition : seuls les
-            // boutons proposés restent pleins, les autres sont éclaircis.
-            suggested && 'rounded-2xl bg-amber-100/60 p-1.5 outline outline-1 outline-offset-0 outline-amber-200',
-          )}
-        >
+        <div className="mt-3 grid grid-cols-3 items-stretch gap-2">
           <label
             data-proposed={proposedAllDay || undefined}
             className={cn(
               'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
-              current.kind === 'all_day'
-                ? 'border-brand-600 text-brand-900 ring-1 ring-inset ring-brand-600/25'
-                : suggested
-                  ? 'border-amber-200 bg-white/80 text-stone-600 hover:border-amber-300 hover:bg-white'
+              // Le bouton qui porte la valeur proposée se détache seul : fond
+              // jaune clair et liseré jaune plus foncé, comme le bandeau. Les
+              // variantes sont exclusives pour qu'aucune classe ne soit écrasée.
+              proposedAllDay
+                ? 'border-amber-500 bg-amber-100 text-amber-900'
+                : current.kind === 'all_day'
+                  ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/20'
                   : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
-              current.kind === 'all_day' && !proposedAllDay && 'bg-brand-50',
-              // La proposition se distingue par son fond ambre ; la bordure garde
-              // la couleur du choix (vert pour une journée entière, bleu pour une
-              // demi-journée) pour que la forme reste lisible.
-              proposedAllDay && 'border-amber-400 bg-amber-200 text-amber-950',
             )}
           >
             <input
@@ -234,7 +224,11 @@ export function DayEditor({
             <Sun
               className={cn(
                 'h-4 w-4',
-                current.kind === 'all_day' ? 'text-brand-700' : 'text-stone-400',
+                proposedAllDay
+                  ? 'text-amber-700'
+                  : current.kind === 'all_day'
+                    ? 'text-brand-700'
+                    : 'text-stone-400',
               )}
               aria-hidden
             />
@@ -266,20 +260,24 @@ export function DayEditor({
                   onClick={() => selectHalfDay(option.period)}
                   className={cn(
                     'flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
-                    selected
-                      ? 'border-sky-600 text-sky-900 ring-1 ring-inset ring-sky-600/25'
-                      : suggested
-                        ? 'border-amber-200 bg-white/80 text-stone-700 hover:border-amber-300 hover:bg-white'
+                    // Le liseré jaune remplace temporairement la bordure du
+                    // choix, qui laisse sa place aux couleurs ambre.
+                    halfProposed
+                      ? 'border-amber-500 bg-amber-100 text-amber-900'
+                      : selected
+                        ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-600/20'
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
-                    selected && !halfProposed && 'bg-sky-50',
-                    halfProposed && 'border-amber-400 bg-amber-200 text-amber-950',
                   )}
                 >
                   <span className="inline-flex items-center gap-1 whitespace-nowrap leading-tight">
                     <Icon
                       className={cn(
                         'h-4 w-4',
-                        selected ? 'text-sky-700' : 'text-stone-400',
+                        halfProposed
+                          ? 'text-amber-700'
+                          : selected
+                            ? 'text-sky-700'
+                            : 'text-stone-400',
                       )}
                       aria-hidden
                     />
@@ -295,9 +293,7 @@ export function DayEditor({
               'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
               current.kind === 'unavailable'
                 ? 'border-stone-400 bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-400/25'
-                : suggested
-                  ? 'border-amber-200 bg-white/80 text-stone-600 hover:border-amber-300 hover:bg-white'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
+                : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
             )}
           >
             <input
