@@ -268,10 +268,32 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     et la **version** affichée en bas. Pour l'instant la version lue est celle de
     `frontend/package.json` (`0.1.0`) ; la mise en production fera foi par un **tag git**, qui
     deviendra alors la source de la version.
+38. **Propositions visibles depuis l'accès rapide de démonstration.** Le raccourci de la
+    page de connexion liste désormais **Marie Dupont**, **Paul Durand** et **Fatima Benali**
+    (par prénom et nom, indépendamment de l'adresse générée), au lieu des trois premiers
+    bénévoles par ordre alphabétique : Youssef Amrani et Michel Bernard n'avaient aucun
+    historique, donc aucune proposition. Marie (historique régulier) et Paul (historique en
+    créneaux) montrent le préremplissage, Fatima reste le témoin « sans réponse ». Quand
+    Paul a déjà répondu à la semaine prochaine, ses propositions apparaissent la semaine
+    suivante. Côté bénévole, une proposition n'est plus un choix : une période sans réponse
+    est préremplie, un jour prérempli laissé tel quel **n'est pas enregistré**, et le bouton
+    **Enregistrer** ne s'active que sur un vrai changement (ajuster un horaire, changer de
+    site, renoncer au préremplissage). Un lien **Conserver pour ce jour** transforme la
+    proposition en réponse à enregistrer. Une proposition dont les deux demi-journées
+    tombent dans la même moitié du jour n'en reprend qu'une, et le matin est toujours rangé
+    en tête lorsque la proposition n'a qu'un créneau d'après-midi, pour que l'API ne
+    refuse pas l'enregistrement (coupure à 13:00). La préparation des cadrans est extraite
+    dans `frontend/src/lib/drafts.ts` pour être testée.
 
 ## Validation effectuée
 
-- `pytest` : 102 tests backend, exécutés dans le conteneur API avec PostgreSQL.
+- `pytest` : 157 tests backend, exécutés avec PostgreSQL (conteneur Docker).
+- Propositions et accès rapide : tests frontend de `buildPeriodDrafts` (préremplissage,
+  période déjà répondue, jour sans historique, rangement matin/après-midi, deux créneaux
+  dans la même moitié, journée complète, jours clôturés) et tests d'API vérifiant la liste
+  du raccourci et les propositions réellement renvoyées pour Marie et Paul. Parcours
+  vérifié dans Chromium : validation de la proposition, ajustement d'un horaire puis
+  enregistrement, la ligne enregistrée correspondant au choix modifié.
 - `ruff check app tests scripts` : aucune erreur.
 - `npm run lint` : aucune erreur ni avertissement.
 - `npm test` : tests frontend (Vitest), exécutés aussi par la CI depuis la PR de tests du planning.

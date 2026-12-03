@@ -1,4 +1,4 @@
-import { Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
+import { Check, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
 import type { DayKind, DayView, OpeningHours, SiteCode, SiteWithHours } from '../../types'
 import { cn } from '../../lib/cn'
 import { formatDayDate, formatDayMonth, minutesOf, timeFromMinutes } from '../../lib/dates'
@@ -72,6 +72,9 @@ interface DayEditorProps {
   sites: SiteWithHours[]
   suggested: boolean
   onChange: (draft: DayDraft) => void
+  /** Conserver la proposition affichée comme réponse pour ce jour. */
+  onAccept?: () => void
+  accepting?: boolean
 }
 
 export function DayEditor({
@@ -81,6 +84,8 @@ export function DayEditor({
   sites,
   suggested,
   onChange,
+  onAccept,
+  accepting = false,
 }: DayEditorProps) {
   const current = dayDraft.main
   const open = opening?.open ?? '08:00'
@@ -314,9 +319,25 @@ export function DayEditor({
         )}
 
         {suggested && (
-          <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
-            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            Prérempli d'après vos réponses passées. Vous pouvez modifier ce choix.
+          <div className="mt-3 rounded-lg bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
+            <p className="flex items-start gap-2">
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span>
+                Proposition d'après vos réponses passées. Si vous ne changez rien, ce
+                jour reste sans réponse.
+              </span>
+            </p>
+            {onAccept && (
+              <button
+                type="button"
+                onClick={onAccept}
+                disabled={accepting}
+                className="mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold text-amber-900 underline-offset-2 transition hover:bg-amber-100 hover:underline disabled:opacity-60"
+              >
+                <Check className="h-3.5 w-3.5" aria-hidden />
+                Conserver pour ce jour
+              </button>
+            )}
           </div>
         )}
 
