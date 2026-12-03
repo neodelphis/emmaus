@@ -188,6 +188,38 @@ describe('buildPeriodDrafts', () => {
     expect(drafts['2026-12-02'].second).toBeUndefined()
   })
 
+  it("marque comme préremplis les jours venus d'une proposition", () => {
+    const { suggested, prefilled } = buildPeriodDrafts(
+      period([
+        day(2, { suggestion: { matin: allDay(), apres_midi: null } }),
+        day(3),
+        day(4, { answer: { matin: slot('09:00', '12:00'), apres_midi: null } }),
+      ]),
+      SITES,
+      'vaire',
+    )
+    expect(prefilled).toEqual(['2026-12-02'])
+    expect(suggested).toEqual(['2026-12-02'])
+  })
+
+  it("ne marque rien comme prérempli sur une période déjà répondue", () => {
+    const { suggested, prefilled } = buildPeriodDrafts(
+      period(
+        [
+          day(2, {
+            answer: { matin: null, apres_midi: null },
+            suggestion: { matin: allDay(), apres_midi: null },
+          }),
+        ],
+        true,
+      ),
+      SITES,
+      'vaire',
+    )
+    expect(prefilled).toEqual([])
+    expect(suggested).toEqual([])
+  })
+
   it('ignore les jours clôturés', () => {
     const closed = { ...day(1, { suggestion: { matin: allDay(), apres_midi: null } }), editable: false }
     const { drafts, suggested } = buildPeriodDrafts(period([closed]), SITES, 'vaire')

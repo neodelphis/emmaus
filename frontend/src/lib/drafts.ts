@@ -5,7 +5,10 @@ import type { DayAnswer, DayView, PeriodView, SiteCode, SiteWithHours } from '..
 /** Brouillon d'une période ouvert à la saisie, et jours préremplis. */
 export interface PeriodDrafts {
   drafts: Record<string, DayDraft>
+  /** Jours qui afficheront encore la proposition : une fois enregistré, aucun. */
   suggested: string[]
+  /** Jours dont le cadran vient d'une proposition, même laissés tels quels. */
+  prefilled: string[]
 }
 
 function openingWindow(
@@ -61,6 +64,7 @@ export function buildPeriodDrafts(
   const siteByCode = new Map(sites.map((item) => [item.code, item]))
   const drafts: Record<string, DayDraft> = {}
   const suggested: string[] = []
+  const prefilled: string[] = []
 
   // Une proposition peut réunir deux créneaux du matin (ou deux de l'après-midi)
   // lorsqu'un historique de matinée rencontre une indisponibilité : une seule
@@ -135,9 +139,12 @@ export function buildPeriodDrafts(
     }
 
     drafts[day.date] = { main, ...(second ? { second } : {}) }
-    if (fromSuggestion) suggested.push(day.date)
+    if (fromSuggestion) {
+      suggested.push(day.date)
+      prefilled.push(day.date)
+    }
   }
-  return { drafts, suggested }
+  return { drafts, suggested, prefilled }
 }
 
 /** Vrai si le jour provient d'une proposition et non d'une réponse enregistrée. */

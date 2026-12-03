@@ -65,6 +65,9 @@ export function VolunteerPage() {
   const [periodWindow, setPeriodWindow] = useState(0)
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
   const [suggested, setSuggested] = useState<Set<string>>(new Set())
+  // Jours dont le cadran vient d'une proposition, même laissés tels quels : eux
+  // seuls affichent le bouton jaune, et seulement tant qu'ils sont proposés.
+  const [prefilled, setPrefilled] = useState<Set<string>>(new Set())
   // Une proposition n'est pas un choix : `dirty` compare chaque cadran à l'état
   // chargé (propositions comprises) pour ne signaler qu'une vraie modification.
   const [dirty, setDirty] = useState(false)
@@ -124,6 +127,7 @@ export function VolunteerPage() {
     setDrafts(built.drafts)
     setBaseline(built.drafts)
     setSuggested(new Set(built.suggested))
+    setPrefilled(new Set(built.prefilled))
     setDirty(false)
   }, [access, selected])
 
@@ -229,9 +233,13 @@ export function VolunteerPage() {
    * Met à jour un cadran.
    *
    * `keepSuggestion` est vrai quand le bénévole reprend le préremplissage : la
-   * proposition devient alors son choix. Toute autre modification, y compris
-   * revenir sur la valeur d'origine, retire le préremplissage : le jour n'est
-   * plus laissé tel quel.
+   * proposition devient alors son choix, à enregistrer. Toute autre modification,
+   * y compris revenir sur la valeur d'origine, retire aussi le préremplissage :
+   * le jour n'est plus laissé tel quel.
+   *
+   * Dans les deux cas, l'apparence de proposition s'efface : le bouton jaune et
+   * son bandeau ne signalent que ce qui reste à décider, et les couleurs du choix
+   * reprennent immédiatement après une validation.
    */
   const updateDay = (date: string, draft: DayDraft, keepSuggestion = false) => {
     // Mise à jour fonctionnelle : deux modifications rapprochées (valider puis
@@ -244,11 +252,9 @@ export function VolunteerPage() {
       return next
     })
     setSuggested((current) => {
-      const shouldSuggest = keepSuggestion && !period?.submitted
-      if (shouldSuggest === current.has(date)) return current
+      if (!current.has(date)) return current
       const updated = new Set(current)
-      if (shouldSuggest) updated.add(date)
-      else updated.delete(date)
+      updated.delete(date)
       return updated
     })
   }
@@ -346,9 +352,13 @@ export function VolunteerPage() {
           : current,
       )
       toast.success('Vos disponibilités ont été enregistrées.')
-      // Les propositions non retenues restent des propositions : la journée
-      // enregistrée comme « sans réponse » l'est restée.
+      // La période vient d'être enregistrée : son état devient la référence, et
+      // plus rien n'est une proposition. Les jours gardent la couleur habituelle
+      // de leur présence, et le bouton Enregistrer redevient inactif.
+      const built = buildPeriodDrafts(updated, access.sites, access.default_site)
+      setBaseline(built.drafts)
       setSuggested(new Set())
+      setPrefilled(new Set())
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (caught) {
       const message =
@@ -502,7 +512,9 @@ export function VolunteerPage() {
                       dayDraft={draft}
                       opening={openingFor(draft.main.site, day.weekday)}
                       sites={access.sites}
-                      suggested={suggested.has(day.date)}
+                      suggested={
+                        prefilled.has(day.date) && suggested.has(day.date)
+                      }
                       onChange={(value) => updateDay(day.date, value)}
                       onAccept={() => acceptSuggestion(day.date)}
                       accepting={saving}

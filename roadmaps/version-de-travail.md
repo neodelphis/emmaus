@@ -290,8 +290,16 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     colore que le bouton **Après-midi** ; les autres boutons gardent leur style habituel, et
     le cadre du jour n'est pas teinté. Quand la valeur proposée est sélectionnée, l'ambre
     remplace la bordure du choix (vert pour une journée entière, bleu pour une
-    demi-journée) et l'icône prend la teinte ambre. Ce marquage disparaît dès que le
-    bénévole modifie le jour, et après l'enregistrement.
+    demi-journée) et l'icône prend la teinte ambre. Ce marquage disparaît **dès que le
+    bénévole agit sur le jour** : au premier clic, y compris sur « Conserver pour ce
+    jour », le bouton reprend la couleur de son type (vert pour une journée entière,
+    bleu pour une demi-journée) et le bandeau se retire ; les autres jours proposés
+    gardent le leur jusqu'à leur propre décision. Après l'enregistrement, plus aucun
+    jour n'est démarqué : la période s'affiche comme une réponse, avec le badge
+    « Réponse enregistrée », et la référence de comparaison est rechargée pour que le
+    bouton Enregistrer redevienne inactif. Au retour sur la page, les jours répondus
+    apparaissent avec ces mêmes couleurs. Seuls les jours réellement préremplis
+    portent ce marquage (un jour déjà répondu ne l'est jamais).
 
 ## Validation effectuée
 
@@ -305,8 +313,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 - Propositions en jaune : vérification Chromium sur ordinateur (1280 px) et mobile
   (390 px), confirmant que seul le bouton proposé reçoit le fond jaune clair et le liseré
   ambre (samedi après-midi, jeudi matin, journée entière), que le cadre et les autres
-  boutons restent inchangés, et que le marquage disparaît dès qu'une autre demi-journée
-  est choisie.
+  boutons restent inchangés, que le marquage disparaît dès le premier clic sur le jour
+  proposé, qu'il reste absent après l'enregistrement (bouton Enregistrer inactif), et
+  qu'après un rechargement la journée validée apparaît « toute la journée » en vert.
 - `ruff check app tests scripts` : aucune erreur.
 - `npm run lint` : aucune erreur ni avertissement.
 - `npm test` : tests frontend (Vitest), exécutés aussi par la CI depuis la PR de tests du planning.
