@@ -229,7 +229,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     déjà renseigné, un lien discret ouvre un second cadran avec ses propres horaires et son
     propre site ; il ne s'affiche que si les deux demi-journées **diffèrent réellement**
     (autre site ou horaires personnalisés), et **jamais** sur une journée déjà déclarée
-    « toute la journée », qui couvre déjà les deux moitiés. L'enregistrement reste porté par
+    « toute la journée », qui couvre déjà les deux moitiés.
+    Chaque cadran propose des heures de début et de fin indépendantes, bornées par les
+    horaires du site et la coupure de 13:00. Une fin qui précède ou égale le début doit
+    être corrigée avant l'enregistrement. L'enregistrement reste porté par
     le bouton global, toujours visible : il n'y a pas de bouton par jour. La barre
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
     éviter de faire défiler la page jusqu'en bas après une modification d'une journée haute.

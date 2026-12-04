@@ -26,7 +26,7 @@ import {
 import { cn } from '../lib/cn'
 import { useHashToken } from '../lib/token'
 import { buildDayPayload, buildPeriodDrafts } from '../lib/drafts'
-import type { SiteCode, VolunteerAccess } from '../types'
+import type { VolunteerAccess } from '../types'
 
 function InvalidLink() {
   return (
@@ -132,10 +132,10 @@ export function VolunteerPage() {
 
   // Une proposition laissée telle quelle ne vaut pas un choix : seuls les cadrans
   // modifiés sont signalés comme non enregistrés.
+  const dayChanged = (date: string, draft: DayDraft | undefined) =>
+    JSON.stringify(draft) !== JSON.stringify(baseline[date])
   const hasChanges = (next: Record<string, DayDraft>) =>
-    Object.keys(next).some(
-      (date) => JSON.stringify(next[date]) !== JSON.stringify(baseline[date]),
-    )
+    Object.entries(next).some(([date, draft]) => dayChanged(date, draft))
 
   useEffect(() => {
     document.title = access
@@ -163,11 +163,6 @@ export function VolunteerPage() {
     [access, periodWindow],
   )
   const periodWindowMax = Math.max(0, (access?.periods.length ?? 0) - 2)
-
-  const openingFor = (site: SiteCode, weekday: number) =>
-    access?.sites
-      .find((item) => item.code === site)
-      ?.opening_hours.find((item) => item.weekday === weekday)
 
   const editableDays = useMemo(
     () => period?.days.filter((day) => day.editable) ?? [],
@@ -265,22 +260,16 @@ export function VolunteerPage() {
     updateDay(date, draft, true)
   }
 
-  /**
-   * Enregistre la période complète, ou seulement les jours indiqués.
-   *
-   * L'API enregistre la période comme un tout : les jours non transmis gardent
-   * leur valeur actuelle, car toute la période est renvoyée ici. Valider un seul
-   * jour revient donc à transmettre l'état courant de tous les jours ouverts,
-   * dont celui qui vient d'être modifié.
-   */
   const handleSave = async () => {
     if (!token) return
     setSaveError(null)
     let days
     try {
-      days = editableDays.map(({ date }) =>
-        buildDayPayload(date, suggested.has(date) ? undefined : drafts[date]),
-      )
+      // Une réponse enregistrée conserve ses jours inchangés, même si les horaires
+      // d'ouverture ont évolué depuis la dernière saisie.
+      days = editableDays
+        .filter(({ date }) => !period.submitted || dayChanged(date, drafts[date]))
+        .map(({ date }) => buildDayPayload(date, suggested.has(date) ? undefined : drafts[date]))
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Enregistrement impossible.'
       toast.error(message)
@@ -462,7 +451,6 @@ export function VolunteerPage() {
                       key={day.date}
                       day={day}
                       dayDraft={draft}
-                      opening={openingFor(draft.main.site, day.weekday)}
                       sites={access.sites}
                       suggested={
                         prefilled.has(day.date) && suggested.has(day.date)

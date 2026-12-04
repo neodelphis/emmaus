@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import { addDays, formatDayDate, formatShortDate } from '../src/lib/dates'
-import type { SiteCode, VolunteerAccess, WeekView } from '../src/types'
+import type { OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
 
 interface Scenario {
   admin: Page
@@ -337,5 +337,90 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
       })
       await expect(card).toHaveCSS('filter', date < week.today ? /grayscale\(1\)/ : 'none')
     }
+  }
+})
+
+test('la fermeture configurée borne des menus indépendants dans les deux cadrans', async ({
+  scenario,
+}) => {
+  const { admin, volunteer, day } = scenario
+  await admin.goto('/admin/horaires')
+  const site = admin.getByLabel('Choisir un site')
+  const url = '/api/admin/sites/vaire/opening-hours'
+  await expect(site).toBeEnabled()
+  if (await site.inputValue() !== 'vaire') {
+    await Promise.all([
+      admin.waitForResponse((response) =>
+        new URL(response.url()).pathname === url && response.request().method() === 'GET',
+      ),
+      site.selectOption('vaire'),
+    ])
+  }
+  const original = await admin.request.get(url)
+  expect(original.ok()).toBe(true)
+  const originalHours = await original.json() as OpeningHours[]
+
+  try {
+    await admin.getByLabel('Heure de fermeture du mardi').fill('19:30')
+    const [updated] = await Promise.all([
+      admin.waitForResponse((response) =>
+        new URL(response.url()).pathname === url && response.request().method() === 'PUT',
+      ),
+      admin.getByRole('button', { name: 'Enregistrer', exact: true }).click(),
+    ])
+    expect(updated.ok()).toBe(true)
+    await reloadVolunteer(scenario)
+
+    await day.getByRole('button', { name: 'Matin', exact: true }).click()
+    const mainStart = day.getByRole('combobox', { name: /^De/ })
+    const mainEnd = day.getByRole('combobox', { name: /^À/ })
+    const morningOptions = await mainEnd.locator('option').allTextContents()
+    expect(morningOptions.at(-1)).toBe('13:00')
+    await mainStart.selectOption('10:00')
+    await expect(mainEnd.locator('option')).toHaveText(morningOptions)
+    await expect(mainEnd).toHaveValue('13:00')
+
+    await day.getByRole('button', { name: 'Ajouter aussi l’après-midi' }).click()
+    const secondSite = day.getByRole('combobox', { name: /^Site(?! de la journée)/ })
+    const secondStart = day.getByRole('combobox', { name: /^De/ }).last()
+    const secondEnd = day.getByRole('combobox', { name: /^À/ }).last()
+    await expect(secondEnd).toHaveValue('18:00')
+    await secondSite.selectOption('vaire')
+    await expect(secondEnd).toHaveValue('19:30')
+    const afternoonOptions = await secondEnd.locator('option').allTextContents()
+    expect(afternoonOptions.at(-1)).toBe('19:30')
+    await secondEnd.selectOption('14:00')
+    await secondStart.selectOption('16:00')
+    await expect(secondEnd.locator('option')).toHaveText(afternoonOptions)
+    await expect(secondEnd).toHaveValue('14:00')
+    await expect(secondEnd).toHaveAttribute('aria-invalid', 'true')
+
+    await volunteer.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(volunteer.getByText('L’heure de fin doit être postérieure à l’heure de début.')).toHaveCount(2)
+    await secondEnd.selectOption('19:30')
+    await save(scenario)
+    await reloadVolunteer(scenario)
+    await expect(secondEnd).toHaveValue('19:30')
+
+    const shortened = await admin.request.put(url, {
+      data: { hours: originalHours.map((hours) => hours.weekday === 1 ? { ...hours, close: '17:30' } : hours) },
+    })
+    expect(shortened.ok()).toBe(true)
+    await reloadVolunteer(scenario)
+    await expect(secondEnd.getByRole('option', { name: '19:30 (hors horaires)' })).toBeDisabled()
+
+    const otherDate = addDays(scenario.date, 1)
+    const otherDay = volunteer.getByRole('group', {
+      name: `Disponibilité du ${formatDayDate(otherDate)}`,
+    })
+    await otherDay.getByRole('button', { name: 'Matin', exact: true }).click()
+    await save(scenario)
+    await reloadVolunteer(scenario)
+    await expect(secondEnd).toHaveValue('19:30')
+    await expect(otherDay.getByRole('button', { name: 'Matin', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    const restored = await admin.request.put(url, { data: { hours: originalHours } })
+    expect(restored.ok()).toBe(true)
   }
 })
