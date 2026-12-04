@@ -80,6 +80,44 @@ describe('buildPeriodDrafts', () => {
     expect(suggested).toEqual(['2026-12-02'])
   })
 
+  it('borne la proposition de Paul à 13 h et enregistre uniquement le matin', () => {
+    const date = '2026-12-02'
+    const { drafts, suggested } = buildPeriodDrafts(
+      period([day(2, { suggestion: { matin: slot('10:00', '16:00'), apres_midi: null } })]),
+      SITES,
+      'vaire',
+    )
+    expect(suggested).toEqual([date])
+    expect(buildDayPayload(date, drafts[date])).toEqual({
+      date,
+      matin: { kind: 'slot', start: '10:00', end: '13:00', site: 'vaire' },
+      apres_midi: null,
+    })
+  })
+
+  it('borne une proposition aux heures du site et écarte un créneau sans recouvrement', () => {
+    const { drafts, suggested } = buildPeriodDrafts(
+      period([
+        day(2, { suggestion: { matin: slot('08:00', '10:00', 'les-essarts'), apres_midi: null } }),
+        day(3, { suggestion: { matin: slot('08:00', '09:00', 'les-essarts'), apres_midi: null } }),
+      ]),
+      SITES,
+      'vaire',
+    )
+    expect(drafts['2026-12-02'].main.start).toBe('09:00')
+    expect(drafts['2026-12-03'].main.kind).toBe('unavailable')
+    expect(suggested).toEqual(['2026-12-02'])
+  })
+
+  it('laisse visibles les heures réelles d’une réponse historique déjà enregistrée', () => {
+    const { drafts } = buildPeriodDrafts(
+      period([day(2, { answer: { matin: slot('10:00', '16:00'), apres_midi: null } })], true),
+      SITES,
+      'vaire',
+    )
+    expect(drafts['2026-12-02'].main.end).toBe('16:00')
+  })
+
   it("n'ajoute pas de préremplissage à une période déjà répondue", () => {
     const { drafts, suggested } = buildPeriodDrafts(
       period(

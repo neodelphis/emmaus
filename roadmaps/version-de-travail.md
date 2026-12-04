@@ -289,11 +289,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     suivante. Les jours ouverts sans réponse peuvent être préremplis, y compris après un
     enregistrement partiel et un rechargement. Le bouton **Enregistrer** applique les
     choix des seuls jours modifiés ou validés avec **Conserver pour ce jour**.
-    Une proposition dont les deux demi-journées
-    tombent dans la même moitié du jour n'en reprend qu'une, et le matin est toujours rangé
-    en tête lorsque la proposition n'a qu'un créneau d'après-midi, pour que l'API ne
-    refuse pas l'enregistrement (coupure à 13:00). La préparation des cadrans est extraite
-    dans `frontend/src/lib/drafts.ts` pour être testée.
+    Les créneaux proposés sont bornés par les horaires actuels du site et par la
+    coupure de 13:00. La demi-journée est déterminée par l'heure de début du
+    créneau historique. Une proposition sans recouvrement avec ces horaires est
+    ignorée. Si deux créneaux tombent dans la même demi-journée, un seul est retenu.
 39. **Bouton proposé signalé en jaune.** Sur un jour prérempli, **seul le bouton qui porte
     la valeur proposée** change d'apparence : fond jaune clair (`amber-100`) et liseré jaune
     plus foncé (`amber-500`) autour. Par exemple, une proposition du samedi après-midi ne
