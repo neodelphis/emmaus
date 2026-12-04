@@ -76,6 +76,9 @@ export function buildDayPayload(date: string, draft: DayDraft | undefined): DayS
 
   for (const half of [draft.main, draft.second]) {
     if (!half || half.kind === 'unavailable') continue
+    if (half.kind === 'slot' && minutesOf(half.start) >= minutesOf(half.end)) {
+      throw new Error('L’heure de fin doit être postérieure à l’heure de début.')
+    }
     const halfDay = half.kind === 'all_day' ? half.halfDay : relocationOf(half)
     const field = halfDay === 'afternoon' ? 'apres_midi' : 'matin'
     if (payload[field]) {

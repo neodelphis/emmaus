@@ -1,5 +1,6 @@
+import { useId } from 'react'
 import { Check, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
-import type { DayKind, DayView, OpeningHours, SiteCode, SiteWithHours } from '../../types'
+import type { DayKind, DayView, SiteCode, SiteWithHours } from '../../types'
 import { cn } from '../../lib/cn'
 import { formatDayDate, formatDayMonth, minutesOf, timeFromMinutes } from '../../lib/dates'
 
@@ -25,12 +26,16 @@ export interface DayDraft {
 export type HalfDay = 'morning' | 'afternoon'
 
 // Coupure matin / après-midi, alignée sur l'API (13:00).
-const MORNING_END = '13:00'
-const AFTERNOON_START = '13:00'
+const MIDDAY = '13:00'
 
-function slotTimes(open: string, close: string): string[] {
-  const start = minutesOf(open)
-  const end = minutesOf(close)
+interface HourRange {
+  start: string
+  end: string
+}
+
+function slotTimes(range: HourRange): string[] {
+  const start = minutesOf(range.start)
+  const end = minutesOf(range.end)
   const values: string[] = []
   for (let minutes = start; minutes <= end; minutes += 30) {
     values.push(timeFromMinutes(minutes))
@@ -38,46 +43,116 @@ function slotTimes(open: string, close: string): string[] {
   return values
 }
 
-function included<T extends string>(values: T[], value: T): T[] {
-  if (!value || values.includes(value)) return values
-  return [...values, value].sort()
+function openingRange(sites: SiteWithHours[], site: SiteCode, weekday: number): HourRange {
+  const hours = sites.find((item) => item.code === site)
+    ?.opening_hours.find((item) => item.weekday === weekday)
+  return { start: hours?.open ?? '08:00', end: hours?.close ?? '18:00' }
 }
 
-function presetRange(
-  period: HalfDay,
-  open: string,
-  close: string,
-): { start: string; end: string } {
-  const openMinutes = minutesOf(open)
-  const closeMinutes = minutesOf(close)
-  if (period === 'morning') {
-    const endMinutes = Math.min(minutesOf(MORNING_END), closeMinutes)
-    return endMinutes > openMinutes
-      ? { start: open, end: timeFromMinutes(endMinutes) }
-      : { start: open, end: close }
+function halfDayRange(period: HalfDay, opening: HourRange): HourRange {
+  return {
+    start: period === 'afternoon' && opening.start < MIDDAY ? MIDDAY : opening.start,
+    end: period === 'morning' && opening.end > MIDDAY ? MIDDAY : opening.end,
   }
-  const startMinutes = Math.max(minutesOf(AFTERNOON_START), openMinutes)
-  return startMinutes < closeMinutes
-    ? { start: timeFromMinutes(startMinutes), end: close }
-    : { start: open, end: close }
+}
+
+function draftAtSite(
+  draft: DraftDay,
+  site: SiteCode,
+  sites: SiteWithHours[],
+  weekday: number,
+  halfDay: HalfDay | null,
+): DraftDay {
+  const opening = openingRange(sites, site, weekday)
+  const range = halfDay ? halfDayRange(halfDay, opening) : opening
+  if (range.start >= range.end) return { ...draft, site }
+  if (draft.kind !== 'slot' || !halfDay) return { ...draft, ...range, site }
+
+  const previous = halfDayRange(halfDay, openingRange(sites, draft.site, weekday))
+  const start = draft.start === previous.start || draft.start < range.start || draft.start >= range.end
+    ? range.start
+    : draft.start
+  const end = draft.end === previous.end || draft.end > range.end || draft.end <= start
+    ? range.end
+    : draft.end
+  return { ...draft, site, start, end }
 }
 
 function halfDayOf(draft: DraftDay): HalfDay | null {
   if (draft.kind === 'all_day') return draft.halfDay ?? null
   if (draft.kind !== 'slot') return null
-  return halfDayOfTime(draft.start)
+  return minutesOf(draft.start) < minutesOf(MIDDAY) ? 'morning' : 'afternoon'
 }
 
-/** Demi-journée d'un créneau à partir de son heure de début (coupure à 13:00). */
-function halfDayOfTime(start: string | null): HalfDay | null {
-  if (!start) return null
-  return minutesOf(start) < minutesOf(MORNING_END) ? 'morning' : 'afternoon'
+function SlotHours({
+  draft,
+  range,
+  onChange,
+}: {
+  draft: DraftDay
+  range: HourRange
+  onChange: (draft: DraftDay) => void
+}) {
+  const errorId = useId()
+  const times = slotTimes(range)
+  const startOptions = times.slice(0, -1)
+  const endOptions = times.slice(1)
+  const error = times.length < 2
+    ? 'Ce site est fermé pendant cette demi-journée.'
+    : draft.start >= draft.end
+      ? 'L’heure de fin doit être postérieure à l’heure de début.'
+      : !startOptions.includes(draft.start) || !endOptions.includes(draft.end)
+        ? 'Ce créneau est en dehors des horaires actuels du site.'
+        : null
+
+  function update(times: HourRange) {
+    onChange({ ...times, kind: 'slot', site: draft.site })
+  }
+
+  return (
+    <>
+      <div className="mt-1.5 grid grid-cols-2 gap-3">
+        <label className="text-xs font-medium text-stone-600">
+          De
+          <select
+            className="input mt-1 bg-white py-2"
+            value={draft.start}
+            onChange={(event) => update({ start: event.target.value, end: draft.end })}
+            disabled={times.length < 2}
+            aria-invalid={!!error}
+            aria-describedby={error ? errorId : undefined}
+          >
+            {!startOptions.includes(draft.start) && (
+              <option value={draft.start} disabled>{draft.start} (hors horaires)</option>
+            )}
+            {startOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-medium text-stone-600">
+          À
+          <select
+            className="input mt-1 bg-white py-2"
+            value={draft.end}
+            onChange={(event) => update({ start: draft.start, end: event.target.value })}
+            disabled={times.length < 2}
+            aria-invalid={!!error}
+            aria-describedby={error ? errorId : undefined}
+          >
+            {!endOptions.includes(draft.end) && (
+              <option value={draft.end} disabled>{draft.end} (hors horaires)</option>
+            )}
+            {endOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+      </div>
+      {error && <p id={errorId} className="mt-1.5 text-xs text-red-700">{error}</p>}
+    </>
+  )
 }
 
 interface DayEditorProps {
   day: DayView
   dayDraft: DayDraft
-  opening?: OpeningHours
   sites: SiteWithHours[]
   suggested: boolean
   onChange: (draft: DayDraft) => void
@@ -89,7 +164,6 @@ interface DayEditorProps {
 export function DayEditor({
   day,
   dayDraft,
-  opening,
   sites,
   suggested,
   onChange,
@@ -97,11 +171,7 @@ export function DayEditor({
   accepting = false,
 }: DayEditorProps) {
   const current = dayDraft.main
-  const open = opening?.open ?? '08:00'
-  const close = opening?.close ?? '18:00'
-  const baseTimes = slotTimes(open, close)
-  const morningPreset = presetRange('morning', open, close)
-  const afternoonPreset = presetRange('afternoon', open, close)
+  const opening = openingRange(sites, current.site, day.weekday)
   const halfDay = halfDayOf(current)
   const isFullDay = current.kind === 'all_day' && !halfDay
   // Le préremplissage reste une proposition tant que le bénévole n'y touche pas :
@@ -109,58 +179,18 @@ export function DayEditor({
   // liseré jaune plus foncé, pour se distinguer d'une réponse enregistrée.
   const proposedAllDay = suggested && isFullDay
   const otherHalfDay = dayDraft.second ? halfDayOf(dayDraft.second) : null
-  const startOptions = included(baseTimes.slice(0, -1), current.start)
-  const endOptions = included(
-    baseTimes.filter((value) => minutesOf(value) > minutesOf(current.start)),
-    current.end,
-  )
 
   const applyMain = (next: DraftDay) =>
     onChange({ ...dayDraft, main: next, second: dayDraft.second })
 
   const updateKind = (kind: 'all_day' | 'unavailable') => {
-    onChange({ main: { kind, start: open, end: close, site: current.site } })
+    onChange({ main: { kind, ...opening, site: current.site } })
   }
 
   const selectHalfDay = (period: HalfDay) => {
     if (current.kind === 'slot' && halfDay === period) return
-    const range = period === 'morning' ? morningPreset : afternoonPreset
-    applyMain({ kind: 'slot', start: range.start, end: range.end, site: current.site })
-  }
-
-  const changeSite = (siteCode: SiteCode) => {
-    const site = sites.find((item) => item.code === siteCode)
-    const window = site?.opening_hours.find((item) => item.weekday === day.weekday)
-    const nextOpen = window?.open ?? open
-    const nextClose = window?.close ?? close
-    if (current.kind !== 'slot') {
-      const range = halfDay
-        ? presetRange(halfDay, nextOpen, nextClose)
-        : { start: nextOpen, end: nextClose }
-      applyMain({ ...current, ...range, site: siteCode })
-      return
-    }
-    let start = current.start
-    let end = current.end
-    if (minutesOf(start) < minutesOf(nextOpen) || minutesOf(start) >= minutesOf(nextClose)) {
-      start = nextOpen
-    }
-    if (minutesOf(end) <= minutesOf(start) || minutesOf(end) > minutesOf(nextClose)) {
-      end = nextClose
-    }
-    applyMain({ ...current, site: siteCode, start, end })
-  }
-
-  const updateTimes = (start: string, end: string) => {
-    applyMain({ kind: 'slot', start, end, site: current.site })
-  }
-
-  const updateStart = (start: string) => {
-    let end = current.end
-    if (minutesOf(end) <= minutesOf(start)) {
-      end = timeFromMinutes(Math.min(minutesOf(start) + 30, minutesOf(close)))
-    }
-    updateTimes(start, end)
+    const range = halfDayRange(period, opening)
+    applyMain({ kind: 'slot', ...range, site: current.site })
   }
 
   return (
@@ -189,7 +219,9 @@ export function DayEditor({
             className="input w-36 shrink-0 bg-white py-1.5 text-xs"
             aria-label="Site de la journée"
             value={current.site}
-            onChange={(event) => changeSite(event.target.value as SiteCode)}
+            onChange={(event) => applyMain(draftAtSite(
+              current, event.target.value as SiteCode, sites, day.weekday, halfDay,
+            ))}
           >
             {sites.map((site) => (
               <option key={site.code} value={site.code}>
@@ -252,15 +284,17 @@ export function DayEditor({
               const Icon = option.icon
               const selected = halfDay === option.period
               const halfProposed = suggested && (selected || otherHalfDay === option.period)
+              const range = halfDayRange(option.period, opening)
               return (
                 <button
                   key={option.period}
                   type="button"
                   aria-pressed={selected}
+                  disabled={range.start >= range.end}
                   data-proposed={halfProposed || undefined}
                   onClick={() => selectHalfDay(option.period)}
                   className={cn(
-                    'flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
+                    'flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition disabled:opacity-50 sm:text-xs',
                     // Le liseré jaune remplace temporairement la bordure du
                     // choix, qui laisse sa place aux couleurs ambre.
                     halfProposed
@@ -320,39 +354,7 @@ export function DayEditor({
         {halfDay && (
           <div className="mt-3 rounded-xl bg-stone-50 p-3">
             <p className="text-xs font-medium text-stone-600">Horaires</p>
-            <div className="mt-1.5 grid grid-cols-2 gap-3">
-              <label className="text-xs font-medium text-stone-600">
-                De
-                <select
-                  className="input mt-1 bg-white py-2"
-                  value={current.start}
-                  onChange={(event) => updateStart(event.target.value)}
-                >
-                  {startOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs font-medium text-stone-600">
-                À
-                <select
-                  className="input mt-1 bg-white py-2"
-                  value={current.end}
-                  onChange={(event) => updateTimes(current.start, event.target.value)}
-                >
-                  {endOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <p className="mt-1.5 text-[11px] text-stone-400">
-              Ajustez les horaires si besoin.
-            </p>
+            <SlotHours draft={current} range={halfDayRange(halfDay, opening)} onChange={applyMain} />
           </div>
         )}
 
@@ -414,21 +416,8 @@ function SecondHalfDay({
   const secondHalf: HalfDay = mainHalf === 'morning' ? 'afternoon' : 'morning'
   const second = dayDraft.second
 
-  const windowFor = (siteCode: SiteCode) => {
-    const item = sites.find((site) => site.code === siteCode)
-    const row = item?.opening_hours.find((entry) => entry.weekday === day.weekday)
-    return { open: row?.open ?? '08:00', close: row?.close ?? '18:00' }
-  }
-
-  const openSecond = () => {
-    const site = second?.site ?? dayDraft.main.site
-    const window = windowFor(site)
-    const preset = presetRange(secondHalf, window.open, window.close)
-    onChange({
-      ...dayDraft,
-      second: { kind: 'slot', start: preset.start, end: preset.end, site },
-    })
-  }
+  const rangeAt = (site: SiteCode) => halfDayRange(secondHalf, openingRange(sites, site, day.weekday))
+  const updateSecond = (next: DraftDay) => onChange({ ...dayDraft, second: next })
 
   const closeSecond = () => {
     const next: DayDraft = { main: dayDraft.main }
@@ -436,11 +425,17 @@ function SecondHalfDay({
   }
 
   if (!second) {
+    const candidates = [dayDraft.main.site, ...sites.map(({ code }) => code)]
+    const site = candidates.find((candidate) => {
+      const { start, end } = rangeAt(candidate)
+      return start < end
+    })
+    if (!site) return null
     return (
       <div className="mt-3 border-t border-dashed border-stone-200 pt-3">
         <button
           type="button"
-          onClick={openSecond}
+          onClick={() => updateSecond({ kind: 'slot', ...rangeAt(site), site })}
           className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-brand-700"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -449,15 +444,6 @@ function SecondHalfDay({
       </div>
     )
   }
-
-  const window = windowFor(second.site)
-  const times = slotTimes(window.open, window.close)
-  const startOptions = included(times.slice(0, -1), second.start)
-  const endOptions = included(
-    times.filter((value) => minutesOf(value) > minutesOf(second.start)),
-    second.end,
-  )
-  const updateSecond = (next: DraftDay) => onChange({ ...dayDraft, second: next })
 
   return (
     <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
@@ -475,72 +461,16 @@ function SecondHalfDay({
         </button>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="text-xs font-medium text-stone-600">
-          De
-          <select
-            className="input mt-1 bg-white py-2"
-            value={second.start}
-            onChange={(event) => {
-              const start = event.target.value
-              let end = second.end
-              if (minutesOf(end) <= minutesOf(start)) {
-                end = timeFromMinutes(Math.min(minutesOf(start) + 30, minutesOf(window.close)))
-              }
-              updateSecond({ kind: 'slot', start, end, site: second.site })
-            }}
-          >
-            {startOptions.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs font-medium text-stone-600">
-          À
-          <select
-            className="input mt-1 bg-white py-2"
-            value={second.end}
-            onChange={(event) => updateSecond({
-              kind: 'slot',
-              start: second.start,
-              end: event.target.value,
-              site: second.site,
-            })}
-          >
-            {endOptions.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <SlotHours draft={second} range={rangeAt(second.site)} onChange={updateSecond} />
 
       <label className="mt-2 block text-xs font-medium text-stone-600">
         Site
         <select
           className="input mt-1 bg-white py-2 text-sm"
           value={second.site}
-          onChange={(event) => {
-            const siteCode = event.target.value as SiteCode
-            const nextWindow = windowFor(siteCode)
-            if (second.kind === 'all_day' && second.halfDay) {
-              const range = presetRange(second.halfDay, nextWindow.open, nextWindow.close)
-              updateSecond({ ...second, ...range, site: siteCode })
-              return
-            }
-            let start = second.start
-            let end = second.end
-            if (minutesOf(start) < minutesOf(nextWindow.open) || minutesOf(start) >= minutesOf(nextWindow.close)) {
-              start = nextWindow.open
-            }
-            if (minutesOf(end) <= minutesOf(start) || minutesOf(end) > minutesOf(nextWindow.close)) {
-              end = nextWindow.close
-            }
-            updateSecond({ ...second, site: siteCode, start, end })
-          }}
+          onChange={(event) => updateSecond(draftAtSite(
+            second, event.target.value as SiteCode, sites, day.weekday, secondHalf,
+          ))}
         >
           {sites.map((site) => (
             <option key={site.code} value={site.code}>
