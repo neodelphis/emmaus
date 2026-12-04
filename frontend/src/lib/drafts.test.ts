@@ -38,6 +38,7 @@ function slot(
 function day(
   weekday: number,
   options: {
+    answered?: boolean
     answer?: HalfDayAnswers | null
     suggestion?: HalfDayAnswers | null
   } = {},
@@ -46,6 +47,7 @@ function day(
     date: `2026-12-0${weekday}`,
     weekday,
     editable: true,
+    answered: options.answered ?? (options.answer != null),
     answer: options.answer ?? null,
     suggestion: options.suggestion ?? null,
   }
@@ -190,7 +192,7 @@ describe('buildPeriodDrafts', () => {
   })
 
   it("marque comme préremplis les jours venus d'une proposition", () => {
-    const { suggested, prefilled } = buildPeriodDrafts(
+    const { suggested } = buildPeriodDrafts(
       period([
         day(2, { suggestion: { matin: allDay(), apres_midi: null } }),
         day(3),
@@ -199,26 +201,25 @@ describe('buildPeriodDrafts', () => {
       SITES,
       'vaire',
     )
-    expect(prefilled).toEqual(['2026-12-02'])
     expect(suggested).toEqual(['2026-12-02'])
   })
 
-  it("ne marque rien comme prérempli sur une période déjà répondue", () => {
-    const { suggested, prefilled } = buildPeriodDrafts(
+  it("garde les propositions sur les jours sans réponse d'une période partiellement renseignée", () => {
+    const { suggested } = buildPeriodDrafts(
       period(
         [
           day(2, {
-            answer: { matin: null, apres_midi: null },
+            answered: true,
             suggestion: { matin: allDay(), apres_midi: null },
           }),
+          day(3, { suggestion: { matin: allDay(), apres_midi: null } }),
         ],
         true,
       ),
       SITES,
       'vaire',
     )
-    expect(prefilled).toEqual([])
-    expect(suggested).toEqual([])
+    expect(suggested).toEqual(['2026-12-03'])
   })
 
   it('ignore les jours clôturés', () => {

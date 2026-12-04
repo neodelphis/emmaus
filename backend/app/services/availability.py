@@ -168,21 +168,32 @@ def _half_day_answer_out(
     )
 
 
+def _answered_dates(
+    response: AvailabilityResponse | None, dates: list[date]
+) -> set[date]:
+    if response is None:
+        return set()
+    return set(dates if response.answered_dates is None else response.answered_dates)
+
+
 def build_period_view(
     *,
     period_start: date,
     response: AvailabilityResponse | None,
     today: date,
     history: dict[tuple[int, str], list[HistoryDay]],
-    with_suggestions: bool,
     default_site: str,
 ) -> PeriodViewOut:
     rows = (
         {(row.day_date, row.half_day): row for row in response.days} if response else {}
     )
+    dates = period_days(period_start)
+    answered_dates = _answered_dates(response, dates)
     days: list[DayViewOut] = []
-    for day_date in period_days(period_start):
+    for day_date in dates:
         weekday = day_date.weekday()
+        editable = is_day_editable(day_date, today)
+        answered = day_date in answered_dates
         answer = None
         row_morning = rows.get((day_date, HALF_DAY_MORNING))
         row_afternoon = rows.get((day_date, HALF_DAY_AFTERNOON))
@@ -192,7 +203,7 @@ def build_period_view(
                 apres_midi=_half_day_answer_out(row_afternoon, default_site),
             )
         suggestion = None
-        if with_suggestions and response is None:
+        if editable and not answered:
             suggested_morning = suggest_day(history.get((weekday, HALF_DAY_MORNING), []))
             suggested_afternoon = suggest_day(
                 history.get((weekday, HALF_DAY_AFTERNOON), [])
@@ -206,7 +217,8 @@ def build_period_view(
             DayViewOut(
                 date=day_date,
                 weekday=weekday,
-                editable=is_day_editable(day_date, today),
+                editable=editable,
+                answered=answered,
                 answer=answer,
                 suggestion=suggestion,
             )
@@ -236,7 +248,6 @@ def build_volunteer_access(
             response=responses.get(start),
             today=today,
             history=history,
-            with_suggestions=True,
             default_site=default_site,
         )
         for start in starts
@@ -258,8 +269,7 @@ def build_single_period_view(
         period_start=response.period_start,
         response=response,
         today=today,
-        history={},
-        with_suggestions=False,
+        history=load_history(session, volunteer.id, today),
         default_site=volunteer.default_site or DEFAULT_SITE,
     )
 
@@ -333,10 +343,13 @@ def save_period(
         response = AvailabilityResponse(
             volunteer_id=volunteer.id,
             period_start=period_start,
+            answered_dates=sorted(seen) if seen else None,
             submitted_at=utcnow(),
         )
         session.add(response)
         session.flush()
+    elif response.answered_dates is not None:
+        response.answered_dates = sorted(seen.union(response.answered_dates))
 
     existing = {(day.day_date, day.half_day): day for day in response.days}
     stale_days: list[date] = []
@@ -441,6 +454,7 @@ def build_week_view(
     week_rows: list[WeekVolunteerOut] = []
     for volunteer in volunteers:
         response = responses.get(volunteer.id)
+        answered_dates = _answered_dates(response, week_dates)
         day_rows: dict[date, list[DayAvailability]] = {}
         for row in response.days if response else []:
             day_rows.setdefault(row.day_date, []).append(row)
@@ -452,7 +466,7 @@ def build_week_view(
                 for row in day_rows.get(day_date, [])
                 if (row.site or DEFAULT_SITE) == site
             ]
-            if response is None:
+            if day_date not in answered_dates:
                 status = "unanswered"
                 start = end = None
             elif not rows:
@@ -486,7 +500,7 @@ def build_week_view(
                     start=start,
                     end=end,
                     meal_excluded=(
-                        status != "unavailable"
+                        status in ("all_day", "slot")
                         and (volunteer.id, day_date) in excluded_meals
                     ),
                 )

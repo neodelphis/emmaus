@@ -28,6 +28,7 @@ export interface DayView {
   date: string
   weekday: number
   editable: boolean
+  answered: boolean
   answer: HalfDayAnswers | null
   suggestion: HalfDayAnswers | null
 }

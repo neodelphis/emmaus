@@ -64,12 +64,7 @@ export function VolunteerPage() {
   const [periodWindow, setPeriodWindow] = useState(0)
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
   const [suggested, setSuggested] = useState<Set<string>>(new Set())
-  // Jours dont le cadran vient d'une proposition, même laissés tels quels : eux
-  // seuls affichent le bouton jaune, et seulement tant qu'ils sont proposés.
-  const [prefilled, setPrefilled] = useState<Set<string>>(new Set())
-  // Une proposition n'est pas un choix : `dirty` compare chaque cadran à l'état
-  // chargé (propositions comprises) pour ne signaler qu'une vraie modification.
-  const [dirty, setDirty] = useState(false)
+  const [chosenDays, setChosenDays] = useState<Set<string>>(new Set())
   const [baseline, setBaseline] = useState<Record<string, DayDraft>>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -126,32 +121,14 @@ export function VolunteerPage() {
     setDrafts(built.drafts)
     setBaseline(built.drafts)
     setSuggested(new Set(built.suggested))
-    setPrefilled(new Set(built.prefilled))
-    setDirty(false)
+    setChosenDays(new Set())
   }, [access, selected])
-
-  // Une proposition laissée telle quelle ne vaut pas un choix : seuls les cadrans
-  // modifiés sont signalés comme non enregistrés.
-  const dayChanged = (date: string, draft: DayDraft | undefined) =>
-    JSON.stringify(draft) !== JSON.stringify(baseline[date])
-  const hasChanges = (next: Record<string, DayDraft>) =>
-    Object.entries(next).some(([date, draft]) => dayChanged(date, draft))
 
   useEffect(() => {
     document.title = access
       ? `${access.volunteer_name} — Disponibilités`
       : 'Disponibilités Emmaüs'
   }, [access])
-
-  useEffect(() => {
-    if (!dirty) return
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [dirty])
 
   const period = useMemo(() => {
     if (!access) return null
@@ -168,6 +145,25 @@ export function VolunteerPage() {
     () => period?.days.filter((day) => day.editable) ?? [],
     [period],
   )
+  const changedDays = new Set(
+    editableDays.filter(({ date, answered }) => {
+      if (chosenDays.has(date)) return true
+      const draft = drafts[date]
+      if (!draft || (!answered && draft.main.kind === 'unavailable')) return false
+      return JSON.stringify(draft) !== JSON.stringify(baseline[date])
+    }).map(({ date }) => date),
+  )
+  const dirty = changedDays.size > 0
+
+  useEffect(() => {
+    if (!dirty) return
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [dirty])
 
   if (invalidLink) {
     return <InvalidLink />
@@ -210,7 +206,7 @@ export function VolunteerPage() {
   const firstName = access.first_name
 
   const selectPeriod = (start: string) => {
-    if (start === period.start) return
+    if (saving || start === period.start) return
     if (
       dirty &&
       !window.confirm(
@@ -223,37 +219,13 @@ export function VolunteerPage() {
     setSaveError(null)
   }
 
-  /**
-   * Met à jour un cadran.
-   *
-   * `keepSuggestion` est vrai quand le bénévole reprend le préremplissage : la
-   * proposition devient alors son choix, à enregistrer. Toute autre modification,
-   * y compris revenir sur la valeur d'origine, retire aussi le préremplissage :
-   * le jour n'est plus laissé tel quel.
-   *
-   * Dans les deux cas, l'apparence de proposition s'efface : le bouton jaune et
-   * son bandeau ne signalent que ce qui reste à décider, et les couleurs du choix
-   * reprennent immédiatement après une validation.
-   */
-  const updateDay = (date: string, draft: DayDraft, keepSuggestion = false) => {
-    // Mise à jour fonctionnelle : deux modifications rapprochées (valider puis
-    // ajuster) partent de l'état à jour et non d'une capture périmée du rendu.
-    setDrafts((current) => {
-      const next = { ...current, [date]: draft }
-      // Un clic de validation ne fait que retirer le préremplissage : le cadran,
-      // lui, ne change pas, et c'est ce retrait qui rend le jour un vrai choix.
-      setDirty(hasChanges(next) || keepSuggestion)
-      return next
-    })
-    setSuggested((current) => {
-      if (!current.has(date)) return current
-      const updated = new Set(current)
-      updated.delete(date)
-      return updated
-    })
+  const updateDay = (date: string, draft: DayDraft, confirmed = false) => {
+    setDrafts((current) => ({ ...current, [date]: draft }))
+    if (confirmed || suggested.has(date)) {
+      setChosenDays((current) => new Set(current).add(date))
+    }
   }
 
-  /** Reprend la proposition de ce jour, et l'enregistre avec la période. */
   const acceptSuggestion = (date: string) => {
     const draft = drafts[date]
     if (!draft) return
@@ -261,22 +233,18 @@ export function VolunteerPage() {
   }
 
   const handleSave = async () => {
-    if (!token) return
+    if (!token || saving || !dirty) return
     setSaveError(null)
     let days
     try {
       // Une réponse enregistrée conserve ses jours inchangés, même si les horaires
       // d'ouverture ont évolué depuis la dernière saisie.
       days = editableDays
-        .filter(({ date }) => !period.submitted || dayChanged(date, drafts[date]))
-        .map(({ date }) => buildDayPayload(date, suggested.has(date) ? undefined : drafts[date]))
+        .filter(({ date }) => changedDays.has(date))
+        .map(({ date }) => buildDayPayload(date, drafts[date]))
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Enregistrement impossible.'
       toast.error(message)
-      return
-    }
-    if (days.length === 0) {
-      toast.info('Aucun jour modifiable pour cette période.')
       return
     }
     setSaving(true)
@@ -293,13 +261,6 @@ export function VolunteerPage() {
           : current,
       )
       toast.success('Vos disponibilités ont été enregistrées.')
-      // La période vient d'être enregistrée : son état devient la référence, et
-      // plus rien n'est une proposition. Les jours gardent la couleur habituelle
-      // de leur présence, et le bouton Enregistrer redevient inactif.
-      const built = buildPeriodDrafts(updated, access.sites, access.default_site)
-      setBaseline(built.drafts)
-      setSuggested(new Set())
-      setPrefilled(new Set())
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (caught) {
       const message =
@@ -357,7 +318,9 @@ export function VolunteerPage() {
               ) : period.submitted ? (
                 <Badge tone="green">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                  Réponse enregistrée
+                  {editableDays.some((day) => !day.answered)
+                    ? 'Réponse partielle'
+                    : 'Réponse enregistrée'}
                 </Badge>
               ) : (
                 <Badge tone="amber">À renseigner</Badge>
@@ -383,6 +346,7 @@ export function VolunteerPage() {
                   <button
                     key={item.start}
                     type="button"
+                    disabled={saving}
                     onClick={() => selectPeriod(item.start)}
                     aria-pressed={isSelected}
                     className={cn(
@@ -452,12 +416,11 @@ export function VolunteerPage() {
                       day={day}
                       dayDraft={draft}
                       sites={access.sites}
-                      suggested={
-                        prefilled.has(day.date) && suggested.has(day.date)
-                      }
-                      onChange={(value) => updateDay(day.date, value)}
+                      suggested={suggested.has(day.date) && !changedDays.has(day.date)}
+                      hasChoice={day.answered || changedDays.has(day.date)}
+                      onChange={(value, confirmed) => updateDay(day.date, value, confirmed)}
                       onAccept={() => acceptSuggestion(day.date)}
-                      accepting={saving}
+                      saving={saving}
                     />
                   )
                 })}

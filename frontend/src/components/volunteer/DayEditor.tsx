@@ -169,10 +169,11 @@ interface DayEditorProps {
   dayDraft: DayDraft
   sites: SiteWithHours[]
   suggested: boolean
-  onChange: (draft: DayDraft) => void
+  hasChoice: boolean
+  onChange: (draft: DayDraft, confirmed?: boolean) => void
   /** Conserver la proposition affichée comme réponse pour ce jour. */
   onAccept?: () => void
-  accepting?: boolean
+  saving?: boolean
 }
 
 export function DayEditor({
@@ -180,14 +181,16 @@ export function DayEditor({
   dayDraft,
   sites,
   suggested,
+  hasChoice,
   onChange,
   onAccept,
-  accepting = false,
+  saving = false,
 }: DayEditorProps) {
   const current = dayDraft.main
   const opening = openingRange(sites, current.site, day.weekday)
   const halfDay = halfDayOf(current)
   const isFullDay = current.kind === 'all_day' && !halfDay
+  const unavailableSelected = current.kind === 'unavailable' && hasChoice
   // Le préremplissage reste une proposition tant que le bénévole n'y touche pas :
   // le bouton qui porte la valeur proposée prend alors un fond jaune clair à
   // liseré jaune plus foncé, pour se distinguer d'une réponse enregistrée.
@@ -198,11 +201,14 @@ export function DayEditor({
     onChange({ ...dayDraft, main: next, second: dayDraft.second })
 
   const updateKind = (kind: 'all_day' | 'unavailable') => {
-    onChange({ main: { kind, ...opening, site: current.site } })
+    onChange({ main: { kind, ...opening, site: current.site } }, kind === 'unavailable' && !day.answered)
   }
 
   const selectHalfDay = (period: HalfDay) => {
-    if (current.kind === 'slot' && halfDay === period) return
+    if (current.kind === 'slot' && halfDay === period) {
+      if (suggested) onAccept?.()
+      return
+    }
     const range = halfDayRange(period, opening)
     applyMain({ kind: 'slot', ...range, site: current.site })
   }
@@ -218,7 +224,7 @@ export function DayEditor({
           'border-sky-200 shadow-[0_0_0_1px_rgba(2,132,199,0.06)]',
       )}
     >
-      <fieldset>
+      <fieldset disabled={saving}>
         <legend className="sr-only">Disponibilité du {formatDayDate(day.date)}</legend>
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -265,6 +271,7 @@ export function DayEditor({
               name={`day-${day.date}`}
               value="all_day"
               checked={isFullDay}
+              onClick={proposedAllDay ? onAccept : undefined}
               onChange={() => updateKind('all_day')}
               className="sr-only"
             />
@@ -340,7 +347,7 @@ export function DayEditor({
           <label
             className={cn(
               'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
-              current.kind === 'unavailable'
+              unavailableSelected
                 ? 'border-stone-400 bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-400/25'
                 : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
             )}
@@ -349,14 +356,14 @@ export function DayEditor({
               type="radio"
               name={`day-${day.date}`}
               value="unavailable"
-              checked={current.kind === 'unavailable'}
+              checked={unavailableSelected}
               onChange={() => updateKind('unavailable')}
               className="sr-only"
             />
             <XCircle
               className={cn(
                 'h-4 w-4',
-                current.kind === 'unavailable' ? 'text-stone-600' : 'text-stone-400',
+                unavailableSelected ? 'text-stone-600' : 'text-stone-400',
               )}
               aria-hidden
             />
@@ -392,7 +399,6 @@ export function DayEditor({
               <button
                 type="button"
                 onClick={onAccept}
-                disabled={accepting}
                 className="mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold text-amber-900 underline-offset-2 transition hover:bg-amber-100 hover:underline disabled:opacity-60"
               >
                 <Check className="h-3.5 w-3.5" aria-hidden />

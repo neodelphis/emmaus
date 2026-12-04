@@ -34,13 +34,12 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 2. **Clôture d'un jour.** Un jour est modifiable si sa date est strictement postérieure à
    la date courante à Paris (fermeture à 23 h 59 la veille). Le jour même n'est plus
    modifiable.
-3. **Soumission et jours vides.** Une `AvailabilityResponse` matérialise la soumission
-   d'une période. Une journée sans ligne `DayAvailability` dans une réponse soumise vaut
-   « indisponible » ; l'absence de réponse pour la période reste distincte dans les
-   données. À la demande de l'utilisateur, cette distinction n'est toutefois plus affichée
-   dans le planning d'administration : seuls les bénévoles disponibles y figurent.
-   L'enregistrement met à jour uniquement les jours ouverts envoyés par le formulaire ; les
-   jours déjà clos conservent leur valeur.
+3. **Soumission et jours vides.** Une `AvailabilityResponse` conserve les dates
+   renseignées pour une période. Une date renseignée sans ligne `DayAvailability`
+   vaut « indisponible ». Les autres dates restent « sans réponse » et ne contribuent
+   pas au compteur d'indisponibles du planning. Les réponses enregistrées avant
+   l'introduction de cette distinction couvrent encore la période entière.
+   L'enregistrement applique les choix aux seuls jours ouverts validés ou modifiés.
 4. **Historique des propositions.** Seules les périodes dont le samedi est strictement
    antérieur à aujourd'hui sont utilisées, et seulement les quatre plus récentes ayant une
    réponse soumise (même si des jours y sont vides). Les déclarations futures et la
@@ -287,11 +286,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     historique, donc aucune proposition. Marie (historique régulier) et Paul (historique en
     créneaux) montrent le préremplissage, Fatima reste le témoin « sans réponse ». Quand
     Paul a déjà répondu à la semaine prochaine, ses propositions apparaissent la semaine
-    suivante. Côté bénévole, une proposition n'est plus un choix : une période sans réponse
-    est préremplie, un jour prérempli laissé tel quel **n'est pas enregistré**, et le bouton
-    **Enregistrer** ne s'active que sur un vrai changement (ajuster un horaire, changer de
-    site, renoncer au préremplissage). Un lien **Conserver pour ce jour** transforme la
-    proposition en réponse à enregistrer. Une proposition dont les deux demi-journées
+    suivante. Les jours ouverts sans réponse peuvent être préremplis, y compris après un
+    enregistrement partiel et un rechargement. Le bouton **Enregistrer** applique les
+    choix des seuls jours modifiés ou validés avec **Conserver pour ce jour**.
+    Une proposition dont les deux demi-journées
     tombent dans la même moitié du jour n'en reprend qu'une, et le matin est toujours rangé
     en tête lorsque la proposition n'a qu'un créneau d'après-midi, pour que l'API ne
     refuse pas l'enregistrement (coupure à 13:00). La préparation des cadrans est extraite

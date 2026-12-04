@@ -24,5 +24,7 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" up --build --wait --wait-timeout 90
+# Le scénario des propositions utilise l'historique de démonstration de Marie.
+"${compose[@]}" exec -T api python - < e2e/seed_history.py
 export EMMAUS_E2E_URL="http://$("${compose[@]}" port web 80)"
 ./node_modules/.bin/playwright test "$@"

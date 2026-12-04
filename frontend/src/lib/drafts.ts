@@ -13,10 +13,8 @@ import type {
 /** Brouillon d'une période ouvert à la saisie, et jours préremplis. */
 export interface PeriodDrafts {
   drafts: Record<string, DayDraft>
-  /** Jours qui afficheront encore la proposition : une fois enregistré, aucun. */
+  /** Jours préremplis d'après l'historique. */
   suggested: string[]
-  /** Jours dont le cadran vient d'une proposition, même laissés tels quels. */
-  prefilled: string[]
 }
 
 function openingWindow(
@@ -100,9 +98,7 @@ export function buildDayPayload(date: string, draft: DayDraft | undefined): DayS
 /**
  * Construit les cadrans d'une période à partir des réponses et des propositions.
  *
- * Une période déjà répondue affiche ses réponses. Une période encore sans réponse
- * préremplit, jour par jour, la proposition de l'API ; les jours sans historique
- * restent « indisponible » comme aujourd'hui.
+ * Chaque jour affiche la réponse enregistrée ou la proposition de l'API.
  *
  * Le site d'une demi-journée n'est pas un choix du bénévole dans ce brouillon : la
  * proposition reprise est rangée d'après son heure de début (coupure à 13:00) et non
@@ -116,7 +112,6 @@ export function buildPeriodDrafts(
   const siteByCode = new Map(sites.map((item) => [item.code, item]))
   const drafts: Record<string, DayDraft> = {}
   const suggested: string[] = []
-  const prefilled: string[] = []
 
   // Une proposition peut réunir deux créneaux du matin (ou deux de l'après-midi)
   // lorsqu'un historique de matinée rencontre une indisponibilité : une seule
@@ -144,7 +139,7 @@ export function buildPeriodDrafts(
 
     let answer = day.answer
     let fromSuggestion = false
-    if (!answer && !period.submitted && day.suggestion) {
+    if (!day.answered && day.suggestion) {
       answer = mergeableSuggestion(day)
       fromSuggestion = true
     }
@@ -198,17 +193,7 @@ export function buildPeriodDrafts(
     }
 
     drafts[day.date] = { main, ...(second ? { second } : {}) }
-    if (fromSuggestion) {
-      suggested.push(day.date)
-      prefilled.push(day.date)
-    }
+    if (fromSuggestion) suggested.push(day.date)
   }
-  return { drafts, suggested, prefilled }
-}
-
-/** Vrai si le jour provient d'une proposition et non d'une réponse enregistrée. */
-export type SuggestedDays = ReadonlySet<string>
-
-export function isSuggested(day: DayView, period: PeriodView, days: SuggestedDays): boolean {
-  return !period.submitted && !day.answer && day.suggestion !== null && days.has(day.date)
+  return { drafts, suggested }
 }

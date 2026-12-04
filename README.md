@@ -149,8 +149,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-La commande démarre une pile Compose temporaire avec une base PostgreSQL vide,
-crée un bénévole fictif par scénario et retire la pile à la fin. Les tests choisissent
+La commande démarre une pile Compose temporaire, charge l'historique de Marie pour
+le scénario des propositions et retire la pile à la fin. Les tests choisissent
 un mardi modifiable à partir des périodes renvoyées par l'API selon la date du jour
 à Paris. Ils vérifient l'enregistrement dans l'espace bénévole et le résultat dans
 les vues **Liste** et **Planning** de l'administration.
