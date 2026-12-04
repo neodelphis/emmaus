@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: emmaus_e2e
+      POSTGRES_USER: emmaus_e2e
+      POSTGRES_PASSWORD: ${EMMAUS_E2E_DB_PASSWORD:?}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "emmaus_e2e", "-d", "emmaus_e2e"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    environment:
+      APP_ENV: e2e
+      DATABASE_URL: postgresql+psycopg://emmaus_e2e:${EMMAUS_E2E_DB_PASSWORD:?}@db:5432/emmaus_e2e
+      SECRET_KEY: ${EMMAUS_E2E_SECRET_KEY:?}
+      ADMIN_EMAIL: ${EMMAUS_E2E_ADMIN_EMAIL:?}
+      ADMIN_PASSWORD: ${EMMAUS_E2E_ADMIN_PASSWORD:?}
+      ADMIN_GENDER: femme
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1::80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

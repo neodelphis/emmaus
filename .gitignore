@@ -18,6 +18,7 @@ htmlcov/
 node_modules/
 dist/
 *.tsbuildinfo
+frontend/test-results/
 
 # Scripts d'alimentation locaux : données personnelles, jamais versionnées
 backend/scripts/local/
