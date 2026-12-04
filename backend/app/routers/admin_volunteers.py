@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, get_email_service, get_link_service, require_admin
+from app.deps import get_db, get_email_service, get_link_service, get_today, require_admin
 from app.domain.availability import HALF_DAY_AFTERNOON, HALF_DAY_MORNING
 from app.domain.sites import DEFAULT_SITE
 from app.models import (
@@ -34,6 +34,14 @@ router = APIRouter(
     tags=["administration — bénévoles"],
     dependencies=[Depends(require_admin)],
 )
+
+
+def _ensure_meal_day_editable(day_date: date, today: date) -> None:
+    if day_date < today:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Le repas d’une journée passée ne peut plus être modifié.",
+        )
 
 
 def _ensure_all_day(session: Session, volunteer_id: UUID, day_date: date) -> None:
@@ -247,8 +255,10 @@ def exclude_from_meal(
     volunteer_id: UUID,
     day_date: date,
     session: Session = Depends(get_db),
+    today: date = Depends(get_today),
 ) -> Response:
     volunteer = _get_or_404(session, volunteer_id)
+    _ensure_meal_day_editable(day_date, today)
     _ensure_all_day(session, volunteer.id, day_date)
 
     existing = session.scalar(
@@ -271,8 +281,10 @@ def include_in_meal(
     volunteer_id: UUID,
     day_date: date,
     session: Session = Depends(get_db),
+    today: date = Depends(get_today),
 ) -> Response:
     volunteer = _get_or_404(session, volunteer_id)
+    _ensure_meal_day_editable(day_date, today)
     existing = session.scalar(
         select(MealExclusion).where(
             MealExclusion.volunteer_id == volunteer.id,

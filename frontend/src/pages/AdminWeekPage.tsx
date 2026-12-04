@@ -210,7 +210,7 @@ export function AdminWeekPage() {
         allDay,
         slots,
         unavailableCount,
-        isClosed: date <= data.today,
+        isPast: date < data.today,
       }
     })
   }, [data, openingByWeekday, weekDays])

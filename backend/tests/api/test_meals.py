@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from datetime import date
 from uuid import uuid4
 
-from tests.conftest import volunteer_headers
+import pytest
+
+from tests.conftest import set_today, volunteer_headers
 
 
 def _week_day(client, volunteer_id: str, day_date: str) -> dict:
@@ -108,6 +111,31 @@ def _exclude(client, volunteer_id: str) -> None:
         f"/api/admin/volunteers/{volunteer_id}/meal-exclusions/2026-11-24"
     )
     assert response.status_code == 204
+
+
+def test_admin_can_change_meal_on_service_day(client, volunteer) -> None:
+    _save_day(client, volunteer["token"], **FULL_DAY)
+    set_today(client, date(2026, 11, 24))
+
+    _exclude(client, volunteer["id"])
+    url = f"/api/admin/volunteers/{volunteer['id']}/meal-exclusions/2026-11-24"
+    assert client.delete(url).status_code == 204
+    assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is False
+
+
+@pytest.mark.parametrize("excluded", [False, True])
+def test_admin_cannot_change_past_meal(client, volunteer, excluded) -> None:
+    _save_day(client, volunteer["token"], **FULL_DAY)
+    if excluded:
+        _exclude(client, volunteer["id"])
+    set_today(client, date(2026, 11, 25))
+
+    url = f"/api/admin/volunteers/{volunteer['id']}/meal-exclusions/2026-11-24"
+    for method in ("PUT", "DELETE"):
+        response = client.request(method, url)
+        assert response.status_code == 409
+        assert "journée passée" in response.json()["detail"]
+        assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is excluded
 
 
 def test_meal_exclusion_is_kept_when_all_day_is_saved_again(client, volunteer) -> None:

@@ -46,6 +46,7 @@ export interface TimelineDay {
   date: string
   weekday: number
   opening: OpeningHours | null
+  isPast: boolean
   entries: TimelineEntry[]
 }
 
@@ -549,7 +550,11 @@ export function DayTimelinePlanning({
         }}
       >
         {days.map((day) => (
-          <DayTimeline key={day.date} day={day} onRemoveMeal={onRemoveMeal} />
+          <DayTimeline
+            key={day.date}
+            day={day}
+            onRemoveMeal={day.isPast ? undefined : onRemoveMeal}
+          />
         ))}
       </div>
     </div>
