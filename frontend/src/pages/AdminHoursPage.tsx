@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertCircle, Clock3, Info, Save } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { Button } from '../components/ui/Button'
@@ -32,10 +32,11 @@ export function AdminHoursPage() {
   const [sites, setSites] = useState<Site[]>([])
   const [site, setSite] = useState<SiteCode | null>(user?.last_site ?? null)
   const [sitesLoading, setSitesLoading] = useState(true)
-  const [hours, setHours] = useState<OpeningHours[]>([])
-  const [loading, setLoading] = useState(true)
+  const [schedule, setSchedule] = useState<{ site: SiteCode; hours: OpeningHours[] } | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const loading = !schedule || schedule.site !== site
+  const hours = loading ? [] : schedule.hours
 
   useEffect(() => {
     let cancelled = false
@@ -67,28 +68,27 @@ export function AdminHoursPage() {
     }
   }, [])
 
-  const load = useCallback(async () => {
+  useEffect(() => {
     if (!site) return
-    setLoading(true)
+    let cancelled = false
     setError(null)
-    try {
-      setHours(await api.getOpeningHours(site))
-    } catch (caught) {
-      setError(
-        caught instanceof ApiError
-          ? caught.message
-          : 'Les horaires n’ont pas pu être chargés.',
-      )
-    } finally {
-      setLoading(false)
+    api.getOpeningHours(site)
+      .then((hours) => {
+        if (!cancelled) setSchedule({ site, hours })
+      })
+      .catch((caught) => {
+        if (!cancelled) {
+          setError(caught instanceof ApiError ? caught.message : 'Les horaires n’ont pas pu être chargés.')
+        }
+      })
+    return () => {
+      cancelled = true
     }
   }, [site])
 
-  useEffect(() => {
-    void load()
-  }, [load])
-
   const changeSite = async (code: SiteCode) => {
+    if (code === site || saving) return
+    setSchedule(null)
     setSite(code)
     try {
       const updated = await api.updateLastSite(code)
@@ -103,13 +103,16 @@ export function AdminHoursPage() {
   }
 
   const update = (weekday: number, field: 'open' | 'close', value: string) => {
-    setHours((current) =>
-      current.map((row) => (row.weekday === weekday ? { ...row, [field]: value } : row)),
-    )
+    setSchedule((current) => current && current.site === site
+      ? {
+          ...current,
+          hours: current.hours.map((row) => row.weekday === weekday ? { ...row, [field]: value } : row),
+        }
+      : current)
   }
 
   const save = async () => {
-    if (!site) return
+    if (!site || loading || saving) return
     const validation = validateHours(hours)
     if (validation) {
       setError(validation)
@@ -118,7 +121,8 @@ export function AdminHoursPage() {
     setSaving(true)
     setError(null)
     try {
-      setHours(await api.updateOpeningHours(site, hours))
+      const savedHours = await api.updateOpeningHours(site, hours)
+      setSchedule({ site, hours: savedHours })
       toast.success('Les horaires d’ouverture ont été enregistrés.')
     } catch (caught) {
       setError(
@@ -143,7 +147,7 @@ export function AdminHoursPage() {
               aria-label="Choisir un site"
               value={site ?? ''}
               onChange={(event) => void changeSite(event.target.value as SiteCode)}
-              disabled={sitesLoading || sites.length === 0}
+              disabled={sitesLoading || sites.length === 0 || saving}
             >
               {sites.map((item) => (
                 <option key={item.code} value={item.code}>
@@ -189,7 +193,7 @@ export function AdminHoursPage() {
           <span>Fermeture</span>
         </div>
 
-        {loading ? (
+        {loading && !error ? (
           <div className="divide-y divide-stone-100">
             {[0, 1, 2, 3, 4].map((index) => (
               <div key={index} className="h-[4.75rem] animate-pulse bg-stone-100/60" />
@@ -217,6 +221,7 @@ export function AdminHoursPage() {
                     className="input bg-white"
                     step={1800}
                     value={row.open}
+                    disabled={saving}
                     onChange={(event) => update(row.weekday, 'open', event.target.value)}
                     aria-label={`Heure d'ouverture du ${weekdayLabel(row.weekday).toLowerCase()}`}
                   />
@@ -228,6 +233,7 @@ export function AdminHoursPage() {
                     className="input bg-white"
                     step={1800}
                     value={row.close}
+                    disabled={saving}
                     onChange={(event) => update(row.weekday, 'close', event.target.value)}
                     aria-label={`Heure de fermeture du ${weekdayLabel(row.weekday).toLowerCase()}`}
                   />
