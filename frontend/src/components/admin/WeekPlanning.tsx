@@ -45,23 +45,25 @@ type MealAction = (entry: PlanningEntry, date: string) => void
 function buildSections(day: PlanningDay): DaySections {
   const open = day.opening?.open ?? '08:00'
   const close = day.opening?.close ?? '18:00'
-  const openMinutes = minutesOf(open)
-  const closeMinutes = minutesOf(close)
   const morning: SectionItem[] = []
   const afternoon: SectionItem[] = []
 
   for (const entry of day.allDay) {
+    const start = entry.start ?? open
+    const end = entry.end ?? close
+    const startMinutes = minutesOf(start)
+    const endMinutes = minutesOf(end)
     const item: SectionItem = {
       entry,
       isAllDay: true,
-      timeLabel: `${open} – ${close}`,
-      sortStart: openMinutes,
+      timeLabel: `${start} – ${end}`,
+      sortStart: startMinutes,
     }
     // Sur les horaires usuels 08:00–18:00, une journée entière figure dans
     // les deux listes, comme demandé. On respecte toutefois des horaires
     // atypiques (ouverture après 13:00, fermeture avant 13:00).
-    if (openMinutes < SPLIT_MINUTES) morning.push(item)
-    if (closeMinutes > SPLIT_MINUTES) afternoon.push(item)
+    if (startMinutes < SPLIT_MINUTES) morning.push(item)
+    if (endMinutes > SPLIT_MINUTES) afternoon.push(item)
   }
 
   for (const entry of day.slots) {
