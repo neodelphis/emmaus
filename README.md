@@ -139,6 +139,26 @@ Vite sert l'interface sur http://localhost:5173 et relaie `/api` vers l'API. Les
 générés utilisent alors `FRONTEND_URL` ; pour qu'ils pointent vers le serveur Vite,
 définissez `FRONTEND_URL=http://localhost:5173` avant de démarrer l'API.
 
+### Tests fonctionnels dans Chromium
+
+Avec Docker démarré, depuis `frontend/` :
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+La commande démarre une pile Compose temporaire avec une base PostgreSQL vide,
+crée un bénévole fictif par scénario et retire la pile à la fin. Les tests choisissent
+un mardi modifiable à partir des périodes renvoyées par l'API selon la date du jour
+à Paris. Ils vérifient l'enregistrement dans l'espace bénévole et le résultat dans
+les vues **Liste** et **Planning** de l'administration.
+
+La CI lance la même commande. Les traces d'échec se trouvent dans `frontend/test-results/`
+et sont jointes aux résultats GitHub Actions. Pour en ouvrir une depuis `frontend/`,
+utiliser `npx playwright show-trace <chemin-vers-trace.zip>`.
+
 ### Données de démonstration
 
 Pour peupler la base avec des bénévoles fictifs et afficher leurs liens personnels :

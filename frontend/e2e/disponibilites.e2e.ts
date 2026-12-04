@@ -1,0 +1,253 @@
+import { randomUUID } from 'node:crypto'
+import { env } from 'node:process'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { addDays, formatDayDate, formatShortDate } from '../src/lib/dates'
+import type { SiteCode, VolunteerAccess } from '../src/types'
+
+interface Scenario {
+  admin: Page
+  volunteer: Page
+  day: Locator
+  name: string
+  date: string
+  periodStart: string
+}
+
+const test = base.extend<{ scenario: Scenario }>({
+  scenario: async ({ browser, page, baseURL, viewport, isMobile, hasTouch }, runScenario) => {
+    const email = env.EMMAUS_E2E_ADMIN_EMAIL
+    const password = env.EMMAUS_E2E_ADMIN_PASSWORD
+    if (!baseURL || !email || !password) {
+      throw new Error('Démarrez la suite avec npm run test:e2e.')
+    }
+
+    const adminContext = await browser.newContext({
+      baseURL, viewport, isMobile, hasTouch, locale: 'fr-FR', timezoneId: 'Europe/Paris',
+    })
+    try {
+      const admin = await adminContext.newPage()
+      await admin.goto('/admin/connexion')
+      await admin.getByLabel('Adresse courriel').fill(email)
+      await admin.getByLabel('Mot de passe', { exact: true }).fill(password)
+      await admin.getByRole('button', { name: 'Se connecter' }).click()
+      await expect(admin.getByRole('heading', { name: 'Planning de la semaine' })).toBeVisible()
+
+      const firstName = 'Camille'
+      const lastName = `Test ${randomUUID().slice(0, 8)}`
+      const created = await admin.request.post('/api/admin/volunteers', {
+        data: {
+          first_name: firstName,
+          last_name: lastName,
+          gender: 'femme',
+          default_site: 'les-essarts',
+        },
+      })
+      expect(created.status(), 'Création du bénévole fictif').toBe(201)
+      const { link } = await created.json() as { link: string }
+
+      const personalLink = new URL(link)
+      const access = await readAccess(page, () => page.goto(personalLink.pathname + personalLink.hash))
+      const period = access.periods.find(({ start, days }) =>
+        start > addDays(access.today, 1) && days.every(({ editable }) => editable),
+      )
+      if (!period) throw new Error('Aucune période de service complète modifiable.')
+
+      const date = period.start
+      const name = `${firstName} ${lastName}`
+      const periodLabel = `${formatShortDate(period.start)} – ${formatShortDate(period.end)}`
+      await page.getByRole('button').filter({ hasText: periodLabel }).click()
+      const day = page.getByRole('group', { name: `Disponibilité du ${formatDayDate(date)}` })
+      await expect(day).toBeVisible()
+
+      await runScenario({ admin, volunteer: page, day, name, date, periodStart: period.start })
+    } finally {
+      await adminContext.close()
+    }
+  },
+})
+
+async function readAccess(page: Page, navigate: () => Promise<unknown>): Promise<VolunteerAccess> {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === '/api/volunteer' && response.request().method() === 'GET',
+    ),
+    navigate(),
+  ])
+  expect(response.ok(), 'Chargement du lien personnel').toBe(true)
+  return await response.json() as VolunteerAccess
+}
+
+async function save(scenario: Scenario) {
+  const { volunteer, periodStart } = scenario
+  const [response] = await Promise.all([
+    volunteer.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/volunteer/periods/${periodStart}` &&
+      response.request().method() === 'PUT',
+    ),
+    volunteer.getByRole('button', { name: 'Enregistrer' }).click(),
+  ])
+  expect(response.ok(), 'Sauvegarde des disponibilités').toBe(true)
+  await expect(volunteer.getByText('Votre réponse est à jour.', { exact: true })).toBeVisible()
+}
+
+async function reloadVolunteer({ volunteer, date, periodStart }: Scenario) {
+  const access = await readAccess(volunteer, () => volunteer.reload())
+  // Après un rechargement, la première période redevient active.
+  const periodButton = volunteer.getByRole('button').filter({
+    hasText: `${formatShortDate(periodStart)} – ${formatShortDate(addDays(periodStart, 4))}`,
+  })
+  await periodButton.click()
+  await expect(volunteer.getByRole('group', {
+    name: `Disponibilité du ${formatDayDate(date)}`,
+  })).toBeVisible()
+  return access
+}
+
+interface ExpectedPresence {
+  morning?: string
+  afternoon?: string
+  bands: string[]
+}
+
+async function checkPlanning(
+  { admin, date, name, periodStart }: Scenario,
+  site: SiteCode,
+  presence: ExpectedPresence,
+) {
+  await admin.goto('/admin/semaine')
+  await admin.getByLabel('Choisir un site').selectOption(site)
+  const [updated] = await Promise.all([
+    admin.waitForResponse((response) => {
+      const target = new URL(response.url())
+      return target.pathname === '/api/admin/week' && response.request().method() === 'GET' &&
+        target.searchParams.get('period_start') === periodStart &&
+        target.searchParams.get('site') === site
+    }),
+    admin.getByLabel('Choisir une période').selectOption(periodStart),
+  ])
+  expect(updated.ok(), 'Chargement du planning de la période et du site').toBe(true)
+
+  await admin.getByRole('button', { name: /^Mar(?:\s|\d)/ }).click()
+  await admin.getByRole('tab', { name: 'Liste' }).click()
+  const list = admin.getByRole('article').filter({
+    has: admin.getByText(formatShortDate(date), { exact: true }),
+  })
+  await expect(list).toBeVisible()
+  for (const [label, hours] of [
+    ['Matin', presence.morning],
+    ['Après-midi', presence.afternoon],
+  ] as const) {
+    const half = list.locator('section').filter({ has: admin.getByText(label, { exact: true }) })
+    const entry = half.getByText(name, { exact: true })
+    if (hours) {
+      await expect(entry).toBeVisible()
+      await expect(entry.locator('..').getByText(hours, { exact: true })).toBeVisible()
+    } else {
+      await expect(entry).toHaveCount(0)
+    }
+  }
+
+  await admin.getByRole('tab', { name: 'Planning' }).click()
+  const timeline = admin.getByRole('article').filter({
+    has: admin.getByText(formatDayDate(date), { exact: true }),
+  })
+  await expect(timeline).toBeVisible()
+  await expect(timeline.getByLabel(new RegExp(`^${name}, `))).toHaveCount(presence.bands.length)
+  for (const hours of presence.bands) {
+    await expect(timeline.getByLabel(`${name}, ${hours}`, { exact: true })).toBeVisible()
+  }
+}
+
+for (const [choice, hours] of [['Matin', '08:00 – 13:00'], ['Après-midi', '13:00 – 18:00']]) {
+  test(`une présence ${choice.toLowerCase()} reste dans la bonne demi-journée`, async ({ scenario }) => {
+    const choiceButton = scenario.day.getByRole('button', { name: choice, exact: true })
+    await choiceButton.click()
+    await save(scenario)
+    await reloadVolunteer(scenario)
+    await expect(choiceButton).toHaveAttribute('aria-pressed', 'true')
+
+    const half = choice === 'Matin' ? 'morning' : 'afternoon'
+    await checkPlanning(scenario, 'les-essarts', { [half]: hours, bands: [hours] })
+  })
+}
+
+async function verifyFullDay(scenario: Scenario) {
+  const { day, date } = scenario
+  const choice = day.getByRole('radio', { name: 'Toute la journée' })
+  await day.getByText('Toute la journée', { exact: true }).click()
+  await save(scenario)
+
+  // Le planning peut lui-même interpréter une demi-journée entière comme une journée.
+  // Contrôler aussi les deux demi-journées relues depuis PostgreSQL.
+  const access = await reloadVolunteer(scenario)
+  await expect(choice).toBeChecked()
+  const answer = access.periods.find(({ start }) => start === scenario.periodStart)
+    ?.days.find((item) => item.date === date)?.answer
+  const half = { kind: 'all_day', start: null, end: null, site: 'les-essarts' }
+  expect(answer).toEqual({ matin: half, apres_midi: half })
+
+  await checkPlanning(scenario, 'les-essarts', {
+    morning: '08:00 – 18:00',
+    afternoon: '08:00 – 18:00',
+    bands: ['08:00 – 13:00', '13:00 – 18:00'],
+  })
+}
+
+test('une journée complète est enregistrée et affichée dans les deux demi-journées', async ({
+  scenario,
+}) => {
+  await verifyFullDay(scenario)
+})
+
+test.describe('sur mobile', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('une journée complète est enregistrée et affichée dans les deux demi-journées', async ({
+    scenario,
+  }) => {
+    await verifyFullDay(scenario)
+  })
+})
+
+test('un créneau ajusté est affiché avec ses heures exactes', async ({ scenario }) => {
+  const { day } = scenario
+  const start = day.getByRole('combobox', { name: /^De/ })
+  const end = day.getByRole('combobox', { name: /^À/ })
+  await day.getByRole('button', { name: 'Matin', exact: true }).click()
+  await start.selectOption('10:00')
+  await end.selectOption('11:00')
+  await save(scenario)
+  await reloadVolunteer(scenario)
+  await expect(start).toHaveValue('10:00')
+  await expect(end).toHaveValue('11:00')
+  await checkPlanning(scenario, 'les-essarts', { morning: '10:00 – 11:00', bands: ['10:00 – 11:00'] })
+})
+
+test('passer à indisponible retire une présence déjà affichée', async ({ scenario }) => {
+  const { day } = scenario
+  await day.getByRole('button', { name: 'Matin', exact: true }).click()
+  await save(scenario)
+  await checkPlanning(scenario, 'les-essarts', { morning: '08:00 – 13:00', bands: ['08:00 – 13:00'] })
+
+  await day.getByText('Indisponible', { exact: true }).click()
+  await save(scenario)
+  await reloadVolunteer(scenario)
+  await expect(day.getByRole('radio', { name: 'Indisponible' })).toBeChecked()
+  await checkPlanning(scenario, 'les-essarts', { bands: [] })
+})
+
+test('chaque site affiche uniquement sa demi-journée', async ({ scenario }) => {
+  const { day } = scenario
+  const secondSite = day.getByRole('combobox', { name: /^Site(?! de la journée)/ })
+  await day.getByRole('button', { name: 'Matin', exact: true }).click()
+  await day.getByLabel('Site de la journée').selectOption('vaire')
+  await day.getByRole('button', { name: 'Ajouter aussi l’après-midi' }).click()
+  await secondSite.selectOption('les-essarts')
+  await save(scenario)
+  await reloadVolunteer(scenario)
+  await expect(day.getByLabel('Site de la journée')).toHaveValue('vaire')
+  await expect(secondSite).toHaveValue('les-essarts')
+
+  await checkPlanning(scenario, 'vaire', { morning: '08:00 – 13:00', bands: ['08:00 – 13:00'] })
+  await checkPlanning(scenario, 'les-essarts', { afternoon: '13:00 – 18:00', bands: ['13:00 – 18:00'] })
+})

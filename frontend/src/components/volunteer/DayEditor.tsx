@@ -8,6 +8,8 @@ export interface DraftDay {
   start: string
   end: string
   site: SiteCode
+  // Pour une réponse API « all_day » qui ne couvre qu'une demi-journée.
+  halfDay?: HalfDay
 }
 
 /**
@@ -20,7 +22,7 @@ export interface DayDraft {
   second?: DraftDay
 }
 
-type HalfDay = 'morning' | 'afternoon'
+export type HalfDay = 'morning' | 'afternoon'
 
 // Coupure matin / après-midi, alignée sur l'API (13:00).
 const MORNING_END = '13:00'
@@ -61,6 +63,7 @@ function presetRange(
 }
 
 function halfDayOf(draft: DraftDay): HalfDay | null {
+  if (draft.kind === 'all_day') return draft.halfDay ?? null
   if (draft.kind !== 'slot') return null
   return halfDayOfTime(draft.start)
 }
@@ -100,17 +103,12 @@ export function DayEditor({
   const morningPreset = presetRange('morning', open, close)
   const afternoonPreset = presetRange('afternoon', open, close)
   const halfDay = halfDayOf(current)
+  const isFullDay = current.kind === 'all_day' && !halfDay
   // Le préremplissage reste une proposition tant que le bénévole n'y touche pas :
   // le bouton qui porte la valeur proposée prend alors un fond jaune clair à
   // liseré jaune plus foncé, pour se distinguer d'une réponse enregistrée.
-  const proposed = suggested ? day.suggestion : null
-  const proposedAllDay = proposed?.matin?.kind === 'all_day'
-  const proposedHalfDays = [
-    proposed?.matin?.kind === 'slot' ? halfDayOfTime(proposed.matin.start) : null,
-    proposed?.apres_midi?.kind === 'slot'
-      ? halfDayOfTime(proposed.apres_midi.start)
-      : null,
-  ]
+  const proposedAllDay = suggested && isFullDay
+  const otherHalfDay = dayDraft.second ? halfDayOf(dayDraft.second) : null
   const startOptions = included(baseTimes.slice(0, -1), current.start)
   const endOptions = included(
     baseTimes.filter((value) => minutesOf(value) > minutesOf(current.start)),
@@ -120,18 +118,14 @@ export function DayEditor({
   const applyMain = (next: DraftDay) =>
     onChange({ ...dayDraft, main: next, second: dayDraft.second })
 
-  const updateKind = (kind: DayKind) => {
-    if (kind === 'slot' && minutesOf(current.start) >= minutesOf(current.end)) {
-      applyMain({ ...current, kind, start: open, end: close })
-      return
-    }
-    applyMain({ ...current, kind })
+  const updateKind = (kind: 'all_day' | 'unavailable') => {
+    onChange({ main: { kind, start: open, end: close, site: current.site } })
   }
 
   const selectHalfDay = (period: HalfDay) => {
     if (current.kind === 'slot' && halfDay === period) return
     const range = period === 'morning' ? morningPreset : afternoonPreset
-    applyMain({ ...current, kind: 'slot', start: range.start, end: range.end })
+    applyMain({ kind: 'slot', start: range.start, end: range.end, site: current.site })
   }
 
   const changeSite = (siteCode: SiteCode) => {
@@ -140,7 +134,10 @@ export function DayEditor({
     const nextOpen = window?.open ?? open
     const nextClose = window?.close ?? close
     if (current.kind !== 'slot') {
-      applyMain({ ...current, site: siteCode })
+      const range = halfDay
+        ? presetRange(halfDay, nextOpen, nextClose)
+        : { start: nextOpen, end: nextClose }
+      applyMain({ ...current, ...range, site: siteCode })
       return
     }
     let start = current.start
@@ -154,12 +151,16 @@ export function DayEditor({
     applyMain({ ...current, site: siteCode, start, end })
   }
 
+  const updateTimes = (start: string, end: string) => {
+    applyMain({ kind: 'slot', start, end, site: current.site })
+  }
+
   const updateStart = (start: string) => {
     let end = current.end
     if (minutesOf(end) <= minutesOf(start)) {
       end = timeFromMinutes(Math.min(minutesOf(start) + 30, minutesOf(close)))
     }
-    applyMain({ ...current, start, end })
+    updateTimes(start, end)
   }
 
   return (
@@ -167,9 +168,9 @@ export function DayEditor({
       className={cn(
         'rounded-2xl border bg-white p-4 transition sm:p-5',
         current.kind === 'unavailable' && 'border-stone-200',
-        current.kind === 'all_day' &&
+        isFullDay &&
           'border-brand-200 shadow-[0_0_0_1px_rgba(5,150,105,0.06)]',
-        current.kind === 'slot' &&
+        halfDay &&
           'border-sky-200 shadow-[0_0_0_1px_rgba(2,132,199,0.06)]',
       )}
     >
@@ -208,7 +209,7 @@ export function DayEditor({
               // variantes sont exclusives pour qu'aucune classe ne soit écrasée.
               proposedAllDay
                 ? 'border-amber-500 bg-amber-100 text-amber-900'
-                : current.kind === 'all_day'
+                : isFullDay
                   ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/20'
                   : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
             )}
@@ -217,7 +218,7 @@ export function DayEditor({
               type="radio"
               name={`day-${day.date}`}
               value="all_day"
-              checked={current.kind === 'all_day'}
+              checked={isFullDay}
               onChange={() => updateKind('all_day')}
               className="sr-only"
             />
@@ -226,7 +227,7 @@ export function DayEditor({
                 'h-4 w-4',
                 proposedAllDay
                   ? 'text-amber-700'
-                  : current.kind === 'all_day'
+                  : isFullDay
                     ? 'text-brand-700'
                     : 'text-stone-400',
               )}
@@ -250,7 +251,7 @@ export function DayEditor({
             ].map((option) => {
               const Icon = option.icon
               const selected = halfDay === option.period
-              const halfProposed = proposedHalfDays.includes(option.period)
+              const halfProposed = suggested && (selected || otherHalfDay === option.period)
               return (
                 <button
                   key={option.period}
@@ -316,7 +317,7 @@ export function DayEditor({
         </div>
 
 
-        {current.kind === 'slot' && (
+        {halfDay && (
           <div className="mt-3 rounded-xl bg-stone-50 p-3">
             <p className="text-xs font-medium text-stone-600">Horaires</p>
             <div className="mt-1.5 grid grid-cols-2 gap-3">
@@ -339,7 +340,7 @@ export function DayEditor({
                 <select
                   className="input mt-1 bg-white py-2"
                   value={current.end}
-                  onChange={(event) => applyMain({ ...current, end: event.target.value })}
+                  onChange={(event) => updateTimes(current.start, event.target.value)}
                 >
                   {endOptions.map((value) => (
                     <option key={value} value={value}>
@@ -378,7 +379,7 @@ export function DayEditor({
           </div>
         )}
 
-        {current.kind !== 'unavailable' && (
+        {halfDay && (
           <SecondHalfDay
             day={day}
             dayDraft={dayDraft}
@@ -434,11 +435,6 @@ function SecondHalfDay({
     onChange(next)
   }
 
-  // Un jour déjà déclaré « toute la journée » couvre les deux demi-journées : ni
-  // le cadran ni le lien d'ajout ne doivent apparaître, y compris si une seconde
-  // demi-journée reste en mémoire (héritée d'un choix précédent).
-  if (dayDraft.main.kind === 'all_day') return null
-
   if (!second) {
     return (
       <div className="mt-3 border-t border-dashed border-stone-200 pt-3">
@@ -491,7 +487,7 @@ function SecondHalfDay({
               if (minutesOf(end) <= minutesOf(start)) {
                 end = timeFromMinutes(Math.min(minutesOf(start) + 30, minutesOf(window.close)))
               }
-              updateSecond({ ...second, start, end })
+              updateSecond({ kind: 'slot', start, end, site: second.site })
             }}
           >
             {startOptions.map((value) => (
@@ -506,7 +502,12 @@ function SecondHalfDay({
           <select
             className="input mt-1 bg-white py-2"
             value={second.end}
-            onChange={(event) => updateSecond({ ...second, end: event.target.value })}
+            onChange={(event) => updateSecond({
+              kind: 'slot',
+              start: second.start,
+              end: event.target.value,
+              site: second.site,
+            })}
           >
             {endOptions.map((value) => (
               <option key={value} value={value}>
@@ -525,6 +526,11 @@ function SecondHalfDay({
           onChange={(event) => {
             const siteCode = event.target.value as SiteCode
             const nextWindow = windowFor(siteCode)
+            if (second.kind === 'all_day' && second.halfDay) {
+              const range = presetRange(second.halfDay, nextWindow.open, nextWindow.close)
+              updateSecond({ ...second, ...range, site: siteCode })
+              return
+            }
             let start = second.start
             let end = second.end
             if (minutesOf(start) < minutesOf(nextWindow.open) || minutesOf(start) >= minutesOf(nextWindow.close)) {

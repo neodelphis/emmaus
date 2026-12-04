@@ -21,9 +21,11 @@ def _day(client, token: str, day_date: str) -> dict:
     return next(day for day in period["days"] if day["date"] == day_date)
 
 
-def _week_status(client, volunteer_id: str, day_date: str, site: str) -> str:
+def _week_status(
+    client, volunteer_id: str, day_date: str, site: str, period_start: str = "2026-11-24"
+) -> str:
     week = client.get(
-        f"/api/admin/week?period_start=2026-11-24&site={site}"
+        f"/api/admin/week?period_start={period_start}&site={site}"
     ).json()
     row = next(row for row in week["volunteers"] if row["id"] == volunteer_id)
     return next(day for day in row["days"] if day["date"] == day_date)["status"]
@@ -126,6 +128,23 @@ def test_half_day_only_leaves_the_other_half_empty(client, volunteer) -> None:
     day = _day(client, volunteer["token"], "2026-11-25")
     assert day["answer"]["matin"]["kind"] == "all_day"
     assert day["answer"]["apres_midi"] is None
+
+
+def test_full_day_appears_in_the_planning_for_the_selected_site(client, volunteer) -> None:
+    date = "2026-12-08"
+    half = {"kind": "all_day", "site": "les-essarts"}
+    response = client.put(
+        f"/api/volunteer/periods/{date}",
+        headers=volunteer_headers(volunteer["token"]),
+        json={"days": [{"date": date, "matin": half, "apres_midi": half}]},
+    )
+    assert response.status_code == 200, response.text
+    answer = response.json()["days"][0]["answer"]
+    expected = {**half, "start": None, "end": None}
+    assert answer == {"matin": expected, "apres_midi": expected}
+
+    assert _week_status(client, volunteer["id"], date, "les-essarts", date) == "all_day"
+    assert _week_status(client, volunteer["id"], date, "vaire", date) == "unavailable"
 
 
 def test_removing_one_half_day_keeps_the_other(client, volunteer) -> None:
