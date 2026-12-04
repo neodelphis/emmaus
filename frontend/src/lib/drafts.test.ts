@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPeriodDrafts } from './drafts'
+import { buildDayPayload, buildPeriodDrafts } from './drafts'
 import type { DayAnswer, DayView, HalfDayAnswers, PeriodView, SiteWithHours } from '../types'
 
 const SITES: SiteWithHours[] = [
@@ -70,8 +70,9 @@ describe('buildPeriodDrafts', () => {
     )
     expect(drafts['2026-12-02'].main).toEqual({
       kind: 'all_day',
+      halfDay: 'morning',
       start: '08:00',
-      end: '18:00',
+      end: '13:00',
       site: 'vaire',
     })
     expect(suggested).toEqual(['2026-12-02'])
@@ -225,5 +226,33 @@ describe('buildPeriodDrafts', () => {
     const { drafts, suggested } = buildPeriodDrafts(period([closed]), SITES, 'vaire')
     expect(drafts).toEqual({})
     expect(suggested).toEqual([])
+  })
+})
+
+describe('buildDayPayload', () => {
+  const date = '2026-12-08'
+
+  it('envoie une journée complète sur le site choisi dans les deux demi-journées', () => {
+    const main = { kind: 'all_day', start: '09:00', end: '17:00', site: 'les-essarts' } as const
+    const half = { kind: 'all_day', site: 'les-essarts' }
+    expect(buildDayPayload(date, { main })).toEqual({ date, matin: half, apres_midi: half })
+  })
+
+  it.each([
+    { matin: allDay('les-essarts'), apres_midi: allDay('les-essarts') },
+    { matin: allDay(), apres_midi: null },
+    { matin: null, apres_midi: allDay() },
+    { matin: allDay(), apres_midi: allDay('les-essarts') },
+  ])('conserve les demi-journées et leurs sites après rechargement (%j)', (answer) => {
+    const { drafts } = buildPeriodDrafts(
+      period([{ ...day(1, { answer }), date }], true),
+      SITES,
+      'vaire',
+    )
+    expect(buildDayPayload(date, drafts[date])).toEqual({
+      date,
+      matin: answer.matin && { kind: 'all_day', site: answer.matin.site },
+      apres_midi: answer.apres_midi && { kind: 'all_day', site: answer.apres_midi.site },
+    })
   })
 })

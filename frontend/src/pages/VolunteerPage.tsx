@@ -10,7 +10,7 @@ import {
   Save,
 } from 'lucide-react'
 import { api, ApiError } from '../api'
-import { DayEditor, type DayDraft, type DraftDay } from '../components/volunteer/DayEditor'
+import { DayEditor, type DayDraft } from '../components/volunteer/DayEditor'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -22,11 +22,10 @@ import {
   formatPeriodChip,
   formatPeriodRange,
   formatShortDate,
-  minutesOf,
 } from '../lib/dates'
 import { cn } from '../lib/cn'
 import { useHashToken } from '../lib/token'
-import { buildPeriodDrafts } from '../lib/drafts'
+import { buildDayPayload, buildPeriodDrafts } from '../lib/drafts'
 import type { SiteCode, VolunteerAccess } from '../types'
 
 function InvalidLink() {
@@ -266,55 +265,6 @@ export function VolunteerPage() {
     updateDay(date, draft, true)
   }
 
-  // Chaque demi-journée est envoyée séparément ; l'API décide laquelle est
-  // « matin » (avant 13:00) et laquelle est « après-midi ».
-  const toPayload = (draft: DraftDay) => {
-    if (draft.kind === 'unavailable') return { kind: 'unavailable' as const }
-    if (draft.kind === 'all_day') {
-      return { kind: 'all_day' as const, site: draft.site }
-    }
-    return {
-      kind: 'slot' as const,
-      start: draft.start,
-      end: draft.end,
-      site: draft.site,
-    }
-  }
-
-  const dayPayload = (date: string) => {
-    const draft = drafts[date]
-    // Un jour prérempli mais laissé tel quel n'est pas un choix : il n'est pas
-    // enregistré, pour que le préremplissage reste une suggestion à la prochaine
-    // ouverture (une réponse ne réaffiche jamais de proposition).
-    if (!draft || suggested.has(date)) {
-      return { date, matin: null, apres_midi: null }
-    }
-    // L'API range chaque réponse selon l'heure de début (coupure à 13:00) : on
-    // la place donc d'après son horaire, et non d'après l'ordre des cadrans.
-    const payloads: Array<{
-      half: 'matin' | 'apres_midi'
-      value: ReturnType<typeof toPayload>
-    }> = []
-    for (const draftDay of [draft.main, draft.second]) {
-      if (!draftDay) continue
-      const value = toPayload(draftDay)
-      if (value.kind === 'unavailable') continue
-      const half =
-        value.kind === 'all_day' || minutesOf(value.start) < minutesOf('13:00')
-          ? 'matin'
-          : 'apres_midi'
-      payloads.push({ half, value })
-    }
-    if (payloads.length === 2 && payloads[0].half === payloads[1].half) {
-      throw new Error('Les deux horaires doivent être l’un le matin, l’autre l’après-midi.')
-    }
-    return {
-      date,
-      matin: payloads.find((item) => item.half === 'matin')?.value ?? null,
-      apres_midi: payloads.find((item) => item.half === 'apres_midi')?.value ?? null,
-    }
-  }
-
   /**
    * Enregistre la période complète, ou seulement les jours indiqués.
    *
@@ -328,7 +278,9 @@ export function VolunteerPage() {
     setSaveError(null)
     let days
     try {
-      days = editableDays.map((day) => dayPayload(day.date))
+      days = editableDays.map(({ date }) =>
+        buildDayPayload(date, suggested.has(date) ? undefined : drafts[date]),
+      )
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Enregistrement impossible.'
       toast.error(message)
