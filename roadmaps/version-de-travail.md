@@ -231,8 +231,11 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     (autre site ou horaires personnalisés), et **jamais** sur une journée déjà déclarée
     « toute la journée », qui couvre déjà les deux moitiés.
     Chaque cadran propose des heures de début et de fin indépendantes, bornées par les
-    horaires du site et la coupure de 13:00. Une fin qui précède ou égale le début doit
-    être corrigée avant l'enregistrement. L'enregistrement reste porté par
+    horaires du site et la coupure de 13:00. « Toute la journée » propose aussi une
+    arrivée et un départ, initialisés aux bornes d'ouverture du site. Une présence
+    continue personnalisée est enregistrée en deux créneaux contigus à 13:00 sur
+    le même site et le planning reprend ses heures réelles. Une fin qui précède ou
+    égale le début doit être corrigée avant l'enregistrement. L'enregistrement reste porté par
     le bouton global, toujours visible : il n'y a pas de bouton par jour. La barre
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
     éviter de faire défiler la page jusqu'en bas après une modification d'une journée haute.
@@ -252,8 +255,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     graphique. Quand l'espace se réduit, les initiales passent sur deux lignes puis
     sont masquées. L'onglet Liste permet de consulter les noms. Une présence qui
     traverse 13:00 est **découpée en deux bandes** (les initiales ne figurent que sur la
-    première) pour ne pas traverser la ligne médiane. La journée complète couvre toute
-    l'ouverture du site. L'infobulle est rendue dans un portail, au-dessus du tracé et hors
+    première) pour ne pas traverser la ligne médiane. La journée complète suit les horaires
+    déclarés ou, par défaut, toute l'ouverture du site. L'infobulle est rendue dans un
+    portail, au-dessus du tracé et hors
     de la zone qui défile horizontalement, et se replace pour rester entièrement visible :
     au-dessus de la bande quand celle-ci touche le bas de la fenêtre, décalée à gauche
     quand elle touche le bord droit. Elle est aussi accessible au clavier (bandes

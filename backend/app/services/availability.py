@@ -11,6 +11,7 @@ from app.domain.availability import (
     HALF_DAY_AFTERNOON,
     HALF_DAY_MORNING,
     HALF_DAYS,
+    MIDDAY_CUTOFF,
     TimeWindow,
     meal_is_allowed,
     validate_half_day_answer,
@@ -458,9 +459,19 @@ def build_week_view(
                 status = "unavailable"
                 start = end = None
             else:
-                # Un jour peut cumuler matin et après-midi : la journée entière prime.
+                by_half = {row.half_day: row for row in rows}
+                morning = by_half.get(HALF_DAY_MORNING)
+                afternoon = by_half.get(HALF_DAY_AFTERNOON)
                 all_day = next((row for row in rows if row.kind == "all_day"), None)
-                if all_day is not None:
+                if (
+                    morning is not None
+                    and afternoon is not None
+                    and morning.kind == afternoon.kind == "slot"
+                    and morning.end_time == afternoon.start_time == MIDDAY_CUTOFF
+                ):
+                    status = "all_day"
+                    start, end = morning.start_time, afternoon.end_time
+                elif all_day is not None:
                     status = "all_day"
                     start = end = None
                 else:

@@ -6,8 +6,8 @@ import type {
 
 /**
  * Convertit les jours du planning en bandes horaires pour la vue « Planning ».
- * Une journée complète devient une bande sur toute l'ouverture du site ; une
- * demi-journée garde ses horaires réels.
+ * La présence utilise ses horaires réels, ou l'ouverture du site pour une
+ * journée complète sans horaires personnalisés.
  *
  * Seule une journée complète donne droit au repas de midi : les bandes de
  * demi-journée sont marquées non éligibles afin de ne jamais être comptées
@@ -25,8 +25,8 @@ export function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
         name: allDay.name,
         email: allDay.email,
         isActive: allDay.isActive,
-        start: open,
-        end: close,
+        start: allDay.start ?? open,
+        end: allDay.end ?? close,
         isAllDay: true,
         isMealEligible: true,
         mealExcluded: allDay.mealExcluded,

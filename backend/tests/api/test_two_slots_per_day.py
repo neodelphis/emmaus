@@ -207,7 +207,8 @@ def test_meal_is_available_for_a_full_day_on_a_single_site(client, volunteer) ->
     week = client.get("/api/admin/week?period_start=2026-11-24").json()
     row = next(row for row in week["volunteers"] if row["id"] == volunteer["id"])
     day = next(day for day in row["days"] if day["date"] == "2026-11-25")
-    assert day["status"] == "slot"
+    assert day["status"] == "all_day"
+    assert (day["start"], day["end"]) == ("08:00", "17:00")
     assert day["meal_excluded"] is False
 
 

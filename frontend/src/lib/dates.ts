@@ -1,4 +1,5 @@
 const LOCALE = 'fr-FR'
+export const MIDDAY = '13:00'
 
 export const WEEKDAYS = [
   { value: 1, label: 'Mardi', short: 'Mar.' },

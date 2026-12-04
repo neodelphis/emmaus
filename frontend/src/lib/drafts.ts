@@ -1,5 +1,5 @@
 import type { DraftDay, DayDraft, HalfDay } from '../components/volunteer/DayEditor'
-import { minutesOf } from './dates'
+import { MIDDAY, minutesOf } from './dates'
 import type {
   DayAnswer,
   DaySavePayload,
@@ -9,8 +9,6 @@ import type {
   SiteCode,
   SiteWithHours,
 } from '../types'
-
-const MIDDAY = '13:00'
 
 /** Brouillon d'une période ouvert à la saisie, et jours préremplis. */
 export interface PeriodDrafts {
@@ -67,7 +65,15 @@ function relocationOf(draft: DraftDay): 'morning' | 'afternoon' | null {
 
 export function buildDayPayload(date: string, draft: DayDraft | undefined): DaySavePayload {
   if (draft?.main.kind === 'all_day' && !draft.main.halfDay) {
-    const fullHalf: HalfDayPayload = { kind: 'all_day', site: draft.main.site }
+    const { customHours, start, end, site } = draft.main
+    if (customHours) {
+      return {
+        date,
+        matin: { kind: 'slot', start, end: MIDDAY, site },
+        apres_midi: { kind: 'slot', start: MIDDAY, end, site },
+      }
+    }
+    const fullHalf: HalfDayPayload = { kind: 'all_day', site }
     return { date, matin: fullHalf, apres_midi: fullHalf }
   }
 
@@ -166,15 +172,22 @@ export function buildPeriodDrafts(
     // Une journée complète sur un même site est un seul choix : elle ne doit pas
     // ouvrir le cadran « autre demi-journée ». Celui-ci n'apparaît que si les deux
     // demi-journées diffèrent réellement (autre site, ou horaires personnalisés).
-    const fullDay =
-      morning?.kind === 'all_day' &&
-      afternoon?.kind === 'all_day' &&
-      morning.site === afternoon.site
+    const sameSite = morning && afternoon && morning.site === afternoon.site
+    const defaultFullDay = sameSite && morning.kind === 'all_day' && afternoon.kind === 'all_day'
+    const customFullDay = sameSite && !fromSuggestion &&
+      morning.kind === 'slot' && afternoon.kind === 'slot' &&
+      morning.end === MIDDAY && afternoon.start === MIDDAY
 
-    let main = fullDay
-      ? { kind: morning.kind, start: morning.start, end: afternoon.end, site: morning.site }
+    let main: DraftDay = defaultFullDay || customFullDay
+      ? {
+          kind: 'all_day',
+          start: defaultFullDay ? fallbackWindow.open : morning.start,
+          end: defaultFullDay ? fallbackWindow.close : afternoon.end,
+          site: morning.site,
+          ...(customFullDay ? { customHours: true as const } : {}),
+        }
       : morning ?? afternoon ?? unavailable
-    let second = morning && afternoon && !fullDay ? afternoon : undefined
+    let second = morning && afternoon && !defaultFullDay && !customFullDay ? afternoon : undefined
 
     // L'API range la première demi-journée d'après son horaire : le matin doit
     // donc être en tête lorsque les deux créneaux sont horodatés.

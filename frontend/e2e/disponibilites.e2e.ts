@@ -199,6 +199,39 @@ test('une journée complète est enregistrée et affichée dans les deux demi-jo
   await verifyFullDay(scenario)
 })
 
+test('une journée complète garde ses heures d’arrivée et de départ personnalisées', async ({
+  scenario,
+}) => {
+  const { admin, day, date, name, periodStart } = scenario
+  await day.getByText('Toute la journée', { exact: true }).click()
+  const arrival = day.getByRole('combobox', { name: /^Arrivée/ })
+  const departure = day.getByRole('combobox', { name: /^Départ/ })
+  await expect(arrival).toHaveValue('08:00')
+  await expect(departure).toHaveValue('18:00')
+  await arrival.selectOption('09:30')
+  await departure.selectOption('16:30')
+  await save(scenario)
+  const reloaded = await reloadVolunteer(scenario)
+
+  await expect(day.getByRole('radio', { name: 'Toute la journée' })).toBeChecked()
+  await expect(arrival).toHaveValue('09:30')
+  await expect(departure).toHaveValue('16:30')
+  await expect(day.getByRole('button', { name: /Ajouter aussi/ })).toHaveCount(0)
+  expect(reloaded.periods.find(({ start }) => start === periodStart)
+    ?.days.find((item) => item.date === date)?.answer).toEqual({
+    matin: { kind: 'slot', start: '09:30', end: '13:00', site: 'les-essarts' },
+    apres_midi: { kind: 'slot', start: '13:00', end: '16:30', site: 'les-essarts' },
+  })
+
+  await checkPlanning(scenario, 'les-essarts', {
+    morning: '09:30 – 16:30',
+    afternoon: '09:30 – 16:30',
+    bands: ['09:30 – 13:00', '13:00 – 16:30'],
+  })
+  await admin.getByRole('tab', { name: 'Liste' }).click()
+  await expect(admin.getByRole('button', { name: `Retirer ${name} du repas` })).toBeVisible()
+})
+
 test.describe('sur mobile', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
