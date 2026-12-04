@@ -88,11 +88,10 @@ async function save(scenario: Scenario) {
   ])
   expect(response.ok(), 'Sauvegarde des disponibilités').toBe(true)
   await expect(volunteer.getByText('Votre réponse est à jour.', { exact: true })).toBeVisible()
+  return response
 }
 
-async function reloadVolunteer({ volunteer, date, periodStart }: Scenario) {
-  const access = await readAccess(volunteer, () => volunteer.reload())
-  // Après un rechargement, la première période redevient active.
+async function selectVolunteerPeriod({ volunteer, date, periodStart }: Scenario) {
   const periodButton = volunteer.getByRole('button').filter({
     hasText: `${formatShortDate(periodStart)} – ${formatShortDate(addDays(periodStart, 4))}`,
   })
@@ -100,7 +99,30 @@ async function reloadVolunteer({ volunteer, date, periodStart }: Scenario) {
   await expect(volunteer.getByRole('group', {
     name: `Disponibilité du ${formatDayDate(date)}`,
   })).toBeVisible()
+}
+
+async function reloadVolunteer(scenario: Scenario) {
+  const { volunteer } = scenario
+  const access = await readAccess(volunteer, () => volunteer.reload())
+  // Après un rechargement, la première période redevient active.
+  await selectVolunteerPeriod(scenario)
   return access
+}
+
+async function openDemoVolunteer(scenario: Scenario, name: string) {
+  const { admin, volunteer } = scenario
+  const list = await admin.request.get('/api/admin/volunteers')
+  expect(list.ok()).toBe(true)
+  const people = await list.json() as { id: string; name: string }[]
+  const person = people.find((item) => item.name === name)
+  if (!person) throw new Error(`Bénévole de démonstration introuvable (${name}).`)
+  const personalAccess = await admin.request.get(`/api/admin/volunteers/${person.id}/link`)
+  expect(personalAccess.ok()).toBe(true)
+  const { link } = await personalAccess.json() as { link: string }
+  const url = new URL(link)
+  await readAccess(volunteer, () => volunteer.goto(url.pathname + url.hash))
+  await selectVolunteerPeriod(scenario)
+  return person
 }
 
 interface ExpectedPresence {
@@ -306,6 +328,73 @@ test.describe('sur mobile', () => {
       has: admin.getByText(formatShortDate(date), { exact: true }),
     })
     await expect(list.getByText('Équipe Mobile 32', { exact: true })).toBeVisible()
+  })
+})
+
+test('enregistrer des choix conserve les autres propositions de la semaine', async ({ scenario }) => {
+  const { admin, volunteer, day, date, periodStart } = scenario
+  const marie = await openDemoVolunteer(scenario, 'Marie Dupont')
+
+  const dayOn = (offset: number) => volunteer.getByRole('group', {
+    name: `Disponibilité du ${formatDayDate(addDays(date, offset))}`,
+  })
+  const keep = (group: Locator) => group.getByRole('button', { name: 'Conserver pour ce jour' })
+  const wednesday = dayOn(1)
+  const friday = dayOn(3)
+  await expect(keep(wednesday)).toBeVisible()
+  await expect(friday.getByRole('radio', { name: 'Indisponible' })).not.toBeChecked()
+  await keep(day).click()
+  const accepted = await save(scenario)
+  expect(accepted.request().postDataJSON().days.map((item: { date: string }) => item.date))
+    .toEqual([date])
+  await expect(keep(day)).toHaveCount(0)
+  await expect(keep(wednesday)).toBeVisible()
+
+  await reloadVolunteer(scenario)
+  await expect(keep(wednesday)).toBeVisible()
+  await wednesday.getByRole('button', { name: 'Après-midi', exact: true }).click()
+  await wednesday.getByRole('combobox', { name: /^De/ }).selectOption('14:00')
+  await friday.getByText('Indisponible', { exact: true }).click()
+  const edited = await save(scenario)
+  expect(edited.request().postDataJSON().days.map((item: { date: string }) => item.date))
+    .toEqual([addDays(date, 1), addDays(date, 3)])
+  await reloadVolunteer(scenario)
+  await expect(keep(dayOn(2))).toBeVisible()
+  await expect(keep(dayOn(4))).toBeVisible()
+  await expect(wednesday.getByRole('combobox', { name: /^De/ })).toHaveValue('14:00')
+  await expect(friday.getByRole('radio', { name: 'Indisponible' })).toBeChecked()
+
+  const planning = await admin.request.get(`/api/admin/week?period_start=${periodStart}&site=vaire`)
+  expect(planning.ok()).toBe(true)
+  const week = await planning.json() as WeekView
+  const row = week.volunteers.find(({ id }) => id === marie.id)
+  expect(row?.days.map(({ status }) => status))
+    .toEqual(['all_day', 'slot', 'unanswered', 'unavailable', 'unanswered'])
+  await checkPlanning({ ...scenario, name: marie.name }, 'vaire', {
+    morning: '08:00 – 18:00',
+    afternoon: '08:00 – 18:00',
+    bands: ['08:00 – 13:00', '13:00 – 18:00'],
+  })
+})
+
+test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enregistrée', async ({ scenario }) => {
+  const { volunteer, periodStart } = scenario
+  await openDemoVolunteer(scenario, 'Paul Durand')
+  const date = addDays(periodStart, 1)
+  const day = volunteer.getByRole('group', { name: `Disponibilité du ${formatDayDate(date)}` })
+  await expect(day.getByRole('button', { name: 'Matin', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true')
+  await expect(day.getByRole('combobox', { name: /^De/ })).toHaveValue('10:00')
+  const end = day.getByRole('combobox', { name: /^À/ })
+  await expect(end).toHaveValue('13:00')
+  await expect(end.getByRole('option', { name: /hors horaires/ })).toHaveCount(0)
+  await day.getByRole('button', { name: 'Conserver pour ce jour' }).click()
+  await save(scenario)
+  const access = await reloadVolunteer(scenario)
+  const period = access.periods.find(({ start }) => start === periodStart)
+  expect(period?.days.find((item) => item.date === date)?.answer).toEqual({
+    matin: { kind: 'slot', start: '10:00', end: '13:00', site: 'vaire' },
+    apres_midi: null,
   })
 })
 

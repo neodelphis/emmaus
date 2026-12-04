@@ -104,7 +104,8 @@ def test_save_partial_period_and_admin_distinction(client, volunteer) -> None:
     assert days["2026-11-20"]["answer"] is None
     assert days["2026-11-21"]["answer"]["matin"]["start"] == "08:00"
     assert days["2026-11-21"]["answer"]["apres_midi"] is None
-    assert days["2026-11-17"]["answer"] is None  # non renseigné, donc indisponible
+    assert days["2026-11-17"]["answer"] is None
+    assert days["2026-11-17"]["answered"] is False
 
     response = client.get("/api/admin/week?period_start=2026-11-17")
     assert response.status_code == 200
@@ -114,7 +115,7 @@ def test_save_partial_period_and_admin_distinction(client, volunteer) -> None:
     row = next(r for r in week["volunteers"] if r["id"] == volunteer["id"])
     assert row["submitted"] is True
     statuses = {day["date"]: day["status"] for day in row["days"]}
-    assert statuses["2026-11-17"] == "unavailable"
+    assert statuses["2026-11-17"] == "unanswered"
     assert statuses["2026-11-18"] == "all_day"
     assert statuses["2026-11-19"] == "slot"
     assert statuses["2026-11-20"] == "unavailable"
@@ -210,6 +211,56 @@ def test_submitted_empty_period_differs_from_unanswered(client, volunteer) -> No
 
     assert rows[second["id"]]["submitted"] is False
     assert all(day["status"] == "unanswered" for day in rows[second["id"]]["days"])
+
+
+def test_partial_save_preserves_other_suggestions(client, volunteer, db_session) -> None:
+    for day_offset in range(3):
+        _add_history(
+            db_session,
+            volunteer["id"],
+            date(2026, 11, 10) - timedelta(weeks=day_offset),
+            day_offset=day_offset,
+            kind="all_day",
+        )
+    headers = volunteer_headers(volunteer["token"])
+    period_start = "2026-11-24"
+    url = f"/api/volunteer/periods/{period_start}"
+    tuesday, wednesday, thursday = "2026-11-24", "2026-11-25", "2026-11-26"
+
+    def reload_days():
+        access = client.get("/api/volunteer", headers=headers).json()
+        period = next(item for item in access["periods"] if item["start"] == period_start)
+        return {day["date"]: day for day in period["days"]}
+
+    original = reload_days()
+    assert all(original[day]["suggestion"] for day in (tuesday, wednesday, thursday))
+    saved = client.put(
+        url,
+        headers=headers,
+        json={"days": [{"date": tuesday, "matin": {"kind": "all_day"}}]},
+    )
+    assert saved.status_code == 200
+    days = {day["date"]: day for day in saved.json()["days"]}
+    assert days[tuesday]["answered"] is True
+    assert days[tuesday]["suggestion"] is None
+    assert days[wednesday] == original[wednesday]
+    assert days[thursday] == original[thursday]
+
+    saved = client.put(url, headers=headers, json={"days": [{"date": wednesday}]})
+    assert saved.status_code == 200
+    reloaded = reload_days()
+    assert reloaded[tuesday] == days[tuesday]
+    assert reloaded[wednesday]["answered"] is True
+    assert reloaded[wednesday]["answer"] is None
+    assert reloaded[wednesday]["suggestion"] is None
+    assert reloaded[thursday] == original[thursday]
+
+    week = client.get(f"/api/admin/week?period_start={period_start}").json()
+    row = next(item for item in week["volunteers"] if item["id"] == volunteer["id"])
+    statuses = {day["date"]: day["status"] for day in row["days"]}
+    assert statuses[tuesday] == "all_day"
+    assert statuses[wednesday] == "unavailable"
+    assert statuses[thursday] == "unanswered"
 
 
 def test_suggestions_use_four_most_recent_completed_periods(client, volunteer, db_session) -> None:

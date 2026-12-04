@@ -47,6 +47,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with engine.begin() as connection:
             connection.execute(
                 text(
+                    "ALTER TABLE availability_responses "
+                    "ADD COLUMN IF NOT EXISTS answered_dates DATE[]"
+                )
+            )
+            connection.execute(
+                text(
                     "ALTER TABLE admin_users "
                     "ADD COLUMN IF NOT EXISTS gender VARCHAR(8)"
                 )

@@ -15,7 +15,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utcnow
@@ -150,6 +150,8 @@ class AvailabilityResponse(Base):
         ForeignKey("volunteers.id", ondelete="CASCADE"), index=True
     )
     period_start: Mapped[date] = mapped_column(Date, index=True)
+    # NULL conserve la sémantique des anciennes réponses, valables pour toute la période.
+    answered_dates: Mapped[list[date] | None] = mapped_column(ARRAY(Date))
     submitted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -172,8 +174,7 @@ class DayAvailability(Base):
     """Disponibilité d'une demi-journée.
 
     Un jour comporte au plus deux lignes, une par demi-journée (matin, après-midi).
-    Une demi-journée sans ligne est indisponible ; un jour sans aucune ligne n'a pas
-    été répondu.
+    Une demi-journée sans ligne est indisponible si le jour a été répondu.
     """
 
     __tablename__ = "day_availabilities"

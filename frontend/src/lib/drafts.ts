@@ -3,7 +3,6 @@ import { MIDDAY, minutesOf } from './dates'
 import type {
   DayAnswer,
   DaySavePayload,
-  DayView,
   HalfDayPayload,
   PeriodView,
   SiteCode,
@@ -13,10 +12,8 @@ import type {
 /** Brouillon d'une période ouvert à la saisie, et jours préremplis. */
 export interface PeriodDrafts {
   drafts: Record<string, DayDraft>
-  /** Jours qui afficheront encore la proposition : une fois enregistré, aucun. */
+  /** Jours préremplis d'après l'historique. */
   suggested: string[]
-  /** Jours dont le cadran vient d'une proposition, même laissés tels quels. */
-  prefilled: string[]
 }
 
 function openingWindow(
@@ -36,6 +33,7 @@ function toDraft(
   defaultSite: SiteCode,
   weekday: number,
   halfDay: HalfDay,
+  fromSuggestion: boolean,
 ): DraftDay | null {
   if (!half) return null
   const site = half.site ?? defaultSite
@@ -49,10 +47,22 @@ function toDraft(
       site,
     }
   }
+  const start = half.start ?? open
+  const end = half.end ?? close
+  if (fromSuggestion && half.kind === 'slot') {
+    // L'historique peut contenir un créneau qui précède le découpage en demi-journées.
+    const afternoon = start >= MIDDAY
+    const lower = afternoon && open < MIDDAY ? MIDDAY : open
+    const upper = !afternoon && close > MIDDAY ? MIDDAY : close
+    const boundedStart = start < lower ? lower : start
+    const boundedEnd = end > upper ? upper : end
+    if (boundedStart >= boundedEnd) return null
+    return { kind: 'slot', start: boundedStart, end: boundedEnd, site }
+  }
   return {
     kind: half.kind,
-    start: half.start ?? open,
-    end: half.end ?? close,
+    start,
+    end,
     site,
   }
 }
@@ -100,13 +110,10 @@ export function buildDayPayload(date: string, draft: DayDraft | undefined): DayS
 /**
  * Construit les cadrans d'une période à partir des réponses et des propositions.
  *
- * Une période déjà répondue affiche ses réponses. Une période encore sans réponse
- * préremplit, jour par jour, la proposition de l'API ; les jours sans historique
- * restent « indisponible » comme aujourd'hui.
+ * Chaque jour affiche la réponse enregistrée ou la proposition de l'API.
  *
- * Le site d'une demi-journée n'est pas un choix du bénévole dans ce brouillon : la
- * proposition reprise est rangée d'après son heure de début (coupure à 13:00) et non
- * d'après l'ordre des cadrans, sinon l'API la refuserait à l'enregistrement.
+ * Les créneaux proposés suivent les heures d'ouverture et la demi-journée
+ * indiquée par leur heure de début.
  */
 export function buildPeriodDrafts(
   period: PeriodView,
@@ -116,49 +123,32 @@ export function buildPeriodDrafts(
   const siteByCode = new Map(sites.map((item) => [item.code, item]))
   const drafts: Record<string, DayDraft> = {}
   const suggested: string[] = []
-  const prefilled: string[] = []
-
-  // Une proposition peut réunir deux créneaux du matin (ou deux de l'après-midi)
-  // lorsqu'un historique de matinée rencontre une indisponibilité : une seule
-  // demi-journée peut alors être préremplie.
-  const mergeableSuggestion = (day: DayView) => {
-    const suggestion = day.suggestion
-    if (!suggestion) return null
-    const morning = suggestion.matin
-    const afternoon = suggestion.apres_midi
-    if (
-      morning &&
-      afternoon &&
-      morning.kind === 'slot' &&
-      afternoon.kind === 'slot' &&
-      relocationOf(toDraft(morning, siteByCode, defaultSite, day.weekday, 'morning')!) ===
-        relocationOf(toDraft(afternoon, siteByCode, defaultSite, day.weekday, 'afternoon')!)
-    ) {
-      return { ...suggestion, apres_midi: null }
-    }
-    return suggestion
-  }
 
   for (const day of period.days) {
     if (!day.editable) continue
 
-    let answer = day.answer
-    let fromSuggestion = false
-    if (!answer && !period.submitted && day.suggestion) {
-      answer = mergeableSuggestion(day)
-      fromSuggestion = true
-    }
+    const suggestion = day.answered ? null : day.suggestion
+    const answer = suggestion ?? day.answer
+    const fromSuggestion = suggestion !== null
 
     // Une demi-journée a un site et des horaires propres ; la première renseignée
     // ouvre le jour, la seconde est chargée dans le cadran « autre demi-journée ».
-    const morning = toDraft(answer?.matin ?? null, siteByCode, defaultSite, day.weekday, 'morning')
-    const afternoon = toDraft(
+    const morning = toDraft(
+      answer?.matin ?? null, siteByCode, defaultSite, day.weekday, 'morning', fromSuggestion,
+    )
+    const afternoonDraft = toDraft(
       answer?.apres_midi ?? null,
       siteByCode,
       defaultSite,
       day.weekday,
       'afternoon',
+      fromSuggestion,
     )
+    const firstSuggestionHalf = morning && (morning.halfDay ?? relocationOf(morning))
+    const secondSuggestionHalf = afternoonDraft && (afternoonDraft.halfDay ?? relocationOf(afternoonDraft))
+    const afternoon = fromSuggestion && firstSuggestionHalf && firstSuggestionHalf === secondSuggestionHalf
+      ? null
+      : afternoonDraft
 
     const fallbackSite = morning?.site ?? afternoon?.site ?? defaultSite
     const fallbackWindow = openingWindow(siteByCode, fallbackSite, day.weekday)
@@ -198,17 +188,7 @@ export function buildPeriodDrafts(
     }
 
     drafts[day.date] = { main, ...(second ? { second } : {}) }
-    if (fromSuggestion) {
-      suggested.push(day.date)
-      prefilled.push(day.date)
-    }
+    if (fromSuggestion && (morning || afternoon)) suggested.push(day.date)
   }
-  return { drafts, suggested, prefilled }
-}
-
-/** Vrai si le jour provient d'une proposition et non d'une réponse enregistrée. */
-export type SuggestedDays = ReadonlySet<string>
-
-export function isSuggested(day: DayView, period: PeriodView, days: SuggestedDays): boolean {
-  return !period.submitted && !day.answer && day.suggestion !== null && days.has(day.date)
+  return { drafts, suggested }
 }

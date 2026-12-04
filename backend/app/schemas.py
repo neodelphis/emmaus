@@ -126,6 +126,7 @@ class DayViewOut(BaseModel):
     date: date
     weekday: int
     editable: bool
+    answered: bool
     answer: DayAnswerOut | None = None
     suggestion: DayAnswerOut | None = None
 
