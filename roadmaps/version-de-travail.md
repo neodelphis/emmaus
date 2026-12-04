@@ -242,7 +242,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     rappelée en pointillés, et une **bande verticale par présence** : elle démarre à l'heure
     d'arrivée, finit à l'heure de départ, et porte seulement les **initiales** en haut pour
     rester fine. Au survol, une infobulle donne le nom complet, les horaires et le courriel.
-    Les bandes qui se chevauchent sont réparties en colonnes successives. Une présence qui
+    Les bandes qui se chevauchent sont réparties en colonnes ajustées à la largeur du
+    graphique. Quand l'espace se réduit, les initiales passent sur deux lignes puis
+    sont masquées. L'onglet Liste permet de consulter les noms. Une présence qui
     traverse 13:00 est **découpée en deux bandes** (les initiales ne figurent que sur la
     première) pour ne pas traverser la ligne médiane. La journée complète couvre toute
     l'ouverture du site. L'infobulle est rendue dans un portail, au-dessus du tracé et hors

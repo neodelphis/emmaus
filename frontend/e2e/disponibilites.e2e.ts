@@ -207,6 +207,73 @@ test.describe('sur mobile', () => {
   }) => {
     await verifyFullDay(scenario)
   })
+
+  test('toutes les bandes simultanées tiennent sur un écran étroit', async ({ scenario }) => {
+    const { admin, volunteer, periodStart } = scenario
+    const date = addDays(periodStart, 1)
+
+    async function addPresences(first: number, last: number) {
+      for (let index = first; index <= last; index++) {
+        const created = await admin.request.post('/api/admin/volunteers', {
+          data: { first_name: 'Équipe', last_name: `Mobile ${index}`, default_site: 'les-essarts' },
+        })
+        expect(created.status()).toBe(201)
+        const { link } = await created.json() as { link: string }
+        const token = new URL(link).hash.slice(1)
+        const saved = await volunteer.request.put(`/api/volunteer/periods/${periodStart}`, {
+          headers: { 'X-Volunteer-Token': token },
+          data: {
+            days: [{ date, matin: { kind: 'slot', start: '08:00', end: '13:00', site: 'les-essarts' } }],
+          },
+        })
+        expect(saved.ok()).toBe(true)
+      }
+    }
+
+    await addPresences(1, 10)
+    await admin.getByLabel('Choisir un site').selectOption('les-essarts')
+    await admin.getByLabel('Choisir une période').selectOption(periodStart)
+    await admin.getByRole('button', { name: /^Mer(?:\s|\d)/ }).click()
+    await admin.getByRole('tab', { name: 'Planning' }).click()
+
+    const chart = admin.getByRole('article').filter({
+      has: admin.getByText(formatDayDate(date), { exact: true }),
+    })
+    const firstBand = chart.getByLabel('Équipe Mobile 1, 08:00 – 13:00', { exact: true })
+    await expect(firstBand.locator('p')).toHaveCSS('flex-direction', 'column')
+    await expect(firstBand.locator('p span')).toHaveCount(2)
+
+    await admin.setViewportSize({ width: 900, height: 844 })
+    await expect(firstBand.locator('p')).toHaveCSS('display', 'block')
+    await expect(firstBand.locator('p span')).toHaveCount(0)
+
+    await addPresences(11, 32)
+    await admin.setViewportSize({ width: 320, height: 680 })
+    await admin.getByRole('button', { name: 'Actualiser la semaine' }).click()
+
+    const bands = chart.getByLabel(/^Équipe Mobile \d+, 08:00 – 13:00$/)
+    await expect(bands).toHaveCount(32)
+    await expect(bands.locator('p')).toHaveCount(0)
+    const bounds = await chart.boundingBox()
+    if (!bounds) throw new Error('Planning horaire masqué.')
+    const positions = await bands.evaluateAll((elements) => elements.map((element) => {
+      const { left, right, width } = element.getBoundingClientRect()
+      return { left, right, width }
+    }))
+    positions.sort((left, right) => left.left - right.left)
+    for (const [index, band] of positions.entries()) {
+      expect(band.width).toBeGreaterThan(0)
+      expect(band.left).toBeGreaterThanOrEqual(positions[index - 1]?.right ?? bounds.x)
+      expect(band.right).toBeLessThanOrEqual(Math.min(bounds.x + bounds.width, 320))
+    }
+    await expect(chart.getByText('Repas 0', { exact: true })).toBeVisible()
+
+    await admin.getByRole('tab', { name: 'Liste' }).click()
+    const list = admin.getByRole('article').filter({
+      has: admin.getByText(formatShortDate(date), { exact: true }),
+    })
+    await expect(list.getByText('Équipe Mobile 32', { exact: true })).toBeVisible()
+  })
 })
 
 test('un créneau ajusté est affiché avec ses heures exactes', async ({ scenario }) => {
