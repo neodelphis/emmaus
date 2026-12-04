@@ -150,8 +150,11 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     ne sont plus signalés dans cette vue (demande explicite de l'utilisateur) ; le nombre
     d'indisponibles ayant répondu est rappelé par jour. Sur mobile, un sélecteur de jour
     affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
-    filtre permet d'isoler un jour. Le filtre d'inclusion des bénévoles désactivés a été
-    retiré : seuls les bénévoles actifs apparaissent dans le planning.
+    filtre permet d'isoler un jour. En vue semaine, les jours strictement antérieurs à
+    aujourd'hui (heure de Paris) sont grisés. Leurs repas restent consultables, et le
+    retrait ou la réinscription sont bloqués dans toutes les vues et par l'API.
+    Le jour en cours reste modifiable par l'administration. Seuls les bénévoles actifs
+    apparaissent dans le planning.
 23. **Mot de passe administrateur.** La longueur minimale est fixée à **12 caractères**
     par une constante unique (`PASSWORD_MIN_LENGTH`), appliquée au compte initial
     (`ADMIN_PASSWORD`), à la création d'un compte et à la réinitialisation. Il n'existe

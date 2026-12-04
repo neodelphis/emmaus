@@ -25,7 +25,7 @@ export interface PlanningDay {
   allDay: PlanningEntry[]
   slots: PlanningEntry[]
   unavailableCount: number
-  isClosed: boolean
+  isPast: boolean
 }
 
 interface SectionItem {
@@ -294,17 +294,24 @@ function MealSection({
 function DayCard({
   day,
   sections,
+  dimmed,
   onRemoveMeal,
   onAddMeal,
 }: {
   day: PlanningDay
   sections: DaySections
+  dimmed: boolean
   onRemoveMeal?: MealAction
   onAddMeal?: MealAction
 }) {
   const available = day.allDay.length + day.slots.length
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
+    <article
+      className={cn(
+        'flex flex-col overflow-hidden rounded-xl border border-stone-200',
+        dimmed ? 'bg-stone-50 grayscale' : 'bg-white',
+      )}
+    >
       <header className="border-b border-stone-200 bg-stone-50/70 px-2.5 py-2">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
           {weekdayLabel(day.weekday)}
@@ -318,9 +325,9 @@ function DayCard({
               ? `${day.opening.open} – ${day.opening.close}`
               : 'Horaires non définis'}
           </span>
-          {day.isClosed && (
+          {day.isPast && (
             <span className="rounded bg-stone-100 px-1 py-0.5 text-[9px] font-medium text-stone-500">
-              Clôturé
+              Passé
             </span>
           )}
         </div>
@@ -345,8 +352,8 @@ function DayCard({
       <MealSection
         date={day.date}
         entries={day.allDay}
-        onRemoveMeal={onRemoveMeal}
-        onAddMeal={onAddMeal}
+        onRemoveMeal={day.isPast ? undefined : onRemoveMeal}
+        onAddMeal={day.isPast ? undefined : onAddMeal}
       />
       <HalfDaySection
         label="Après-midi"
@@ -389,6 +396,7 @@ export function WeekPlanning({
               key={day.date}
               day={day}
               sections={sections[index]}
+              dimmed={!single && day.isPast}
               onRemoveMeal={onRemoveMeal}
               onAddMeal={onAddMeal}
             />

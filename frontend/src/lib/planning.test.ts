@@ -1,6 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { daysToTimeline } from './planning'
-import type { PlanningDay } from '../components/admin/WeekPlanning'
+import { DayTimelinePlanning } from '../components/admin/DayTimelinePlanning'
+import { WeekPlanning, type PlanningDay } from '../components/admin/WeekPlanning'
 import type { OpeningHours } from '../types'
 
 const OPENING: OpeningHours = {
@@ -29,7 +32,7 @@ function day(overrides: Partial<PlanningDay> = {}): PlanningDay {
     allDay: [],
     slots: [],
     unavailableCount: 0,
-    isClosed: false,
+    isPast: false,
     ...overrides,
   }
 }
@@ -98,5 +101,39 @@ describe('daysToTimeline', () => {
     ])
     expect(mapped.entries[0].mealExcluded).toBe(false)
     expect(mealCount(mapped.entries)).toBe(0)
+  })
+})
+
+describe('repas dans le planning', () => {
+  const allDay = [entry('Camille', null, null), entry('Dominique', null, null, true)]
+  const actions = { onRemoveMeal: () => undefined, onAddMeal: () => undefined }
+
+  it('conserve les inscriptions et masque les actions dans la liste des jours passés', () => {
+    const past = day({ allDay, isPast: true })
+    for (const single of [false, true]) {
+      const markup = renderToStaticMarkup(createElement(WeekPlanning, {
+        days: [past], single, ...actions,
+      }))
+      expect(markup).toContain('>Camille<')
+      expect(markup).toContain('>Dominique<')
+      expect(markup).not.toContain('Retirer Camille du repas')
+      expect(markup).not.toContain('Ajouter Dominique au repas')
+    }
+    const editable = renderToStaticMarkup(createElement(WeekPlanning, {
+      days: [day({ allDay })], ...actions,
+    }))
+    expect(editable).toContain('Retirer Camille du repas')
+    expect(editable).toContain('Ajouter Dominique au repas')
+  })
+
+  it('conserve le repas sur le planning horaire passé en masquant le retrait', () => {
+    for (const isPast of [true, false]) {
+      const markup = renderToStaticMarkup(createElement(DayTimelinePlanning, {
+        days: daysToTimeline([day({ allDay, isPast })]), ...actions,
+      }))
+      expect(markup).toContain('Repas : Camille')
+      if (isPast) expect(markup).not.toContain('Retirer Camille du repas')
+      else expect(markup).toContain('Retirer Camille du repas')
+    }
   })
 })

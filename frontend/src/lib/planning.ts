@@ -51,6 +51,7 @@ export function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
       date: day.date,
       weekday: day.weekday,
       opening: day.opening,
+      isPast: day.isPast,
       entries,
     }
   })
