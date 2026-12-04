@@ -457,3 +457,73 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
     expect(restored.ok()).toBe(true)
   }
 })
+
+test('les horaires affichés et enregistrés suivent le site actif malgré une réponse tardive', async ({
+  scenario: { admin },
+}) => {
+  const vaire = '/api/admin/sites/vaire/opening-hours'
+  const essarts = '/api/admin/sites/les-essarts/opening-hours'
+  const original = await admin.request.get(vaire)
+  expect(original.ok()).toBe(true)
+  const originalHours = await original.json() as OpeningHours[]
+  const saturday = (hours: OpeningHours[]) => hours.find(({ weekday }) => weekday === 5)
+  let release: () => void = () => undefined
+  const waitForRelease = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const essartsRoute = '**/api/admin/sites/les-essarts/opening-hours'
+
+  try {
+    const changed = await admin.request.put(vaire, {
+      data: { hours: originalHours.map((hours) => hours.weekday === 5 ? { ...hours, close: '15:00' } : hours) },
+    })
+    expect(changed.ok()).toBe(true)
+    await admin.goto('/admin/horaires')
+    const site = admin.getByLabel('Choisir un site')
+    const close = admin.getByLabel('Heure de fermeture du samedi')
+    const saveButton = admin.getByRole('button', { name: 'Enregistrer', exact: true })
+    await site.selectOption('vaire')
+    await expect(close).toHaveValue('15:00')
+
+    await admin.route(essartsRoute, async (route) => {
+      await waitForRelease
+      await route.continue()
+    })
+    const matchesEssarts = (url: string, method: string) =>
+      new URL(url).pathname === essarts && method === 'GET'
+    const lateResponse = admin.waitForResponse((response) =>
+      matchesEssarts(response.url(), response.request().method()))
+    await Promise.all([
+      admin.waitForRequest((request) => matchesEssarts(request.url(), request.method())),
+      site.selectOption('les-essarts'),
+    ])
+    await expect(close).toHaveCount(0)
+    await expect(saveButton).toBeDisabled()
+
+    await site.selectOption('vaire')
+    await expect(close).toHaveValue('15:00')
+    release()
+    await (await lateResponse).finished()
+    await admin.evaluate(() => new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    await expect(site).toHaveValue('vaire')
+    await expect(close).toHaveValue('15:00')
+
+    await close.fill('17:30')
+    const [saved] = await Promise.all([
+      admin.waitForResponse((response) =>
+        new URL(response.url()).pathname === vaire && response.request().method() === 'PUT'),
+      saveButton.click(),
+    ])
+    expect(saved.ok()).toBe(true)
+    const savedVaire = await admin.request.get(vaire)
+    const savedEssarts = await admin.request.get(essarts)
+    expect(saturday(await savedVaire.json())).toMatchObject({ close: '17:30' })
+    expect(saturday(await savedEssarts.json())).toMatchObject({ close: '18:00' })
+  } finally {
+    release()
+    await admin.unroute(essartsRoute)
+    const restored = await admin.request.put(vaire, { data: { hours: originalHours } })
+    expect(restored.ok()).toBe(true)
+  }
+})
