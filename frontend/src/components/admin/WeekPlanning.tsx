@@ -3,6 +3,7 @@ import { Plus, Sun, UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { MEAL_LABEL } from '../../lib/meal'
 import { formatShortDate, minutesOf, weekdayLabel } from '../../lib/dates'
+import { byFirstThenLastName } from '../../lib/names'
 import type { OpeningHours } from '../../types'
 
 /** Coupure de lecture entre le matin et l'après-midi. */
@@ -11,6 +12,8 @@ const SPLIT_MINUTES = 13 * 60
 export interface PlanningEntry {
   id: string
   name: string
+  first_name: string
+  last_name: string
   email: string | null
   isActive: boolean
   start: string | null
@@ -32,7 +35,6 @@ interface SectionItem {
   entry: PlanningEntry
   isAllDay: boolean
   timeLabel: string
-  sortStart: number
 }
 
 interface DaySections {
@@ -57,7 +59,6 @@ function buildSections(day: PlanningDay): DaySections {
       entry,
       isAllDay: true,
       timeLabel: `${start} – ${end}`,
-      sortStart: startMinutes,
     }
     // Sur les horaires usuels 08:00–18:00, une journée entière figure dans
     // les deux listes, comme demandé. On respecte toutefois des horaires
@@ -74,18 +75,13 @@ function buildSections(day: PlanningDay): DaySections {
       entry,
       isAllDay: false,
       timeLabel: `${entry.start} – ${entry.end}`,
-      sortStart: start,
     }
     if (start < SPLIT_MINUTES) morning.push(item)
     if (end > SPLIT_MINUTES) afternoon.push(item)
   }
 
-  // Le tri est stable : à horaire égal, l'ordre de l'API (nom, puis prénom) est conservé.
   const sortItems = (items: SectionItem[]) =>
-    items.sort((left, right) => {
-      if (left.isAllDay !== right.isAllDay) return left.isAllDay ? -1 : 1
-      return left.sortStart - right.sortStart
-    })
+    items.sort((left, right) => byFirstThenLastName(left.entry, right.entry))
 
   sortItems(morning)
   sortItems(afternoon)
@@ -215,8 +211,8 @@ function MealSection({
   onRemoveMeal?: MealAction
   onAddMeal?: MealAction
 }) {
-  const included = entries.filter((entry) => !entry.mealExcluded)
-  const excluded = entries.filter((entry) => entry.mealExcluded)
+  const included = entries.filter((entry) => !entry.mealExcluded).sort(byFirstThenLastName)
+  const excluded = entries.filter((entry) => entry.mealExcluded).sort(byFirstThenLastName)
 
   return (
     <section className="border-b border-amber-100 bg-amber-50/40 px-2.5 py-2">

@@ -509,6 +509,8 @@ def build_week_view(
             WeekVolunteerOut(
                 id=volunteer.id,
                 name=volunteer.name,
+                first_name=volunteer.first_name,
+                last_name=volunteer.last_name,
                 email=volunteer.email,
                 is_active=volunteer.is_active,
                 submitted=response is not None,

@@ -8,6 +8,7 @@ import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Input, Select } from '../components/ui/Input'
 import { PageHeader } from '../components/ui/PageHeader'
+import { byFirstThenLastName } from '../lib/names'
 import { useToast } from '../toast'
 import type { AdminRole, AdminUser } from '../types'
 
@@ -35,7 +36,7 @@ export function AdminAdministratorsPage() {
     setLoading(true)
     setListError(null)
     try {
-      setAdmins(await api.listAdministrators())
+      setAdmins((await api.listAdministrators()).sort(byFirstThenLastName))
     } catch (caught) {
       setListError(
         caught instanceof ApiError

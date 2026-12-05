@@ -40,15 +40,13 @@ import {
 } from '../lib/dates'
 import type { Site, SiteCode, WeekView } from '../types'
 
-function availableCount(day: PlanningDay): number {
-  return day.allDay.length + day.slots.length
-}
-
 interface MealRemovalTarget {
   volunteerId: string
   name: string
   date: string
 }
+
+type MealParticipant = Pick<PlanningEntry, 'id' | 'name'>
 
 type DayView = 'liste' | 'planning'
 
@@ -192,6 +190,8 @@ export function AdminWeekPage() {
         const entry: PlanningEntry = {
           id: volunteer.id,
           name: volunteer.name,
+          first_name: volunteer.first_name,
+          last_name: volunteer.last_name,
           email: volunteer.email,
           isActive: volunteer.is_active,
           start: day.start,
@@ -269,7 +269,7 @@ export function AdminWeekPage() {
   /** Le second affichage n'a de sens que sur une seule journée. */
   const showDayTabs = desktopDays.length === 1
 
-  const requestMealRemoval = (entry: PlanningEntry, date: string) => {
+  const requestMealRemoval = (entry: MealParticipant, date: string) => {
     setMealRemoval({ volunteerId: entry.id, name: entry.name, date })
   }
 
@@ -292,7 +292,7 @@ export function AdminWeekPage() {
     }
   }
 
-  const addMeal = async (entry: PlanningEntry, date: string) => {
+  const addMeal = async (entry: MealParticipant, date: string) => {
     try {
       await api.includeVolunteerMeal(entry.id, date)
       toast.success(`${entry.name} a été ajouté au repas.`)
@@ -430,6 +430,7 @@ export function AdminWeekPage() {
                       key={day.date}
                       type="button"
                       onClick={() => setDayFilter(day.weekday)}
+                      aria-label={formatDayDate(day.date)}
                       aria-pressed={dayFilter === day.weekday}
                       className={cn(
                         'rounded-full border px-3 py-1 text-xs font-medium transition',
@@ -438,17 +439,7 @@ export function AdminWeekPage() {
                           : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
                       )}
                     >
-                      {weekdayShort(day.weekday).replace('.', '')}
-                      <span
-                        className={cn(
-                          'ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]',
-                          dayFilter === day.weekday
-                            ? 'bg-white/15 text-white'
-                            : 'bg-stone-100 text-stone-500',
-                        )}
-                      >
-                        {availableCount(day)}
-                      </span>
+                      {weekdayShort(day.weekday).replace('.', '')} {parseIsoDate(day.date).getDate()}
                     </button>
                   ))}
                 </div>
@@ -479,6 +470,7 @@ export function AdminWeekPage() {
                         key={day.date}
                         type="button"
                         onClick={() => setMobileWeekday(day.weekday)}
+                        aria-label={formatDayDate(day.date)}
                         aria-pressed={selected}
                         className={cn(
                           'flex flex-col items-center rounded-xl border px-1 py-2 text-center transition',
@@ -496,15 +488,7 @@ export function AdminWeekPage() {
                             selected ? 'text-brand-100' : 'text-stone-400',
                           )}
                         >
-                          {formatShortDate(day.date)}
-                        </span>
-                        <span
-                          className={cn(
-                            'mt-0.5 text-[10px] font-medium leading-tight',
-                            selected ? 'text-white' : 'text-brand-700',
-                          )}
-                        >
-                          {availableCount(day)} dispo.
+                          {parseIsoDate(day.date).getDate()}
                         </span>
                       </button>
                     )

@@ -218,6 +218,8 @@ class WeekDayOut(BaseModel):
 class WeekVolunteerOut(BaseModel):
     id: UUID
     name: str
+    first_name: str
+    last_name: str
     email: EmailStr | None
     is_active: bool
     submitted: bool
