@@ -484,6 +484,25 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
   }
 })
 
+test('le planning confirme une actualisation réussie', async ({ scenario }) => {
+  const { admin } = scenario
+  const refresh = admin.getByRole('button', { name: 'Actualiser la semaine' })
+  const confirmation = admin.getByText('Le planning a été actualisé.', { exact: true })
+  await expect(refresh).toBeEnabled()
+  await expect(confirmation).toHaveCount(0)
+
+  await admin.route((url) => url.pathname === '/api/admin/week', (route) => route.fulfill({
+    status: 503,
+    json: { detail: 'Le planning est temporairement indisponible.' },
+  }), { times: 1 })
+  await refresh.click()
+  await expect(admin.getByText('Le planning est temporairement indisponible.')).toBeVisible()
+  await expect(confirmation).toHaveCount(0)
+
+  await refresh.click()
+  await expect(confirmation).toBeVisible()
+})
+
 test('les listes de bénévoles et d’administrateurs sont triées par prénom', async ({ scenario }) => {
   const { admin } = scenario
   for (const [first_name, last_name] of [['Zoé', 'Adam'], ['Élodie', 'Martin'], ['Anne', 'Zola']]) {

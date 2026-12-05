@@ -140,14 +140,17 @@ export function AdminWeekPage() {
     }
   }, [])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (announceRefresh = false) => {
     if (!site) return
     const sequence = ++loadSequence.current
     setLoading(true)
     setError(null)
     try {
       const week = await api.getWeek(requestedPeriod ?? undefined, site)
-      if (sequence === loadSequence.current) setData(week)
+      if (sequence === loadSequence.current) {
+        setData(week)
+        if (announceRefresh) toast.success('Le planning a été actualisé.')
+      }
     } catch (caught) {
       if (sequence === loadSequence.current) {
         setError(
@@ -159,7 +162,7 @@ export function AdminWeekPage() {
     } finally {
       if (sequence === loadSequence.current) setLoading(false)
     }
-  }, [requestedPeriod, site])
+  }, [requestedPeriod, site, toast])
 
   useEffect(() => {
     void load()
@@ -346,7 +349,8 @@ export function AdminWeekPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => void load()}
+              onClick={() => void load(true)}
+              disabled={loading || !site}
               leftIcon={<RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />}
               aria-label="Actualiser la semaine"
             >
