@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
-import { addDays, formatDayDate, formatShortDate } from '../src/lib/dates'
+import { addDays, formatDayDate, formatShortDate, parseIsoDate, WEEKDAYS } from '../src/lib/dates'
 import type { OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
 
 interface Scenario {
@@ -155,7 +155,7 @@ async function checkPlanning(
   ])
   expect(updated.ok(), 'Chargement du planning de la période et du site').toBe(true)
 
-  await admin.getByRole('button', { name: /^Mar(?:\s|\d)/ }).click()
+  await admin.getByRole('button', { name: formatDayDate(date), exact: true }).click()
   await admin.getByRole('tab', { name: 'Liste' }).click()
   const list = admin.getByRole('article').filter({
     has: admin.getByText(formatShortDate(date), { exact: true }),
@@ -294,7 +294,9 @@ test.describe('sur mobile', () => {
     await addPresences(1, 10)
     await admin.getByLabel('Choisir un site').selectOption('les-essarts')
     await admin.getByLabel('Choisir une période').selectOption(periodStart)
-    await admin.getByRole('button', { name: /^Mer(?:\s|\d)/ }).click()
+    const dayButton = admin.getByRole('button', { name: formatDayDate(date), exact: true })
+    await expect(dayButton).toHaveText(new RegExp(`^Mer\\s*${parseIsoDate(date).getDate()}$`))
+    await dayButton.click()
     await admin.getByRole('tab', { name: 'Planning' }).click()
 
     const chart = admin.getByRole('article').filter({
@@ -471,12 +473,41 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
     await period.selectOption(start)
     for (let offset = 0; offset < 5; offset++) {
       const date = addDays(start, offset)
+      const { short } = WEEKDAYS[offset]
+      await expect(admin.getByRole('button', { name: formatDayDate(date), exact: true }))
+        .toHaveText(`${short.replace('.', '')} ${parseIsoDate(date).getDate()}`)
       const card = admin.getByRole('article').filter({
         has: admin.getByText(formatShortDate(date), { exact: true }),
       })
       await expect(card).toHaveCSS('filter', date < week.today ? /grayscale\(1\)/ : 'none')
     }
   }
+})
+
+test('les listes de bénévoles et d’administrateurs sont triées par prénom', async ({ scenario }) => {
+  const { admin } = scenario
+  for (const [first_name, last_name] of [['Zoé', 'Adam'], ['Élodie', 'Martin'], ['Anne', 'Zola']]) {
+    const volunteer = await admin.request.post('/api/admin/volunteers', {
+      data: { first_name, last_name },
+    })
+    expect(volunteer.status()).toBe(201)
+    const administrator = await admin.request.post('/api/admin/auth/administrators', {
+      data: {
+        first_name, last_name, email: `${randomUUID()}@example.com`,
+        password: randomUUID(), role: 'admin', gender: 'femme',
+      },
+    })
+    expect(administrator.status()).toBe(201)
+  }
+
+  const names = ['Anne Zola', 'Élodie Martin', 'Zoé Adam']
+  await admin.goto('/admin/benevoles')
+  await expect(admin.getByText(/^(Anne Zola|Élodie Martin|Zoé Adam)$/)).toHaveText(names)
+
+  await admin.goto('/admin/administrateurs')
+  const role = ' · Administrateur'
+  await expect(admin.getByText(/^(Anne Zola|Élodie Martin|Zoé Adam) · Administrateur$/))
+    .toHaveText(names.map((name) => name + role))
 })
 
 test('la fermeture configurée borne des menus indépendants dans les deux cadrans', async ({

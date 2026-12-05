@@ -26,6 +26,7 @@ import { Input, Select } from '../components/ui/Input'
 import { Modal } from '../components/ui/Modal'
 import { PageHeader } from '../components/ui/PageHeader'
 import { cn } from '../lib/cn'
+import { byFirstThenLastName } from '../lib/names'
 import { useToast } from '../toast'
 import type { Site, SiteCode, Volunteer } from '../types'
 
@@ -42,13 +43,6 @@ interface ConfirmState {
   confirmLabel: string
   tone?: 'primary' | 'danger'
   action: () => Promise<void>
-}
-
-function byLastThenFirstName(left: Volunteer, right: Volunteer): number {
-  return (
-    left.last_name.localeCompare(right.last_name, 'fr') ||
-    left.first_name.localeCompare(right.first_name, 'fr')
-  )
 }
 
 function initials(name: string): string {
@@ -420,14 +414,14 @@ export function AdminVolunteersPage() {
     () =>
       volunteers
         .filter((volunteer) => volunteer.is_active)
-        .sort(byLastThenFirstName),
+        .sort(byFirstThenLastName),
     [volunteers],
   )
   const inactive = useMemo(
     () =>
       volunteers
         .filter((volunteer) => !volunteer.is_active)
-        .sort(byLastThenFirstName),
+        .sort(byFirstThenLastName),
     [volunteers],
   )
 

@@ -16,6 +16,8 @@ function entry(id: string, start: string | null, end: string | null, mealExclude
   return {
     id,
     name: id,
+    first_name: id,
+    last_name: '',
     email: `${id}@demo.emmaus.fr`,
     isActive: true,
     start,
@@ -102,6 +104,18 @@ describe('daysToTimeline', () => {
     expect(mapped.entries[0].mealExcluded).toBe(false)
     expect(mealCount(mapped.entries)).toBe(0)
   })
+})
+
+it('affiche les présences de chaque demi-journée par prénom quels que soient les horaires', () => {
+  const markup = renderToStaticMarkup(createElement(WeekPlanning, {
+    days: [day({
+      allDay: [entry('Zoé', null, null)],
+      slots: [entry('Anne', '10:00', '12:00'), entry('Élodie', '08:00', '09:00')],
+    })],
+  }))
+  const morning = markup.split('<section')[1]
+  expect([...morning.matchAll(/>(Anne|Élodie|Zoé)</g)].map((match) => match[1]))
+    .toEqual(['Anne', 'Élodie', 'Zoé'])
 })
 
 describe('repas dans le planning', () => {

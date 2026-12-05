@@ -135,8 +135,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 21. **Prénom et nom des bénévoles.** La fiche bénévole stocke uniquement `first_name` et
     `last_name`, deux colonnes obligatoires de 50 caractères maximum (limite validée par
     l’API et la base). Il n’existe plus de colonne `name` : le nom complet « Prénom Nom »
-    est calculé pour les plannings, liens et courriels. Les listes sont triées par nom de
-    famille puis prénom. Le formulaire d’administration demande deux champs distincts, et
+    est calculé pour les plannings, liens et courriels. Dans l'administration, les listes
+    de bénévoles et d'administrateurs sont affichées par prénom puis nom. Les comptes sans
+    prénom figurent à la fin. Le formulaire d’administration demande deux champs distincts, et
     le script de démonstration renseigne les deux. Aucune migration des données
     historiques : les bases de développement et de staging sont recréées puis repeuplées
     avec `seed_demo.py`.
@@ -149,7 +150,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     ne sont plus signalés dans cette vue (demande explicite de l'utilisateur) ; le nombre
     d'indisponibles ayant répondu est rappelé par jour. Sur mobile, un sélecteur de jour
     affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
-    filtre permet d'isoler un jour. En vue semaine, les jours strictement antérieurs à
+    filtre permet d'isoler un jour. Les sélecteurs affichent le jour de la semaine abrégé
+    et le numéro du jour dans le mois. Les listes de présences et de repas sont triées par
+    prénom puis nom. En vue semaine, les jours strictement antérieurs à
     aujourd'hui (heure de Paris) sont grisés. Leurs repas restent consultables, et le
     retrait ou la réinscription sont bloqués dans toutes les vues et par l'API.
     Le jour en cours reste modifiable par l'administration. Seuls les bénévoles actifs
