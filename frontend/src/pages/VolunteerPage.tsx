@@ -63,10 +63,8 @@ export function VolunteerPage() {
   const [selected, setSelected] = useState<string | null>(null)
   const [periodWindow, setPeriodWindow] = useState(0)
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
-  const [suggested, setSuggested] = useState<Set<string>>(new Set())
   const [chosenDays, setChosenDays] = useState<Set<string>>(new Set())
-  const [baseline, setBaseline] = useState<Record<string, DayDraft>>({})
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState<{ proposalDate?: string } | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -80,6 +78,8 @@ export function VolunteerPage() {
     setInvalidLink(false)
     setAccess(null)
     setSelected(null)
+    setDrafts({})
+    setChosenDays(new Set())
     try {
       const data = await api.getVolunteerAccess(token)
       setAccess(data)
@@ -110,21 +110,6 @@ export function VolunteerPage() {
   }, [access?.periods.length])
 
   useEffect(() => {
-    if (!access || !selected) return
-    const period =
-      access.periods.find((item) => item.start === selected) ?? access.periods[0]
-    if (!period) return
-    if (selected !== period.start) {
-      setSelected(period.start)
-    }
-    const built = buildPeriodDrafts(period, access.sites, access.default_site)
-    setDrafts(built.drafts)
-    setBaseline(built.drafts)
-    setSuggested(new Set(built.suggested))
-    setChosenDays(new Set())
-  }, [access, selected])
-
-  useEffect(() => {
     document.title = access
       ? `${access.volunteer_name} — Disponibilités`
       : 'Disponibilités Emmaüs'
@@ -134,6 +119,13 @@ export function VolunteerPage() {
     if (!access) return null
     return access.periods.find((item) => item.start === selected) ?? access.periods[0] ?? null
   }, [access, selected])
+
+  const { drafts: baseline, suggested } = useMemo(
+    () => access && period
+      ? buildPeriodDrafts(period, access.sites, access.default_site)
+      : { drafts: {}, suggested: [] },
+    [period, access],
+  )
 
   const visiblePeriods = useMemo(
     () => access?.periods.slice(periodWindow, periodWindow + 2) ?? [],
@@ -216,38 +208,31 @@ export function VolunteerPage() {
       return
     }
     setSelected(start)
+    setDrafts({})
+    setChosenDays(new Set())
     setSaveError(null)
   }
 
   const updateDay = (date: string, draft: DayDraft, confirmed = false) => {
     setDrafts((current) => ({ ...current, [date]: draft }))
-    if (confirmed || suggested.has(date)) {
+    if (confirmed || suggested.includes(date)) {
       setChosenDays((current) => new Set(current).add(date))
     }
   }
 
-  const acceptSuggestion = (date: string) => {
-    const draft = drafts[date]
-    if (!draft) return
-    updateDay(date, draft, true)
-  }
-
-  const handleSave = async () => {
-    if (!token || saving || !dirty) return
+  const saveDays = async (proposalDate?: string) => {
+    const dates = proposalDate ? [proposalDate] : [...changedDays]
+    if (!token || saving || dates.length === 0) return
     setSaveError(null)
     let days
     try {
-      // Une réponse enregistrée conserve ses jours inchangés, même si les horaires
-      // d'ouverture ont évolué depuis la dernière saisie.
-      days = editableDays
-        .filter(({ date }) => changedDays.has(date))
-        .map(({ date }) => buildDayPayload(date, drafts[date]))
+      days = dates.map((date) => buildDayPayload(date, drafts[date] ?? baseline[date]))
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Enregistrement impossible.'
       toast.error(message)
       return
     }
-    setSaving(true)
+    setSaving({ proposalDate })
     try {
       const updated = await api.saveVolunteerPeriod(token, period.start, days)
       setAccess((current) =>
@@ -260,8 +245,16 @@ export function VolunteerPage() {
           }
           : current,
       )
-      toast.success('Vos disponibilités ont été enregistrées.')
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      setDrafts((current) => Object.fromEntries(
+        Object.entries(current).filter(([date]) => !dates.includes(date)),
+      ))
+      setChosenDays((current) => new Set([...current].filter((date) => !dates.includes(date))))
+      if (proposalDate) {
+        toast.success('La proposition a été enregistrée.')
+      } else {
+        toast.success('Vos disponibilités ont été enregistrées.')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
     } catch (caught) {
       const message =
         caught instanceof ApiError
@@ -271,11 +264,11 @@ export function VolunteerPage() {
       toast.error(message)
       // La période n'est plus ouverte (ex. page restée ouverte après minuit) :
       // recharger pour afficher les jours réellement modifiables.
-      if (caught instanceof ApiError && caught.status === 409) {
+      if (!proposalDate && caught instanceof ApiError && caught.status === 409) {
         void load()
       }
     } finally {
-      setSaving(false)
+      setSaving(null)
     }
   }
 
@@ -346,7 +339,7 @@ export function VolunteerPage() {
                   <button
                     key={item.start}
                     type="button"
-                    disabled={saving}
+                    disabled={saving !== null}
                     onClick={() => selectPeriod(item.start)}
                     aria-pressed={isSelected}
                     className={cn(
@@ -408,7 +401,7 @@ export function VolunteerPage() {
             <>
               <div className="mt-5 space-y-3">
                 {editableDays.map((day) => {
-                  const draft = drafts[day.date]
+                  const draft = drafts[day.date] ?? baseline[day.date]
                   if (!draft) return null
                   return (
                     <DayEditor
@@ -416,11 +409,12 @@ export function VolunteerPage() {
                       day={day}
                       dayDraft={draft}
                       sites={access.sites}
-                      suggested={suggested.has(day.date) && !changedDays.has(day.date)}
+                      suggested={suggested.includes(day.date) && !changedDays.has(day.date)}
                       hasChoice={day.answered || changedDays.has(day.date)}
                       onChange={(value, confirmed) => updateDay(day.date, value, confirmed)}
-                      onAccept={() => acceptSuggestion(day.date)}
-                      saving={saving}
+                      onAccept={() => void saveDays(day.date)}
+                      saving={saving !== null}
+                      accepting={saving?.proposalDate === day.date}
                     />
                   )
                 })}
@@ -449,11 +443,11 @@ export function VolunteerPage() {
                         : 'Aucune réponse enregistrée pour cette période.'}
                   </p>
                   <Button
-                    onClick={() => void handleSave()}
-                    loading={saving}
+                    onClick={() => void saveDays()}
+                    loading={saving !== null && !saving.proposalDate}
                     // Grisé tant que rien n'a changé : l'action n'a de sens qu'après
                     // une modification.
-                    disabled={!dirty}
+                    disabled={!dirty || saving !== null}
                     leftIcon={<Save className="h-4 w-4" />}
                   >
                     Enregistrer
