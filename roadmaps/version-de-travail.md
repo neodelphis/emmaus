@@ -234,8 +234,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     arrivée et un départ, initialisés aux bornes d'ouverture du site. Une présence
     continue personnalisée est enregistrée en deux créneaux contigus à 13:00 sur
     le même site et le planning reprend ses heures réelles. Une fin qui précède ou
-    égale le début doit être corrigée avant l'enregistrement. L'enregistrement reste porté par
-    le bouton global, toujours visible : il n'y a pas de bouton par jour. La barre
+    égale le début doit être corrigée avant l'enregistrement. Le bouton global enregistre
+    les modifications manuelles. La barre
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
     éviter de faire défiler la page jusqu'en bas après une modification d'une journée haute.
     Elle se teinte en vert dès qu'une modification n'est pas enregistrée. Le bouton
@@ -287,8 +287,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     créneaux) montrent le préremplissage, Fatima reste le témoin « sans réponse ». Quand
     Paul a déjà répondu à la semaine prochaine, ses propositions apparaissent la semaine
     suivante. Les jours ouverts sans réponse peuvent être préremplis, y compris après un
-    enregistrement partiel et un rechargement. Le bouton **Enregistrer** applique les
-    choix des seuls jours modifiés ou validés avec **Conserver pour ce jour**.
+    enregistrement partiel et un rechargement. **Conserver pour ce jour** enregistre
+    directement la proposition du jour. Le bouton **Enregistrer** applique les
+    modifications manuelles des autres jours, conservées en brouillon entre-temps.
     Les créneaux proposés sont bornés par les horaires actuels du site et par la
     coupure de 13:00. La demi-journée est déterminée par l'heure de début du
     créneau historique. Une proposition sans recouvrement avec ces horaires est

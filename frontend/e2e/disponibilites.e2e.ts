@@ -77,16 +77,22 @@ async function readAccess(page: Page, navigate: () => Promise<unknown>): Promise
   return await response.json() as VolunteerAccess
 }
 
-async function save(scenario: Scenario) {
+async function submitDays(scenario: Scenario, button: Locator) {
   const { volunteer, periodStart } = scenario
   const [response] = await Promise.all([
     volunteer.waitForResponse((response) =>
       new URL(response.url()).pathname === `/api/volunteer/periods/${periodStart}` &&
       response.request().method() === 'PUT',
     ),
-    volunteer.getByRole('button', { name: 'Enregistrer' }).click(),
+    button.click(),
   ])
   expect(response.ok(), 'Sauvegarde des disponibilités').toBe(true)
+  return response
+}
+
+async function save(scenario: Scenario) {
+  const { volunteer } = scenario
+  const response = await submitDays(scenario, volunteer.getByRole('button', { name: 'Enregistrer' }))
   await expect(volunteer.getByText('Votre réponse est à jour.', { exact: true })).toBeVisible()
   return response
 }
@@ -331,7 +337,7 @@ test.describe('sur mobile', () => {
   })
 })
 
-test('enregistrer des choix conserve les autres propositions de la semaine', async ({ scenario }) => {
+test('la validation directe conserve les autres propositions et les modifications en cours', async ({ scenario }) => {
   const { admin, volunteer, day, date, periodStart } = scenario
   const marie = await openDemoVolunteer(scenario, 'Marie Dupont')
 
@@ -343,17 +349,16 @@ test('enregistrer des choix conserve les autres propositions de la semaine', asy
   const friday = dayOn(3)
   await expect(keep(wednesday)).toBeVisible()
   await expect(friday.getByRole('radio', { name: 'Indisponible' })).not.toBeChecked()
-  await keep(day).click()
-  const accepted = await save(scenario)
+  await wednesday.getByRole('button', { name: 'Après-midi', exact: true }).click()
+  const wednesdayStart = wednesday.getByRole('combobox', { name: /^De/ })
+  await wednesdayStart.selectOption('14:00')
+  const accepted = await submitDays(scenario, keep(day))
   expect(accepted.request().postDataJSON().days.map((item: { date: string }) => item.date))
     .toEqual([date])
   await expect(keep(day)).toHaveCount(0)
-  await expect(keep(wednesday)).toBeVisible()
-
-  await reloadVolunteer(scenario)
-  await expect(keep(wednesday)).toBeVisible()
-  await wednesday.getByRole('button', { name: 'Après-midi', exact: true }).click()
-  await wednesday.getByRole('combobox', { name: /^De/ }).selectOption('14:00')
+  await expect(keep(dayOn(2))).toBeVisible()
+  await expect(wednesdayStart).toHaveValue('14:00')
+  await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true })).toBeEnabled()
   await friday.getByText('Indisponible', { exact: true }).click()
   const edited = await save(scenario)
   expect(edited.request().postDataJSON().days.map((item: { date: string }) => item.date))
@@ -388,8 +393,20 @@ test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enreg
   const end = day.getByRole('combobox', { name: /^À/ })
   await expect(end).toHaveValue('13:00')
   await expect(end.getByRole('option', { name: /hors horaires/ })).toHaveCount(0)
-  await day.getByRole('button', { name: 'Conserver pour ce jour' }).click()
-  await save(scenario)
+  const keep = day.getByRole('button', { name: 'Conserver pour ce jour' })
+  const endpoint = `**/api/volunteer/periods/${periodStart}`
+  await volunteer.route(endpoint, (route) => route.fulfill({
+    status: 503,
+    json: { detail: 'Enregistrement temporairement indisponible.' },
+  }), { times: 1 })
+  await keep.click()
+  await expect(volunteer.getByRole('alert').filter({
+    hasText: 'Enregistrement temporairement indisponible.',
+  }).first()).toBeVisible()
+  await expect(keep).toBeEnabled()
+  await submitDays(scenario, keep)
+  await expect(keep).toHaveCount(0)
+  await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled()
   const access = await reloadVolunteer(scenario)
   const period = access.periods.find(({ start }) => start === periodStart)
   expect(period?.days.find((item) => item.date === date)?.answer).toEqual({

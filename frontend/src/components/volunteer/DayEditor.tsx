@@ -3,6 +3,7 @@ import { Check, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-rea
 import type { DayKind, DayView, SiteCode, SiteWithHours } from '../../types'
 import { cn } from '../../lib/cn'
 import { formatDayDate, formatDayMonth, MIDDAY, minutesOf, timeFromMinutes } from '../../lib/dates'
+import { Button } from '../ui/Button'
 
 export interface DraftDay {
   kind: DayKind
@@ -171,9 +172,9 @@ interface DayEditorProps {
   suggested: boolean
   hasChoice: boolean
   onChange: (draft: DayDraft, confirmed?: boolean) => void
-  /** Conserver la proposition affichée comme réponse pour ce jour. */
-  onAccept?: () => void
+  onAccept: () => void
   saving?: boolean
+  accepting?: boolean
 }
 
 export function DayEditor({
@@ -185,6 +186,7 @@ export function DayEditor({
   onChange,
   onAccept,
   saving = false,
+  accepting = false,
 }: DayEditorProps) {
   const current = dayDraft.main
   const opening = openingRange(sites, current.site, day.weekday)
@@ -206,7 +208,7 @@ export function DayEditor({
 
   const selectHalfDay = (period: HalfDay) => {
     if (current.kind === 'slot' && halfDay === period) {
-      if (suggested) onAccept?.()
+      if (suggested) onChange(dayDraft, true)
       return
     }
     const range = halfDayRange(period, opening)
@@ -271,7 +273,7 @@ export function DayEditor({
               name={`day-${day.date}`}
               value="all_day"
               checked={isFullDay}
-              onClick={proposedAllDay ? onAccept : undefined}
+              onClick={proposedAllDay ? () => onChange(dayDraft, true) : undefined}
               onChange={() => updateKind('all_day')}
               className="sr-only"
             />
@@ -395,16 +397,16 @@ export function DayEditor({
                 jour reste sans réponse.
               </span>
             </p>
-            {onAccept && (
-              <button
-                type="button"
-                onClick={onAccept}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 font-semibold text-amber-900 underline-offset-2 transition hover:bg-amber-100 hover:underline disabled:opacity-60"
-              >
-                <Check className="h-3.5 w-3.5" aria-hidden />
-                Conserver pour ce jour
-              </button>
-            )}
+            <Button
+              type="button"
+              size="sm"
+              onClick={onAccept}
+              loading={accepting}
+              className="mt-2 min-h-11"
+              leftIcon={<Check className="h-4 w-4" aria-hidden />}
+            >
+              {accepting ? 'Enregistrement…' : 'Conserver pour ce jour'}
+            </Button>
           </div>
         )}
 
