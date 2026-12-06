@@ -106,7 +106,7 @@ function SectionCard({ item }: { item: SectionItem }) {
     <div
       title={entryTitle(item)}
       className={cn(
-        'flex flex-wrap items-baseline gap-x-1.5 rounded-md border px-1.5 py-1 shadow-sm',
+        'flex items-center gap-1 rounded-md border px-1.5 py-0.5 shadow-sm',
         !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
         active && item.isAllDay && 'border-brand-200 bg-brand-100/70',
         active && !item.isAllDay && 'border-sky-200 bg-sky-50',
@@ -123,7 +123,7 @@ function SectionCard({ item }: { item: SectionItem }) {
       )}
       <span
         className={cn(
-          'min-w-0 flex-auto break-words text-base font-semibold leading-tight',
+          'min-w-0 flex-1 truncate text-sm font-semibold leading-tight',
           active && item.isAllDay && 'text-brand-800',
           active && !item.isAllDay && 'text-sky-900',
           !active && 'text-stone-500',
@@ -133,7 +133,7 @@ function SectionCard({ item }: { item: SectionItem }) {
       </span>
       <span
         className={cn(
-          'whitespace-nowrap text-base leading-tight tabular-nums',
+          'shrink-0 whitespace-nowrap text-xs leading-tight tabular-nums',
           active && item.isAllDay && 'text-brand-700',
           active && !item.isAllDay && 'text-sky-700',
           !active && 'text-stone-400',

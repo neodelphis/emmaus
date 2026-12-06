@@ -427,7 +427,13 @@ test.describe('sur mobile', () => {
     const list = admin.getByRole('article').filter({
       has: admin.getByText(formatShortDate(date), { exact: true }),
     })
-    await expect(list.getByText('Équipe Mobile 32', { exact: true })).toBeVisible()
+    const name = list.getByText('Équipe Mobile 32', { exact: true })
+    const row = name.locator('..')
+    const hours = row.getByText('08:00 – 13:00', { exact: true })
+    await expect(name).toHaveCSS('font-size', '14px')
+    await expect(hours).toHaveCSS('font-size', '12px')
+    await expect(row).toHaveCSS('flex-wrap', 'nowrap')
+    await expect(row).toHaveAttribute('title', /Équipe Mobile 32 · 08:00 – 13:00/)
   })
 })
 
