@@ -167,12 +167,12 @@ async function checkPlanning(
   await admin.getByRole('button', { name: formatDayDate(date), exact: true }).click()
   await admin.getByRole('tab', { name: 'Liste' }).click()
   const list = admin.getByRole('article').filter({
-    has: admin.getByRole('heading', { name: formatDayDate(date), exact: true }),
+    has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
   })
   await expect(list).toBeVisible()
   for (const [label, hours] of [
-    ['Matin', presence.morning],
-    ['Après-midi', presence.afternoon],
+    ['matin', presence.morning],
+    ['après-midi', presence.afternoon],
   ] as const) {
     const half = list.locator('section').filter({ has: admin.getByText(label, { exact: true }) })
     const entry = half.getByText(name, { exact: true })
@@ -267,7 +267,7 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
   })
   await admin.getByRole('tab', { name: 'Liste' }).click()
   await expect(admin.getByRole('button', { name: `Retirer ${name} du repas` })).toBeVisible()
-  const meal = admin.locator('section:visible').filter({ has: admin.getByText('Repas', { exact: true }) })
+  const meal = admin.locator('section:visible').filter({ has: admin.getByText('repas', { exact: true }) })
   await expect(meal.getByText(name, { exact: true })).toHaveCSS('font-size', '14px')
   await expect(meal.getByText('12:30 – 13:30', { exact: true })).toHaveCSS('font-size', '12px')
   await expect(meal.getByText(/^\d+$/)).toHaveCSS('font-size', '12px')
@@ -428,9 +428,15 @@ test.describe('sur mobile', () => {
 
     await admin.getByRole('tab', { name: 'Liste' }).click()
     const list = admin.getByRole('article').filter({
-      has: admin.getByRole('heading', { name: formatDayDate(date), exact: true }),
+      has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
     })
     const header = list.locator('header')
+    expect(await header.getByRole('heading').evaluate(
+      (heading) => getComputedStyle(heading, '::first-letter').textTransform,
+    )).toBe('uppercase')
+    for (const label of ['matin', 'repas', 'après-midi']) {
+      await expect(list.getByText(label, { exact: true })).toHaveCSS('text-transform', 'none')
+    }
     await expect(header.getByText('32 personnes disponibles', { exact: true })).toBeVisible()
     await expect(header.getByText(/^\d{2}:\d{2} – \d{2}:\d{2}$/)).toHaveCount(0)
     await expect(header.getByText(/indisponible/i)).toHaveCount(0)
@@ -632,7 +638,7 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
       await expect(admin.getByRole('button', { name: formatDayDate(date), exact: true }))
         .toHaveText(`${short.replace('.', '')} ${parseIsoDate(date).getDate()}`)
       const card = admin.getByRole('article').filter({
-        has: admin.getByRole('heading', { name: formatDayDate(date), exact: true }),
+        has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
       })
       await expect(card).toHaveCSS('filter', date < week.today ? /grayscale\(1\)/ : 'none')
     }
