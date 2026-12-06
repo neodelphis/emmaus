@@ -65,7 +65,7 @@ const test = base.extend<{ scenario: Scenario }>({
       await page.getByRole('button', { name: periodLabel, exact: true }).click()
       const day = page.getByRole('group', { name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}` })
       await expect(day).toBeVisible()
-      await expect(day.getByRole('heading', { name: formatFullDayDate(date), exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: formatFullDayDate(date), exact: true })).toBeVisible()
 
       await runScenario({ admin, volunteer: page, day, name, date, periodStart: period.start })
     } finally {
@@ -114,6 +114,20 @@ async function selectVolunteerPeriod({ volunteer, date, periodStart }: Scenario)
   await expect(volunteer.getByRole('group', {
     name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}`,
   })).toBeVisible()
+}
+
+function volunteerDayToggle(page: Page, date: string) {
+  return page.getByRole('button', { name: formatFullDayDate(date), exact: true })
+}
+
+async function openVolunteerDay(page: Page, date: string) {
+  const toggle = volunteerDayToggle(page, date)
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  const group = page.getByRole('group', {
+    name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}`,
+  })
+  await expect(group).toBeVisible()
+  return group
 }
 
 async function reloadVolunteer(scenario: Scenario) {
@@ -212,6 +226,9 @@ async function verifyFullDay(scenario: Scenario) {
   const { day, date } = scenario
   const choice = day.getByRole('radio', { name: 'Toute la journée' })
   await day.getByText('Toute la journée', { exact: true }).click()
+  await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('08:00')
+  await expect(day.getByRole('combobox', { name: 'à', exact: true })).toHaveValue('18:00')
+  await expect(day.getByText(/Pause du midi/)).toHaveCount(0)
   await save(scenario)
 
   // Le planning peut lui-même interpréter une demi-journée entière comme une journée.
@@ -332,12 +349,13 @@ test.describe('sur mobile', () => {
   })
 
   test('la typographie des disponibilités reste lisible sur un écran étroit', async ({
-    scenario: { volunteer, day },
+    scenario: { volunteer, day, date },
   }) => {
     await volunteer.setViewportSize({ width: 320, height: 844 })
     await expect(volunteer.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '28px')
     await expect(volunteer.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '20px')
-    await expect(day.getByRole('heading', { level: 3 })).toHaveCSS('font-size', '16px')
+    await expect(volunteerDayToggle(volunteer, date).getByText(formatFullDayDate(date), { exact: true }))
+      .toHaveCSS('font-size', '16px')
     await expect(volunteer.getByText('À renseigner', { exact: true })).toHaveCSS('font-size', '14px')
 
     await day.getByRole('button', { name: 'Matin', exact: true }).click()
@@ -345,7 +363,8 @@ test.describe('sur mobile', () => {
     await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true }))
       .toHaveCSS('font-size', '16px')
 
-    for (const label of ['Toute la journée', 'Matin', 'Après-midi', 'Indisponible']) {
+    const boxes = []
+    for (const label of ['Matin', 'Après-midi', 'Toute la journée', 'Indisponible']) {
       const choice = day.getByText(label, { exact: true })
       await expect(choice).toHaveCSS('font-size', '16px')
       expect(await choice.evaluate((element) => {
@@ -355,7 +374,26 @@ test.describe('sur mobile', () => {
         const bounds = text.getBoundingClientRect()
         return bounds.left >= column.left && bounds.right <= column.right
       })).toBe(true)
+      const box = await choice.locator('xpath=ancestor::*[self::label or self::button][1]').boundingBox()
+      if (!box) throw new Error(`Choix invisible (${label})`)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      boxes.push(box)
     }
+    const [morning, afternoon, whole, unavailable] = boxes
+    expect(morning.y).toBe(afternoon.y)
+    expect(whole.y).toBe(unavailable.y)
+    expect(morning.y).toBeLessThan(whole.y)
+    expect(morning.x).toBe(whole.x)
+    expect(afternoon.x).toBe(unavailable.x)
+    expect(morning.width + afternoon.width).toBeGreaterThan(280)
+    const site = await day.getByRole('combobox', { name: 'Site de la journée' }).boundingBox()
+    const presences = await day.getByRole('button', { name: 'Présences', exact: true }).boundingBox()
+    expect(site).toMatchObject({ x: morning.x, width: morning.width, height: morning.height })
+    expect(presences).toMatchObject({
+      x: afternoon.x, width: afternoon.width, height: afternoon.height, y: site?.y,
+    })
+    await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('08:00')
+    await expect(day.getByRole('combobox', { name: 'à', exact: true })).toHaveValue('12:15')
 
     expect(await volunteer.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(320)
@@ -489,9 +527,8 @@ test('les chevrons sélectionnent la semaine voisine et ajustent les deux bouton
   await next.click()
   await expectSelection(1, 1)
 
-  await volunteer.getByRole('group', {
-    name: `Disponibilité du ${formatFullDayDate(periods[1].start).toLowerCase()}`,
-  }).getByText('Indisponible', { exact: true }).click()
+  await (await openVolunteerDay(volunteer, periods[1].start))
+    .getByText('Indisponible', { exact: true }).click()
   volunteer.once('dialog', (dialog) => dialog.dismiss())
   await previous.click()
   await expectSelection(1, 1)
@@ -513,32 +550,48 @@ test('la validation directe conserve les autres propositions et les modification
   const { admin, volunteer, day, date, periodStart } = scenario
   const marie = await openDemoVolunteer(scenario, 'Marie Dupont')
 
-  const dayOn = (offset: number) => volunteer.getByRole('group', {
-    name: `Disponibilité du ${formatFullDayDate(addDays(date, offset)).toLowerCase()}`,
-  })
+  const dayOn = (offset: number) => openVolunteerDay(volunteer, addDays(date, offset))
+  const toggleOn = (offset: number) => volunteerDayToggle(volunteer, addDays(date, offset))
   const keep = (group: Locator) => group.getByRole('button', { name: 'Valider', exact: true })
-  const wednesday = dayOn(1)
-  const friday = dayOn(3)
+  for (let offset = 0; offset < 5; offset++) {
+    await expect(toggleOn(offset)).toHaveAttribute('aria-expanded', 'true')
+  }
+  await expect(toggleOn(1)).toHaveAccessibleDescription('Proposition à valider')
+  await toggleOn(1).click()
+  await expect(toggleOn(1)).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggleOn(1)).toHaveAccessibleDescription('Proposition à valider')
+  await expect(day).toBeVisible()
+  const wednesday = await dayOn(1)
   await expect(keep(wednesday)).toBeVisible()
-  await expect(friday.getByRole('radio', { name: 'Indisponible' })).not.toBeChecked()
+  await expect(wednesday.locator('[data-proposed="true"]')).not.toHaveCount(0)
   await wednesday.getByRole('button', { name: 'Après-midi', exact: true }).click()
   const wednesdayStart = wednesday.getByRole('combobox', { name: 'de', exact: true })
   await wednesdayStart.selectOption('14:00')
+  await expect(toggleOn(1)).toHaveAccessibleDescription(/À enregistrer/)
+  await expect(wednesday.locator('[data-proposed="true"]')).toHaveCount(0)
+  await toggleOn(1).click()
   const accepted = await submitDays(scenario, keep(day))
   expect(accepted.request().postDataJSON().days.map((item: { date: string }) => item.date))
     .toEqual([date])
   await expect(keep(day)).toHaveCount(0)
-  await expect(keep(dayOn(2))).toBeVisible()
+  await expect(volunteer.getByText('La proposition a été enregistrée.', { exact: true })).toBeVisible()
+  await expect(toggleOn(2)).toHaveAccessibleDescription('Proposition à valider')
+  await dayOn(1)
   await expect(wednesdayStart).toHaveValue('14:00')
   await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true })).toBeEnabled()
+  const friday = await dayOn(3)
+  await expect(friday.getByRole('radio', { name: 'Indisponible' })).not.toBeChecked()
   await friday.getByText('Indisponible', { exact: true }).click()
   const edited = await save(scenario)
+  await expect(volunteer.getByText('Vos disponibilités ont été enregistrées.', { exact: true })).toBeVisible()
   expect(edited.request().postDataJSON().days.map((item: { date: string }) => item.date))
     .toEqual([addDays(date, 1), addDays(date, 3)])
   await reloadVolunteer(scenario)
-  await expect(keep(dayOn(2))).toBeVisible()
-  await expect(keep(dayOn(4))).toBeVisible()
+  await expect(toggleOn(2)).toHaveAccessibleDescription('Proposition à valider')
+  await expect(toggleOn(4)).toHaveAccessibleDescription('Proposition à valider')
+  await dayOn(1)
   await expect(wednesday.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('14:00')
+  await dayOn(3)
   await expect(friday.getByRole('radio', { name: 'Indisponible' })).toBeChecked()
 
   const planning = await admin.request.get(`/api/admin/week?period_start=${periodStart}&site=vaire`)
@@ -558,7 +611,7 @@ test('la proposition du mercredi de Paul s’arrête à 12 h 15 et peut être en
   const { volunteer, periodStart } = scenario
   await openDemoVolunteer(scenario, 'Paul Durand')
   const date = addDays(periodStart, 1)
-  const day = volunteer.getByRole('group', { name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}` })
+  const day = await openVolunteerDay(volunteer, date)
   await expect(day.getByRole('button', { name: 'Matin', exact: true }))
     .toHaveAttribute('aria-pressed', 'true')
   await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('10:00')
@@ -834,13 +887,12 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
     await expect(secondEnd.getByRole('option', { name: '19:30 (hors horaires)' })).toBeDisabled()
 
     const otherDate = addDays(scenario.date, 1)
-    const otherDay = volunteer.getByRole('group', {
-      name: `Disponibilité du ${formatFullDayDate(otherDate).toLowerCase()}`,
-    })
+    const otherDay = await openVolunteerDay(volunteer, otherDate)
     await otherDay.getByRole('button', { name: 'Matin', exact: true }).click()
     await save(scenario)
     await reloadVolunteer(scenario)
     await expect(secondEnd).toHaveValue('19:30')
+    await openVolunteerDay(volunteer, otherDate)
     await expect(otherDay.getByRole('button', { name: 'Matin', exact: true }))
       .toHaveAttribute('aria-pressed', 'true')
   } finally {

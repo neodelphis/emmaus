@@ -11,7 +11,7 @@ interface SitePresencePickerProps {
   sites: Site[]
   site: SiteCode
   label: string
-  heading: ReactNode
+  heading?: ReactNode
   onChange: (site: SiteCode) => void
 }
 
@@ -31,29 +31,27 @@ export function SitePresencePicker({
     <div onKeyDown={(event) => {
       if (open && event.key === 'Escape') close()
     }}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        {heading}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            className="input w-32 bg-white py-2 text-base"
-            aria-label={label}
-            value={site}
-            onChange={(event) => onChange(event.target.value as SiteCode)}
-          >
-            {sites.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
-          </select>
-          <button
-            ref={toggle}
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-brand-200 px-2.5 text-base font-semibold text-brand-800 transition hover:bg-brand-50 aria-expanded:bg-brand-50"
-            onClick={() => setOpen(!open)}
-          >
-            <Users className="h-4 w-4" aria-hidden />
-            Présences
-          </button>
-        </div>
+      {heading}
+      <div className="grid grid-cols-2 gap-2">
+        <select
+          className="input min-h-12 min-w-0 border-stone-200 px-2.5 py-2 text-base"
+          aria-label={label}
+          value={site}
+          onChange={(event) => onChange(event.target.value as SiteCode)}
+        >
+          {sites.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+        </select>
+        <button
+          ref={toggle}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-brand-200 px-1.5 py-2 text-base font-semibold leading-tight text-brand-800 transition hover:bg-brand-50 aria-expanded:bg-brand-50"
+          onClick={() => setOpen(!open)}
+        >
+          <Users className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="min-w-0 break-words">Présences</span>
+        </button>
       </div>
       <section
         id={panelId}
