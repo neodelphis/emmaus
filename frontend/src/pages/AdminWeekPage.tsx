@@ -310,7 +310,7 @@ export function AdminWeekPage() {
     <div className="space-y-5">
       <PageHeader
         title="Planning de la semaine"
-        description={
+        context={
           periodLabel
             ? `${siteName ? `${siteName} — ` : ''}Semaine ${periodLabel}`
             : 'Chargement de la semaine…'

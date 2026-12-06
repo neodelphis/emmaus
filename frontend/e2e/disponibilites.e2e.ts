@@ -651,6 +651,23 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
   }
 })
 
+test('le site et les dates figurent au-dessus du titre du planning', async ({ scenario: { admin } }) => {
+  const main = admin.getByRole('main')
+  const title = main.getByRole('heading', { name: 'Planning de la semaine', level: 1 })
+  const context = main.getByText(/^(Vairé|Les Essarts) — Semaine du /)
+
+  for (const width of [1440, 320]) {
+    await admin.setViewportSize({ width, height: 900 })
+    await expect(main.getByText('Administration', { exact: true })).toHaveCount(0)
+    await expect(main.getByText('Planning de la semaine', { exact: true })).toHaveCount(1)
+    await expect(context).toBeVisible()
+    const contextBounds = await context.boundingBox()
+    const titleBounds = await title.boundingBox()
+    if (!contextBounds || !titleBounds) throw new Error('En-tête du planning invisible')
+    expect(contextBounds.y + contextBounds.height).toBeLessThan(titleBounds.y)
+  }
+})
+
 test('le planning confirme une actualisation réussie', async ({ scenario }) => {
   const { admin } = scenario
   const refresh = admin.getByRole('button', { name: 'Actualiser la semaine' })
