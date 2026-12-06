@@ -33,7 +33,6 @@ function day(overrides: Partial<PlanningDay> = {}): PlanningDay {
     opening: OPENING,
     allDay: [],
     slots: [],
-    unavailableCount: 0,
     isPast: false,
     ...overrides,
   }

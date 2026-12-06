@@ -185,11 +185,10 @@ export function AdminWeekPage() {
     return weekDays.map(({ date, weekday }) => {
       const allDay: PlanningEntry[] = []
       const slots: PlanningEntry[] = []
-      let unavailableCount = 0
 
       for (const volunteer of data.volunteers) {
         const day = volunteer.days.find((item) => item.weekday === weekday)
-        if (!day || day.status === 'unanswered') continue
+        if (!day || (day.status !== 'all_day' && day.status !== 'slot')) continue
         const entry: PlanningEntry = {
           id: volunteer.id,
           name: volunteer.name,
@@ -202,8 +201,7 @@ export function AdminWeekPage() {
           mealExcluded: day.meal_excluded,
         }
         if (day.status === 'all_day') allDay.push(entry)
-        else if (day.status === 'slot') slots.push(entry)
-        else unavailableCount += 1
+        else slots.push(entry)
       }
 
       return {
@@ -212,7 +210,6 @@ export function AdminWeekPage() {
         opening: openingByWeekday.get(weekday) ?? null,
         allDay,
         slots,
-        unavailableCount,
         isPast: date < data.today,
       }
     })

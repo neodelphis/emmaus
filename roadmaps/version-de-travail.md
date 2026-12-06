@@ -149,8 +149,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     lisible avec une quinzaine de personnes par créneau. Un créneau qui chevauche 13:00
     apparaît dans les deux listes. Les journées entières apparaissent sur fond vert dans
     les deux listes, sans bandeau séparé en haut de la journée. Les bénévoles sans réponse
-    ne sont plus signalés dans cette vue (demande explicite de l'utilisateur) ; le nombre
-    d'indisponibles ayant répondu est rappelé par jour. Sur mobile, un sélecteur de jour
+    ne sont plus signalés dans cette vue (demande explicite de l'utilisateur). L’en-tête
+    de chaque colonne affiche la date complète du jour et le nombre de personnes
+    disponibles. Sur mobile, un sélecteur de jour
     affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Les sélecteurs affichent le jour de la semaine abrégé
     et le numéro du jour dans le mois. Les listes de présences et de repas sont triées par

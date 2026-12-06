@@ -5,7 +5,6 @@ import {
   addDays,
   formatDayDate,
   formatFullDayDate,
-  formatShortDate,
   formatVolunteerWeek,
   parseIsoDate,
   WEEKDAYS,
@@ -168,7 +167,7 @@ async function checkPlanning(
   await admin.getByRole('button', { name: formatDayDate(date), exact: true }).click()
   await admin.getByRole('tab', { name: 'Liste' }).click()
   const list = admin.getByRole('article').filter({
-    has: admin.getByText(formatShortDate(date), { exact: true }),
+    has: admin.getByRole('heading', { name: formatDayDate(date), exact: true }),
   })
   await expect(list).toBeVisible()
   for (const [label, hours] of [
@@ -429,8 +428,12 @@ test.describe('sur mobile', () => {
 
     await admin.getByRole('tab', { name: 'Liste' }).click()
     const list = admin.getByRole('article').filter({
-      has: admin.getByText(formatShortDate(date), { exact: true }),
+      has: admin.getByRole('heading', { name: formatDayDate(date), exact: true }),
     })
+    const header = list.locator('header')
+    await expect(header.getByText('32 personnes disponibles', { exact: true })).toBeVisible()
+    await expect(header.getByText(/^\d{2}:\d{2} – \d{2}:\d{2}$/)).toHaveCount(0)
+    await expect(header.getByText(/indisponible/i)).toHaveCount(0)
     const name = list.getByText('Équipe Mobile 32', { exact: true })
     const row = list.getByTitle(/Équipe Mobile 32 · 08:00 – 13:00/)
     const hours = row.getByText('08:00 – 13:00', { exact: true })
@@ -629,7 +632,7 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
       await expect(admin.getByRole('button', { name: formatDayDate(date), exact: true }))
         .toHaveText(`${short.replace('.', '')} ${parseIsoDate(date).getDate()}`)
       const card = admin.getByRole('article').filter({
-        has: admin.getByText(formatShortDate(date), { exact: true }),
+        has: admin.getByRole('heading', { name: formatDayDate(date), exact: true }),
       })
       await expect(card).toHaveCSS('filter', date < week.today ? /grayscale\(1\)/ : 'none')
     }
