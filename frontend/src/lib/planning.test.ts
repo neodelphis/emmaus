@@ -33,7 +33,6 @@ function day(overrides: Partial<PlanningDay> = {}): PlanningDay {
     opening: OPENING,
     allDay: [],
     slots: [],
-    unavailableCount: 0,
     isPast: false,
     ...overrides,
   }
@@ -145,7 +144,7 @@ describe('repas dans le planning', () => {
       const markup = renderToStaticMarkup(createElement(DayTimelinePlanning, {
         days: daysToTimeline([day({ allDay, isPast })]), ...actions,
       }))
-      expect(markup).toContain('Repas : Camille')
+      expect(markup).toContain('repas : Camille')
       if (isPast) expect(markup).not.toContain('Retirer Camille du repas')
       else expect(markup).toContain('Retirer Camille du repas')
     }

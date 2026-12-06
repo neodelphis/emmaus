@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { MEAL_END, MEAL_LABEL, MEAL_START } from '../../lib/meal'
-import {
-  formatDayDate,
-  minutesOf,
-  timeFromMinutes,
-  weekdayLabel,
-} from '../../lib/dates'
+import { minutesOf, timeFromMinutes } from '../../lib/dates'
 import { initialsOf } from '../../lib/names'
 import type { OpeningHours } from '../../types'
+import { PlanningDayHeader } from './PlanningDayHeader'
 
 /** Hauteur en pixels d'une heure du planning. */
 const HOUR_HEIGHT = 56
@@ -23,8 +19,6 @@ const MEAL_WIDTH = 176
 const SPLIT_MINUTES = 13 * 60
 /** Marge minimale entre l'infobulle et le bord de la fenêtre. */
 const VIEWPORT_MARGIN = 8
-/** Largeur maximale de l'infobulle. */
-const TOOLTIP_WIDTH = 224
 /** Recouvrement entre l'infobulle et sa bande, pour pouvoir l'atteindre au curseur. */
 const TOOLTIP_OVERLAP = 6
 
@@ -45,7 +39,7 @@ export interface TimelineEntry {
 
 export interface TimelineDay {
   date: string
-  weekday: number
+  availableCount: number
   opening: OpeningHours | null
   isPast: boolean
   entries: TimelineEntry[]
@@ -165,11 +159,11 @@ function TimeAxis({ scale }: { scale: Scale }) {
   }, [scale])
 
   return (
-    <div className="relative w-12 shrink-0" aria-hidden>
+    <div className="relative w-14 shrink-0" aria-hidden>
       {hours.map((minute) => (
         <div
           key={minute}
-          className="absolute right-1.5 -translate-y-1/2 text-[10px] font-medium tabular-nums text-stone-400"
+          className="absolute right-1.5 -translate-y-1/2 text-sm font-medium tabular-nums text-stone-500"
           style={{ top: ((minute - scale.open) / 60) * HOUR_HEIGHT }}
         >
           {timeFromMinutes(minute)}
@@ -180,11 +174,9 @@ function TimeAxis({ scale }: { scale: Scale }) {
 }
 
 /** Place l'infobulle dans la fenêtre et la retourne si elle sortirait de l'écran. */
-function placeTooltip(anchor: DOMRect): { left: number; top: number } {
+function placeTooltip(anchor: DOMRect, { width, height }: DOMRect): { left: number; top: number } {
   const winWidth = window.innerWidth
   const winHeight = window.innerHeight
-  const width = TOOLTIP_WIDTH
-  const estimatedHeight = 76
 
   let left = anchor.left
   // La bande est tout à droite : on décale l'infobulle vers la gauche.
@@ -198,8 +190,8 @@ function placeTooltip(anchor: DOMRect): { left: number; top: number } {
   let top = anchor.bottom - TOOLTIP_OVERLAP
   // La bande est tout en bas : on bascule l'infobulle au-dessus, avec le même
   // recouvrement depuis le haut de la bande.
-  if (top + estimatedHeight > winHeight - VIEWPORT_MARGIN) {
-    top = Math.max(VIEWPORT_MARGIN, anchor.top - estimatedHeight + TOOLTIP_OVERLAP)
+  if (top + height > winHeight - VIEWPORT_MARGIN) {
+    top = Math.max(VIEWPORT_MARGIN, anchor.top - height + TOOLTIP_OVERLAP)
   }
 
   return { left, top }
@@ -207,14 +199,14 @@ function placeTooltip(anchor: DOMRect): { left: number; top: number } {
 
 function BandTooltip({
   item,
-  position,
+  anchor,
   date,
   onRemoveMeal,
   onPointerEnter,
   onPointerLeave,
 }: {
   item: Segment
-  position: { left: number; top: number }
+  anchor: DOMRect
   date: string
   onRemoveMeal?: MealAction
   onPointerEnter: () => void
@@ -222,19 +214,28 @@ function BandTooltip({
 }) {
   const entry = item.entry
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
+  const tooltipRef = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const node = tooltipRef.current
+    if (!node) return
+    const { left, top } = placeTooltip(anchor, node.getBoundingClientRect())
+    node.style.left = `${left}px`
+    node.style.top = `${top}px`
+  }, [anchor, item, onRemoveMeal])
 
   // Rendu dans un portail : les colonnes défilent horizontalement et rognent
   // leur contenu, l'infobulle doit s'afficher par-dessus le tracé.
   return createPortal(
     <div
+      ref={tooltipRef}
       role="tooltip"
-      className="fixed z-50 flex w-56 flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-[11px] leading-tight text-white shadow-xl"
-      style={{ left: position.left, top: position.top }}
+      className="fixed z-50 flex w-56 max-w-[calc(100vw-1rem)] flex-col gap-0.5 rounded-lg bg-stone-900 px-2 py-1.5 text-left text-sm leading-tight text-white shadow-xl"
       onMouseEnter={onPointerEnter}
       onMouseLeave={onPointerLeave}
     >
       <span className="font-semibold">{entry.name}</span>
-      <span className="tabular-nums text-stone-300">{timeLabel}</span>
+      <span className="text-xs tabular-nums text-stone-300">{timeLabel}</span>
       {entry.email && <span className="truncate text-stone-400">{entry.email}</span>}
       {entry.isAllDay && <span className="text-brand-300">Toute la journée</span>}
       {!entry.isActive && <span className="text-amber-300">Bénévole désactivé</span>}
@@ -243,7 +244,7 @@ function BandTooltip({
         <button
           type="button"
           onClick={() => onRemoveMeal(entry, date)}
-          className="pointer-events-auto mt-0.5 inline-flex items-center gap-1 self-start rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/20"
+          className="pointer-events-auto mt-0.5 inline-flex items-center gap-1 self-start rounded bg-white/10 px-1.5 py-0.5 text-sm font-medium text-white hover:bg-white/20"
         >
           <X className="h-2.5 w-2.5" aria-hidden />
           Retirer du repas
@@ -273,9 +274,8 @@ function Band({
   const initials = item.continuation || label === 'hidden' ? '' : initialsOf(entry.name)
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
   const anchorRef = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(
-    null,
-  )
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const tooltipVisible = anchor !== null
 
   const closeTimer = useRef<number | null>(null)
 
@@ -289,7 +289,7 @@ function Band({
   const show = useCallback(() => {
     cancelClose()
     const node = anchorRef.current
-    if (node) setPosition(placeTooltip(node.getBoundingClientRect()))
+    if (node) setAnchor(node.getBoundingClientRect())
   }, [cancelClose])
 
   // Fermeture différée : le curseur met quelques millisecondes à passer de la
@@ -298,7 +298,7 @@ function Band({
     cancelClose()
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = null
-      setPosition(null)
+      setAnchor(null)
     }, 120)
   }, [cancelClose])
 
@@ -307,10 +307,10 @@ function Band({
   // Le panneau défile : on recalcule la position pour garder l'infobulle
   // collée à sa bande et dans la fenêtre.
   useEffect(() => {
-    if (!position) return
+    if (!tooltipVisible) return
     const update = () => {
       const node = anchorRef.current
-      if (node) setPosition(placeTooltip(node.getBoundingClientRect()))
+      if (node) setAnchor(node.getBoundingClientRect())
     }
     window.addEventListener('scroll', update, true)
     window.addEventListener('resize', update)
@@ -318,7 +318,7 @@ function Band({
       window.removeEventListener('scroll', update, true)
       window.removeEventListener('resize', update)
     }
-  }, [position])
+  }, [tooltipVisible])
 
   return (
     <div
@@ -363,10 +363,10 @@ function Band({
           </p>
         )}
       </div>
-      {position && (
+      {anchor && (
         <BandTooltip
           item={item}
-          position={position}
+          anchor={anchor}
           date={date}
           onRemoveMeal={onRemoveMeal}
           onPointerEnter={show}
@@ -401,10 +401,10 @@ function MealBlock({
   const height = ((meal.end - meal.start) / 60) * HOUR_HEIGHT
   const single = included.length === 1 ? included[0] : null
   const mealLabel = single
-    ? `Repas : ${single.name}`
+    ? `repas : ${single.name}`
     : included.length === 0
-      ? 'Repas : personne'
-      : `Repas : ${included.length} personnes`
+      ? 'repas : personne'
+      : `repas : ${included.length} personnes`
 
   return (
     // Le bloc ne prend que la largeur de son texte : étiré sur toute la largeur du
@@ -414,8 +414,8 @@ function MealBlock({
       style={{ top, height }}
       title={
         included.length === 0
-          ? `Repas ${MEAL_LABEL} — personne`
-          : `Repas ${MEAL_LABEL} — ${included.length} personne${
+          ? `repas ${MEAL_LABEL} — personne`
+          : `repas ${MEAL_LABEL} — ${included.length} personne${
               included.length > 1 ? 's' : ''
             }${single ? ` : ${single.name}` : ''}${
               excluded.length > 0
@@ -433,8 +433,8 @@ function MealBlock({
         )}
       >
         {!compact && <UtensilsCrossed className="h-3 w-3 shrink-0 text-amber-700" aria-hidden />}
-        <span className={cn('truncate font-semibold text-amber-900', compact ? 'text-[9px]' : 'text-[11px]')}>
-          {compact ? `Repas ${included.length}` : mealLabel}
+        <span className={cn('text-sm font-semibold leading-tight text-amber-900', compact ? 'text-center' : 'truncate')}>
+          {compact ? <>repas <span className="block text-xs tabular-nums">{included.length}</span></> : mealLabel}
         </span>
         {single?.mealExcluded === false && onRemoveMeal && (
           <button
@@ -490,19 +490,7 @@ function DayTimeline({
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
-      <header className="border-b border-stone-200 bg-stone-50/70 px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-          {weekdayLabel(day.weekday)}
-        </p>
-        <p className="text-sm font-bold leading-tight text-stone-900">
-          {formatDayDate(day.date)}
-        </p>
-        <p className="mt-0.5 text-[10px] text-stone-400">
-          {day.opening
-            ? `Ouvert de ${day.opening.open} à ${day.opening.close}`
-            : 'Horaires non définis'}
-        </p>
-      </header>
+      <PlanningDayHeader date={day.date} availableCount={day.availableCount} isPast={day.isPast} />
 
       <div className="flex gap-1 px-2 py-3 sm:px-3">
         <TimeAxis scale={scale} />
@@ -525,7 +513,7 @@ function DayTimeline({
               style={{ top: splitTop }}
               aria-hidden
             >
-              <span className="absolute -top-4 right-0 text-[9px] font-medium uppercase tracking-wide text-stone-400">
+              <span className="absolute -top-5 right-0 text-sm font-medium text-stone-500">
                 13:00
               </span>
             </div>

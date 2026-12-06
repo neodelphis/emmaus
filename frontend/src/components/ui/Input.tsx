@@ -36,12 +36,12 @@ export function Input({
         {...props}
       />
       {hint && !error && (
-        <p id={`${inputId}-hint`} className="mt-1.5 text-xs text-stone-500">
+        <p id={`${inputId}-hint`} className="mt-1.5 text-sm text-stone-500">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${inputId}-error`} className="mt-1.5 text-xs font-medium text-red-600">
+        <p id={`${inputId}-error`} className="mt-1.5 text-sm font-medium text-red-600">
           {error}
         </p>
       )}
@@ -83,12 +83,12 @@ export function Select({
         {children}
       </select>
       {hint && !error && (
-        <p id={`${selectId}-hint`} className="mt-1.5 text-xs text-stone-500">
+        <p id={`${selectId}-hint`} className="mt-1.5 text-sm text-stone-500">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${selectId}-error`} className="mt-1.5 text-xs font-medium text-red-600">
+        <p id={`${selectId}-error`} className="mt-1.5 text-sm font-medium text-red-600">
           {error}
         </p>
       )}

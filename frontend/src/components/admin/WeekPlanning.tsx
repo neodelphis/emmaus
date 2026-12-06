@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { Plus, Sun, UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { MEAL_LABEL } from '../../lib/meal'
-import { formatShortDate, minutesOf, weekdayLabel } from '../../lib/dates'
+import { minutesOf } from '../../lib/dates'
 import { byFirstThenLastName } from '../../lib/names'
 import type { OpeningHours } from '../../types'
+import { PlanningDayHeader } from './PlanningDayHeader'
 
 /** Coupure de lecture entre le matin et l'après-midi. */
 const SPLIT_MINUTES = 13 * 60
@@ -27,7 +28,6 @@ export interface PlanningDay {
   opening: OpeningHours | null
   allDay: PlanningEntry[]
   slots: PlanningEntry[]
-  unavailableCount: number
   isPast: boolean
 }
 
@@ -106,7 +106,7 @@ function SectionCard({ item }: { item: SectionItem }) {
     <div
       title={entryTitle(item)}
       className={cn(
-        'flex items-center gap-1 rounded-md border px-1.5 py-1 shadow-sm',
+        'flex items-start gap-1 rounded-md border px-1.5 py-0.5 shadow-sm',
         !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
         active && item.isAllDay && 'border-brand-200 bg-brand-100/70',
         active && !item.isAllDay && 'border-sky-200 bg-sky-50',
@@ -115,32 +115,34 @@ function SectionCard({ item }: { item: SectionItem }) {
       {item.isAllDay && (
         <Sun
           className={cn(
-            'h-3 w-3 shrink-0',
+            'mt-0.5 h-3 w-3 shrink-0',
             active ? 'text-brand-600' : 'text-stone-400',
           )}
           aria-hidden
         />
       )}
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-[11px] font-semibold leading-tight',
-          active && item.isAllDay && 'text-brand-800',
-          active && !item.isAllDay && 'text-sky-900',
-          !active && 'text-stone-500',
-        )}
-      >
-        {entry.name}
-      </span>
-      <span
-        className={cn(
-          'shrink-0 text-[10px] leading-tight tabular-nums',
-          active && item.isAllDay && 'text-brand-700',
-          active && !item.isAllDay && 'text-sky-700',
-          !active && 'text-stone-400',
-        )}
-      >
-        {item.timeLabel}
-      </span>
+      <div className="min-w-0 flex-1">
+        <span
+          className={cn(
+            'block truncate text-sm font-semibold leading-tight',
+            active && item.isAllDay && 'text-brand-800',
+            active && !item.isAllDay && 'text-sky-900',
+            !active && 'text-stone-500',
+          )}
+        >
+          {entry.name}
+        </span>
+        <span
+          className={cn(
+            'block whitespace-nowrap text-xs leading-tight tabular-nums',
+            active && item.isAllDay && 'text-brand-700',
+            active && !item.isAllDay && 'text-sky-700',
+            !active && 'text-stone-400',
+          )}
+        >
+          {item.timeLabel}
+        </span>
+      </div>
     </div>
   )
 }
@@ -155,16 +157,16 @@ function SectionHeading({
   count: number
 }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
       <p className="flex items-center gap-1.5">
-        <span className="text-[9px] font-semibold uppercase tracking-wide text-stone-500">
+        <span className="text-sm font-semibold text-stone-500">
           {label}
         </span>
-        <span className="rounded-full bg-stone-100 px-1.5 py-0.5 text-[9px] font-medium leading-none text-stone-500">
+        <span className="rounded-full bg-stone-100 px-1.5 py-0.5 text-sm font-medium leading-none text-stone-500">
           {count}
         </span>
       </p>
-      <span className="text-[9px] text-stone-400">{hint}</span>
+      <span className="text-sm text-stone-400">{hint}</span>
     </div>
   )
 }
@@ -190,7 +192,7 @@ function HalfDaySection({
       <SectionHeading label={label} hint={hint} count={items.length} />
       <div className="mt-1.5 flex flex-col gap-1">
         {items.length === 0 ? (
-          <p className="text-[10px] text-stone-400">Aucun bénévole</p>
+          <p className="text-sm text-stone-400">Aucun bénévole</p>
         ) : (
           items.map((item) => <SectionCard key={item.entry.id} item={item} />)
         )}
@@ -216,29 +218,29 @@ function MealSection({
 
   return (
     <section className="border-b border-amber-100 bg-amber-50/40 px-2.5 py-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <p className="flex items-center gap-1.5">
           <UtensilsCrossed className="h-3 w-3 text-amber-700" aria-hidden />
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-800">
-            Repas
+          <span className="text-sm font-semibold text-amber-800">
+            repas
           </span>
-          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-medium leading-none text-amber-800">
+          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium leading-none text-amber-800">
             {included.length}
           </span>
         </p>
-        <span className="text-[9px] text-amber-700/70">{MEAL_LABEL}</span>
+        <span className="text-xs tabular-nums text-amber-700/70">{MEAL_LABEL}</span>
       </div>
 
       <div className="mt-1.5 flex flex-col gap-1">
         {included.length === 0 ? (
-          <p className="text-[10px] text-stone-400">Aucun bénévole</p>
+          <p className="text-sm text-stone-400">Aucun bénévole</p>
         ) : (
           included.map((entry) => (
             <div
               key={entry.id}
-              className="flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-1 shadow-sm"
+              className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 shadow-sm"
             >
-              <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-amber-900">
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-amber-900">
                 {entry.name}
               </span>
               {onRemoveMeal && (
@@ -259,14 +261,14 @@ function MealSection({
 
       {excluded.length > 0 && (
         <div className="mt-1.5 border-t border-amber-100 pt-1.5">
-          <p className="text-[9px] font-medium uppercase tracking-wide text-stone-400">
+          <p className="text-sm font-medium uppercase tracking-wide text-stone-400">
             Sans repas
           </p>
           <div className="mt-1 flex flex-wrap gap-1">
             {excluded.map((entry) => (
               <span
                 key={entry.id}
-                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-0.5 text-[9px] text-stone-500"
+                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-0.5 text-sm text-stone-500"
               >
                 {entry.name}
                 {onAddMeal && (
@@ -302,7 +304,6 @@ function DayCard({
   onRemoveMeal?: MealAction
   onAddMeal?: MealAction
 }) {
-  const available = day.allDay.length + day.slots.length
   return (
     <article
       className={cn(
@@ -310,40 +311,14 @@ function DayCard({
         dimmed ? 'bg-stone-50 grayscale' : 'bg-white',
       )}
     >
-      <header className="border-b border-stone-200 bg-stone-50/70 px-2.5 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
-          {weekdayLabel(day.weekday)}
-        </p>
-        <p className="text-sm font-bold leading-tight text-stone-900">
-          {formatShortDate(day.date)}
-        </p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-stone-400">
-          <span>
-            {day.opening
-              ? `${day.opening.open} – ${day.opening.close}`
-              : 'Horaires non définis'}
-          </span>
-          {day.isPast && (
-            <span className="rounded bg-stone-100 px-1 py-0.5 text-[9px] font-medium text-stone-500">
-              Passé
-            </span>
-          )}
-        </div>
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px]">
-          <span className="font-semibold text-brand-700">
-            {available} {available > 1 ? 'disponibles' : 'disponible'}
-          </span>
-          {day.unavailableCount > 0 && (
-            <span className="text-stone-400">
-              {day.unavailableCount} indisponible
-              {day.unavailableCount > 1 ? 's' : ''}
-            </span>
-          )}
-        </div>
-      </header>
+      <PlanningDayHeader
+        date={day.date}
+        availableCount={day.allDay.length + day.slots.length}
+        isPast={day.isPast}
+      />
 
       <HalfDaySection
-        label="Matin"
+        label="matin"
         hint="avant 13:00"
         items={sections.morning}
       />
@@ -354,7 +329,7 @@ function DayCard({
         onAddMeal={day.isPast ? undefined : onAddMeal}
       />
       <HalfDaySection
-        label="Après-midi"
+        label="après-midi"
         hint="dès 13:00"
         items={sections.afternoon}
         last

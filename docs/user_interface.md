@@ -1,0 +1,32 @@
+# Interface utilisateur
+
+## Disponibilités des bénévoles
+- Le titre affiche la semaine civile du lundi au dimanche, par exemple « Du 14 au 20 décembre 2026 ». Les jours de service vont du mardi au samedi.
+- Le sélecteur affiche deux semaines à la fois, avec une seule plage de dates par bouton, par exemple « 14 au 20 déc. ».
+- Les chevrons sélectionnent la semaine précédente ou suivante et la placent à gauche, avec la semaine qui suit à droite. En fin de liste, les deux dernières semaines restent affichées et la dernière se sélectionne à droite. Si des modifications sont en cours, une confirmation précède le changement de semaine.
+- Quand la semaine couvre deux mois, chaque date affiche son mois, en toutes lettres dans le titre (« Du 30 novembre au 6 décembre 2026 ») et en abrégé dans le sélecteur (« 30 nov. au 6 déc. »). Quand la semaine couvre deux années, le titre indique l’année de chaque date.
+- Le nom du jour, sa date et son année figurent sur une seule ligne, par exemple « Mardi 15 décembre 2026 ». Le sélecteur de site peut passer en dessous sur un écran étroit.
+- Le créneau principal affiche « Horaires », « de » et « à » dans le même style typographique, avec ses deux sélecteurs sur une ligne. Un second créneau affiche aussi ses deux sélecteurs côte à côte. Les messages de validation s’affichent en dessous.
+- Le bouton **Valider** enregistre la proposition du jour. Le bouton global **Enregistrer** applique les modifications manuelles.
+
+## Typographie commune
+
+Les espaces bénévole et administration utilisent une seule famille sans empattement, avec Inter en premier choix.
+
+| Taille | Usage |
+| --- | --- |
+| 28 px | Titres de page (« Bonjour Marie », « Planning de la semaine ») |
+| 20 px | Titres de section, de semaine sélectionnée et de fenêtre de dialogue |
+| 16 px | Dates des jours en semi-gras, boutons, champs et données principales |
+| 14 px | Badges, indications et messages secondaires |
+
+Les tailles sont définies en `rem`. Sur les écrans étroits, les libellés des choix peuvent revenir à la ligne dans leur colonne.
+
+## Administration
+
+- Sur ordinateur, le libellé « Administration » figure dans la barre latérale, sous le logo Emmaüs et au-dessus des liens de navigation.
+- Sur la page **Planning de la semaine**, le site et les dates figurent au-dessus du titre, par exemple « Vairé — Semaine du 8 au 12 décembre 2026 ».
+- Dans **Horaires d’ouverture**, les deux champs sont côte à côte, avec « de » et « à » en minuscules et de même style. Sur mobile, le nom du jour se place juste au-dessus.
+- Sur la page **À propos**, la phrase « Application et hébergement proposés gracieusement par » précède la ligne de crédit. Cette ligne réunit l’icône IA, le lien « Neodelphis » et la description du studio.
+- Les vues **Liste** et **Planning** affichent la date complète du jour (« Mardi 8 décembre ») et le nombre de personnes disponibles dans l’en-tête. La date peut passer à la ligne dans une colonne étroite. Les libellés « matin », « repas » et « après-midi » restent en minuscules.
+- En vue **Liste**, chaque présence affiche le prénom et le nom à 14 px sur la première ligne et les horaires à 12 px sur la seconde. Si la colonne est étroite, le nom complet et les horaires restent lisibles au survol. Dans le bloc **Repas**, les noms sont à 14 px, la plage horaire et le compteur à 12 px. En vue **Planning**, les initiales restent compactes dans les bandes et l’infobulle affiche le nom complet et les horaires.

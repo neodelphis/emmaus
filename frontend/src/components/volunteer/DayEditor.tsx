@@ -1,8 +1,8 @@
 import { useId } from 'react'
-import { Check, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
+import { Check, ChevronDown, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
 import type { DayKind, DayView, SiteCode, SiteWithHours } from '../../types'
 import { cn } from '../../lib/cn'
-import { formatDayDate, formatDayMonth, MIDDAY, minutesOf, timeFromMinutes } from '../../lib/dates'
+import { formatFullDayDate, MIDDAY, minutesOf, timeFromMinutes } from '../../lib/dates'
 import { Button } from '../ui/Button'
 
 export interface DraftDay {
@@ -104,15 +104,16 @@ function SlotHours({
   draft,
   range,
   spansMidday = false,
+  showTitle = true,
   onChange,
 }: {
   draft: DraftDay
   range: HourRange
   spansMidday?: boolean
+  showTitle?: boolean
   onChange: (times: HourRange) => void
 }) {
   const errorId = useId()
-  const isFullDay = draft.kind === 'all_day' && !draft.halfDay
   const times = slotTimes(range)
   const startOptions = spansMidday ? times.filter((time) => time < MIDDAY) : times.slice(0, -1)
   const endOptions = spansMidday ? times.filter((time) => time > MIDDAY) : times.slice(1)
@@ -126,41 +127,37 @@ function SlotHours({
 
   return (
     <>
-      <div className="mt-1.5 grid grid-cols-2 gap-3">
-        <label className="text-xs font-medium text-stone-600">
-          {isFullDay ? 'Arrivée' : 'De'}
-          <select
-            className="input mt-1 bg-white py-2"
-            value={draft.start}
-            onChange={(event) => onChange({ start: event.target.value, end: draft.end })}
-            disabled={times.length < 2}
-            aria-invalid={!!error}
-            aria-describedby={error ? errorId : undefined}
-          >
-            {!startOptions.includes(draft.start) && (
-              <option value={draft.start} disabled>{draft.start} (hors horaires)</option>
-            )}
-            {startOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-        </label>
-        <label className="text-xs font-medium text-stone-600">
-          {isFullDay ? 'Départ' : 'À'}
-          <select
-            className="input mt-1 bg-white py-2"
-            value={draft.end}
-            onChange={(event) => onChange({ start: draft.start, end: event.target.value })}
-            disabled={times.length < 2}
-            aria-invalid={!!error}
-            aria-describedby={error ? errorId : undefined}
-          >
-            {!endOptions.includes(draft.end) && (
-              <option value={draft.end} disabled>{draft.end} (hors horaires)</option>
-            )}
-            {endOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-        </label>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm font-medium text-stone-600 sm:gap-x-3">
+        {showTitle && <p>Horaires</p>}
+        {([
+          { key: 'start', label: 'de', options: startOptions },
+          { key: 'end', label: 'à', options: endOptions },
+        ] as const).map(({ key, label, options }) => (
+          <label key={key} className="flex items-center gap-0.5 sm:gap-2">
+            <span>{label}</span>
+            <span className="relative w-[3.75rem] sm:w-24">
+              <select
+                className="input appearance-none py-2 pl-0.5 pr-3 text-base tabular-nums sm:px-3"
+                value={draft[key]}
+                onChange={(event) => onChange({ start: draft.start, end: draft.end, [key]: event.target.value })}
+                disabled={times.length < 2}
+                aria-invalid={!!error}
+                aria-describedby={error ? errorId : undefined}
+              >
+                {!options.includes(draft[key]) && (
+                  <option value={draft[key]} disabled>{draft[key]} (hors horaires)</option>
+                )}
+                {options.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-0.5 top-1/2 h-3 w-2.5 -translate-y-1/2 sm:right-2"
+                aria-hidden
+              />
+            </span>
+          </label>
+        ))}
       </div>
-      {error && <p id={errorId} className="mt-1.5 text-xs text-red-700">{error}</p>}
+      {error && <p id={errorId} className="mt-1.5 text-sm text-red-700">{error}</p>}
     </>
   )
 }
@@ -215,6 +212,8 @@ export function DayEditor({
     applyMain({ kind: 'slot', ...range, site: current.site })
   }
 
+  const dayLabel = formatFullDayDate(day.date)
+
   return (
     <article
       className={cn(
@@ -227,18 +226,11 @@ export function DayEditor({
       )}
     >
       <fieldset disabled={saving}>
-        <legend className="sr-only">Disponibilité du {formatDayDate(day.date)}</legend>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
-              {formatDayDate(day.date).split(' ')[0]}
-            </p>
-            <h3 className="mt-0.5 text-base font-semibold text-stone-900">
-              {formatDayMonth(day.date)}
-            </h3>
-          </div>
+        <legend className="sr-only">Disponibilité du {dayLabel.toLowerCase()}</legend>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h3 className="text-base font-semibold text-stone-900">{dayLabel}</h3>
           <select
-            className="input w-36 shrink-0 bg-white py-1.5 text-xs"
+            className="input w-36 shrink-0 bg-white py-1.5 text-base"
             aria-label="Site de la journée"
             value={current.site}
             onChange={(event) => applyMain(draftAtSite(
@@ -253,11 +245,11 @@ export function DayEditor({
           </select>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 items-stretch gap-2">
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(min-content,1fr)] items-stretch gap-2">
           <label
             data-proposed={proposedAllDay || undefined}
             className={cn(
-              'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
+              'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-base font-medium transition',
               // Le bouton qui porte la valeur proposée se détache seul : fond
               // jaune clair et liseré jaune plus foncé, comme le bandeau. Les
               // variantes sont exclusives pour qu'aucune classe ne soit écrasée.
@@ -288,7 +280,7 @@ export function DayEditor({
               )}
               aria-hidden
             />
-            <span className="whitespace-nowrap leading-tight">Toute la journée</span>
+            <span className="max-w-full break-words leading-tight">Toute la journée</span>
           </label>
 
           <div className="grid gap-2">
@@ -317,7 +309,7 @@ export function DayEditor({
                   data-proposed={halfProposed || undefined}
                   onClick={() => selectHalfDay(option.period)}
                   className={cn(
-                    'flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition disabled:opacity-50 sm:text-xs',
+                    'flex flex-wrap items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-base font-medium leading-tight transition disabled:opacity-50',
                     // Le liseré jaune remplace temporairement la bordure du
                     // choix, qui laisse sa place aux couleurs ambre.
                     halfProposed
@@ -327,20 +319,18 @@ export function DayEditor({
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
                   )}
                 >
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap leading-tight">
-                    <Icon
-                      className={cn(
-                        'h-4 w-4',
-                        halfProposed
-                          ? 'text-amber-700'
-                          : selected
-                            ? 'text-sky-700'
-                            : 'text-stone-400',
-                      )}
-                      aria-hidden
-                    />
-                    {option.label}
-                  </span>
+                  <Icon
+                    className={cn(
+                      'h-4 w-4',
+                      halfProposed
+                        ? 'text-amber-700'
+                        : selected
+                          ? 'text-sky-700'
+                          : 'text-stone-400',
+                    )}
+                    aria-hidden
+                  />
+                  <span className="max-w-full break-words">{option.label}</span>
                 </button>
               )
             })}
@@ -348,7 +338,7 @@ export function DayEditor({
 
           <label
             className={cn(
-              'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[10px] font-medium transition sm:text-xs',
+              'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-base font-medium transition',
               unavailableSelected
                 ? 'border-stone-400 bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-400/25'
                 : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
@@ -369,14 +359,13 @@ export function DayEditor({
               )}
               aria-hidden
             />
-            <span className="whitespace-nowrap leading-tight">Indisponible</span>
+            <span className="leading-tight">Indisponible</span>
           </label>
         </div>
 
 
         {(halfDay || isFullDay) && (
-          <div className="mt-3 rounded-xl bg-stone-50 p-3">
-            <p className="text-xs font-medium text-stone-600">Horaires</p>
+          <div className="-mx-1.5 mt-3 rounded-xl bg-stone-50 px-1 py-2 sm:mx-0 sm:px-3">
             <SlotHours
               draft={current}
               range={halfDay ? halfDayRange(halfDay, opening) : opening}
@@ -389,7 +378,7 @@ export function DayEditor({
         )}
 
         {suggested && (
-          <div className="mt-3 rounded-lg bg-amber-50/70 px-3 py-2 text-xs text-amber-800">
+          <div className="mt-3 rounded-lg bg-amber-50/70 px-3 py-2 text-sm text-amber-800">
             <p className="flex items-start gap-2">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
@@ -399,13 +388,13 @@ export function DayEditor({
             </p>
             <Button
               type="button"
-              size="sm"
+              size="lg"
               onClick={onAccept}
               loading={accepting}
-              className="mt-2 min-h-11"
+              className="mt-2"
               leftIcon={<Check className="h-4 w-4" aria-hidden />}
             >
-              {accepting ? 'Enregistrement…' : 'Conserver pour ce jour'}
+              {accepting ? 'Enregistrement…' : 'Valider'}
             </Button>
           </div>
         )}
@@ -465,7 +454,7 @@ function SecondHalfDay({
         <button
           type="button"
           onClick={() => updateSecond({ kind: 'slot', ...rangeAt(site), site })}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium text-stone-500 transition hover:bg-stone-50 hover:text-brand-700"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-base font-medium text-stone-500 transition hover:bg-stone-50 hover:text-brand-700"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
           Ajouter aussi {secondHalf === 'morning' ? 'le matin' : 'l’après-midi'}
@@ -477,7 +466,7 @@ function SecondHalfDay({
   return (
     <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-sky-900">
+        <p className="text-base font-semibold text-sky-900">
           Aussi disponible {secondHalf === 'morning' ? 'le matin' : 'l’après-midi'}
         </p>
         <button
@@ -490,16 +479,19 @@ function SecondHalfDay({
         </button>
       </div>
 
-      <SlotHours
-        draft={second}
-        range={rangeAt(second.site)}
-        onChange={(times) => updateSecond({ kind: 'slot', ...times, site: second.site })}
-      />
+      <div className="mt-2">
+        <SlotHours
+          draft={second}
+          range={rangeAt(second.site)}
+          showTitle={false}
+          onChange={(times) => updateSecond({ kind: 'slot', ...times, site: second.site })}
+        />
+      </div>
 
-      <label className="mt-2 block text-xs font-medium text-stone-600">
+      <label className="mt-2 block text-base font-medium text-stone-600">
         Site
         <select
-          className="input mt-1 bg-white py-2 text-sm"
+          className="input mt-1 bg-white py-2 text-base"
           value={second.site}
           onChange={(event) => updateSecond(draftAtSite(
             second, event.target.value as SiteCode, sites, day.weekday, secondHalf,

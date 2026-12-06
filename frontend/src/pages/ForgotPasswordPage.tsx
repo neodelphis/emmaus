@@ -42,13 +42,13 @@ export function ForgotPasswordPage() {
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
                 <MailCheck className="h-6 w-6" aria-hidden />
               </div>
-              <h1 className="mt-4 text-xl font-bold text-stone-900">Demande envoyée</h1>
+              <h1 className="mt-4 text-page-title font-bold text-stone-900">Demande envoyée</h1>
               <p className="mt-2 text-sm leading-relaxed text-stone-500">
                 Si un compte existe pour <span className="font-medium text-stone-700">{email}</span>,
                 un courriel contenant un lien de réinitialisation vient d'être envoyé. Le lien
                 est valable une heure.
               </p>
-              <p className="mt-3 text-xs text-stone-400">
+              <p className="mt-3 text-sm text-stone-400">
                 En développement local, consultez MailHog pour lire le message.
               </p>
               <Link
@@ -61,7 +61,7 @@ export function ForgotPasswordPage() {
             </div>
           ) : (
             <>
-              <h1 className="text-xl font-bold text-stone-900">Mot de passe oublié</h1>
+              <h1 className="text-page-title font-bold text-stone-900">Mot de passe oublié</h1>
               <p className="mt-1.5 text-sm text-stone-500">
                 Indiquez l'adresse de votre compte administrateur. Nous vous enverrons un lien
                 pour choisir un nouveau mot de passe.

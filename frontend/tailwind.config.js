@@ -29,6 +29,9 @@ export default {
           'sans-serif',
         ],
       },
+      fontSize: {
+        'page-title': ['1.75rem', { lineHeight: '2.125rem' }],
+      },
       boxShadow: {
         card: '0 1px 2px 0 rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(6 78 59 / 0.18)',
       },

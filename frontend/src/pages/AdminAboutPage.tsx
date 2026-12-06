@@ -15,26 +15,28 @@ export function AdminAboutPage() {
           <p className="text-sm text-stone-500">Disponibilités des bénévoles</p>
         </div>
 
-        <div className="mt-6 space-y-4 border-t border-stone-100 pt-6 text-sm leading-relaxed text-stone-700">
-          <p className="flex items-start gap-2.5">
-            <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
-            <span>
-              Application et hébergement proposés gracieusement par{' '}
-              <a
-                href={NEODELPHIS_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-brand-700 underline-offset-2 hover:underline"
-              >
-                Neodelphis
-              </a>
-            </span>
-          </p>
-          <p className="flex items-start gap-2.5">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
-            <span>Studio d'ingénierie en Intelligence Artificielle</span>
-          </p>
-          <p className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs font-medium tabular-nums text-stone-500">
+        <div className="mt-6 space-y-4 border-t border-stone-100 pt-6 text-base leading-relaxed text-stone-700">
+          <div className="space-y-1">
+            <p className="flex items-start gap-2.5">
+              <HeartHandshake className="mt-1 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+              <span>Application et hébergement proposés gracieusement par</span>
+            </p>
+            <p className="flex items-start gap-2.5">
+              <Sparkles className="mt-1 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+              <span>
+                <a
+                  href={NEODELPHIS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-brand-700 underline-offset-2 hover:underline"
+                >
+                  Neodelphis
+                </a>
+                {" - Studio d'ingénierie en Intelligence Artificielle"}
+              </span>
+            </p>
+          </div>
+          <p className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-sm font-medium tabular-nums text-stone-500">
             Version {APP_VERSION}
           </p>
         </div>

@@ -110,8 +110,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     apparaissent et restent ajustables après sélection.
     Les valeurs initiales sont 08:00–12:00 et 14:00–18:00, adaptées aux horaires du site ;
     les données restent un créneau continu unique. La sélection des périodes affiche
-    deux semaines à la fois : un chevron droit décale la fenêtre, et un chevron gauche
-    apparaît dès que la semaine en cours n’est plus visible.
+    deux semaines à la fois. Les chevrons sélectionnent la semaine précédente ou suivante
+    et ajustent les deux semaines affichées. Le titre et le sélecteur présentent les dates
+    de la semaine civile, selon les
+    [règles d’affichage de l’interface bénévole](../docs/user_interface.md#disponibilités-des-bénévoles).
 18. **Identité des administrateurs.** Les champs `first_name` et `last_name` (80
     caractères, nullable) sont ajoutés sur `admin_users`. Ils sont facultatifs, modifiables
     dans la page Compte via `PATCH /api/admin/auth/me` et affichés sous le libellé
@@ -147,8 +149,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     lisible avec une quinzaine de personnes par créneau. Un créneau qui chevauche 13:00
     apparaît dans les deux listes. Les journées entières apparaissent sur fond vert dans
     les deux listes, sans bandeau séparé en haut de la journée. Les bénévoles sans réponse
-    ne sont plus signalés dans cette vue (demande explicite de l'utilisateur) ; le nombre
-    d'indisponibles ayant répondu est rappelé par jour. Sur mobile, un sélecteur de jour
+    ne sont plus signalés dans cette vue (demande explicite de l'utilisateur). L’en-tête
+    de chaque colonne affiche la date complète du jour et le nombre de personnes
+    disponibles. Sur mobile, un sélecteur de jour
     affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Les sélecteurs affichent le jour de la semaine abrégé
     et le numéro du jour dans le mois. Les listes de présences et de repas sont triées par
@@ -277,12 +280,11 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     est saisie directement). Les fonctionnalités existantes sont conservées à l'identique.
 37. **Administration : page « À propos ».** Une entrée **À propos** de la même facture que
     les autres liens de navigation est placée juste sous **Compte**, pour tous les rôles (et
-    reprise dans la barre du bas sur mobile). La page indique que l'application et
-    l'hébergement sont proposés gracieusement par Neodelphis, studio d'ingénierie en
-    intelligence artificielle, avec un lien vers le site,
-    et la **version** affichée en bas. Pour l'instant la version lue est celle de
-    `frontend/package.json` (`0.1.0`) ; la mise en production fera foi par un **tag git**, qui
-    deviendra alors la source de la version.
+    reprise dans la barre du bas sur mobile). La page indique que l’application et
+    l’hébergement sont proposés gracieusement, puis affiche le lien vers Neodelphis,
+    la description du studio et la **version** en bas. Pour l'instant, la version
+    lue est celle de `frontend/package.json` (`0.1.0`). En production, un **tag git**
+    deviendra la source de la version.
 38. **Propositions visibles depuis l'accès rapide de démonstration.** Le raccourci de la
     page de connexion liste désormais **Marie Dupont**, **Paul Durand** et **Fatima Benali**
     (par prénom et nom, indépendamment de l'adresse générée), au lieu des trois premiers
@@ -291,7 +293,7 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     créneaux) montrent le préremplissage, Fatima reste le témoin « sans réponse ». Quand
     Paul a déjà répondu à la semaine prochaine, ses propositions apparaissent la semaine
     suivante. Les jours ouverts sans réponse peuvent être préremplis, y compris après un
-    enregistrement partiel et un rechargement. **Conserver pour ce jour** enregistre
+    enregistrement partiel et un rechargement. **Valider** enregistre
     directement la proposition du jour. Le bouton **Enregistrer** applique les
     modifications manuelles des autres jours, conservées en brouillon entre-temps.
     Les créneaux proposés sont bornés par les horaires actuels du site et par la
@@ -305,8 +307,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     le cadre du jour n'est pas teinté. Quand la valeur proposée est sélectionnée, l'ambre
     remplace la bordure du choix (vert pour une journée entière, bleu pour une
     demi-journée) et l'icône prend la teinte ambre. Ce marquage disparaît **dès que le
-    bénévole agit sur le jour** : au premier clic, y compris sur « Conserver pour ce
-    jour », le bouton reprend la couleur de son type (vert pour une journée entière,
+    bénévole agit sur le jour** : au premier clic, y compris sur « Valider », le
+    bouton reprend la couleur de son type (vert pour une journée entière,
     bleu pour une demi-journée) et le bandeau se retire ; les autres jours proposés
     gardent le leur jusqu'à leur propre décision. Après l'enregistrement, plus aucun
     jour n'est démarqué : la période s'affiche comme une réponse, avec le badge

@@ -17,12 +17,7 @@ import { Card } from '../components/ui/Card'
 import { FullPageLoader } from '../components/ui/Spinner'
 import { Logo } from '../components/ui/Logo'
 import { useToast } from '../toast'
-import {
-  formatDateTime,
-  formatPeriodChip,
-  formatPeriodRange,
-  formatShortDate,
-} from '../lib/dates'
+import { formatDateTime, formatVolunteerWeek } from '../lib/dates'
 import { cn } from '../lib/cn'
 import { useHashToken } from '../lib/token'
 import { buildDayPayload, buildPeriodDrafts } from '../lib/drafts'
@@ -45,7 +40,7 @@ function InvalidLink() {
             recevoir un nouveau lien personnel.
           </p>
         </Card>
-        <p className="mt-6 text-center text-xs text-stone-400">
+        <p className="mt-6 text-center text-sm text-stone-400">
           Ne partagez jamais votre lien personnel.
         </p>
       </div>
@@ -179,11 +174,11 @@ export function VolunteerPage() {
       <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4">
         <Card className="w-full max-w-md p-6 text-center">
           <AlertCircle className="mx-auto h-8 w-8 text-red-500" aria-hidden />
-          <h1 className="mt-3 text-lg font-semibold text-stone-900">
+          <h1 className="mt-3 text-xl font-semibold text-stone-900">
             Impossible de charger la page
           </h1>
           <p className="mt-2 text-sm text-stone-500">{loadError}</p>
-          <Button className="mt-5" onClick={() => void load()} leftIcon={<RefreshCw className="h-4 w-4" />}>
+          <Button size="lg" className="mt-5" onClick={() => void load()} leftIcon={<RefreshCw className="h-4 w-4" />}>
             Réessayer
           </Button>
         </Card>
@@ -196,8 +191,9 @@ export function VolunteerPage() {
   }
 
   const firstName = access.first_name
+  const periodIndex = access.periods.indexOf(period)
 
-  const selectPeriod = (start: string) => {
+  const selectPeriod = (start: string, windowStart = periodWindow) => {
     if (saving || start === period.start) return
     if (
       dirty &&
@@ -208,9 +204,14 @@ export function VolunteerPage() {
       return
     }
     setSelected(start)
+    setPeriodWindow(windowStart)
     setDrafts({})
     setChosenDays(new Set())
     setSaveError(null)
+  }
+
+  const navigateToPeriod = (index: number) => {
+    selectPeriod(access.periods[index].start, Math.min(index, periodWindowMax))
   }
 
   const updateDay = (date: string, draft: DayDraft, confirmed = false) => {
@@ -287,7 +288,7 @@ export function VolunteerPage() {
           <Logo />
           <div className="mt-8">
             <p className="text-sm font-medium text-brand-200">Votre espace personnel</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="mt-1 text-page-title font-bold tracking-tight">
               Bonjour {firstName}
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-brand-100/80">
@@ -301,8 +302,8 @@ export function VolunteerPage() {
         <Card className="overflow-visible p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="mt-0.5 text-lg font-semibold first-letter:uppercase text-stone-900">
-                {formatPeriodRange(period.start, period.end)}
+              <h2 className="mt-0.5 text-xl font-semibold text-stone-900">
+                {formatVolunteerWeek(period.start, period.end, 'title')}
               </h2>
             </div>
             <div aria-live="polite">
@@ -321,13 +322,14 @@ export function VolunteerPage() {
             </div>
           </div>
 
-          <div className="-mx-1 mt-4 flex items-stretch gap-2 px-1">
-            {periodWindow > 0 && (
+          <nav aria-label="Semaines de disponibilité" className="-mx-1 mt-4 flex items-stretch gap-2 px-1">
+            {periodIndex > 0 && (
               <button
                 type="button"
-                aria-label="Afficher les semaines précédentes"
-                onClick={() => setPeriodWindow((current) => Math.max(0, current - 1))}
-                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50"
+                aria-label="Semaine précédente"
+                disabled={saving !== null}
+                onClick={() => navigateToPeriod(periodIndex - 1)}
+                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden />
               </button>
@@ -349,37 +351,28 @@ export function VolunteerPage() {
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
                     )}
                   >
-                    <span className="block text-[11px] font-semibold leading-tight sm:text-xs">
-                      {formatPeriodChip(item.start, access.today)}
-                    </span>
-                    <span
-                      className={cn(
-                        'mt-0.5 block truncate text-[10px] sm:text-[11px]',
-                        isSelected ? 'text-brand-100' : 'text-stone-400',
-                      )}
-                    >
-                      {formatShortDate(item.start)} – {formatShortDate(item.end)}
+                    <span className="block text-base font-semibold leading-tight">
+                      {formatVolunteerWeek(item.start, item.end, 'short')}
                     </span>
                   </button>
                 )
               })}
             </div>
-            {periodWindow < periodWindowMax && (
+            {periodIndex < access.periods.length - 1 && (
               <button
                 type="button"
-                aria-label="Afficher les semaines suivantes"
-                onClick={() =>
-                  setPeriodWindow((current) => Math.min(periodWindowMax, current + 1))
-                }
-                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50"
+                aria-label="Semaine suivante"
+                disabled={saving !== null}
+                onClick={() => navigateToPeriod(periodIndex + 1)}
+                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden />
               </button>
             )}
-          </div>
+          </nav>
 
           {period.submitted_at && (
-            <p className="mt-3 text-xs text-stone-400">
+            <p className="mt-3 text-sm text-stone-400">
               Dernière modification : {formatDateTime(period.submitted_at)}
             </p>
           )}
@@ -431,7 +424,7 @@ export function VolunteerPage() {
                 <div className="flex items-center justify-between gap-3">
                   <p
                     className={cn(
-                      'text-xs',
+                      'text-sm',
                       dirty ? 'font-medium text-brand-800' : 'text-stone-500',
                     )}
                     aria-live="polite"
@@ -443,6 +436,8 @@ export function VolunteerPage() {
                         : 'Aucune réponse enregistrée pour cette période.'}
                   </p>
                   <Button
+                    size="lg"
+                    className="shrink-0"
                     onClick={() => void saveDays()}
                     loading={saving !== null && !saving.proposalDate}
                     // Grisé tant que rien n'a changé : l'action n'a de sens qu'après
@@ -458,14 +453,14 @@ export function VolunteerPage() {
           )}
         </Card>
 
-        <div className="mt-6 flex flex-col items-center gap-2 text-center text-xs text-stone-400">
+        <div className="mt-6 flex flex-col items-center gap-2 text-center text-sm text-stone-400">
           <p className="inline-flex items-center gap-1.5">
             <Lock className="h-3.5 w-3.5" aria-hidden />
             Ce lien est personnel, ne le partagez pas.
           </p>
         </div>
 
-        <footer className="mt-8 border-t border-stone-200 pb-6 pt-5 text-center text-xs text-stone-500">
+        <footer className="mt-8 border-t border-stone-200 pb-6 pt-5 text-center text-sm text-stone-500">
           <p>
             <a
               href="https://neodelphis.com/"

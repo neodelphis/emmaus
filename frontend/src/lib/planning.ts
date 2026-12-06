@@ -49,7 +49,7 @@ export function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
 
     return {
       date: day.date,
-      weekday: day.weekday,
+      availableCount: day.allDay.length + day.slots.length,
       opening: day.opening,
       isPast: day.isPast,
       entries,
