@@ -5,7 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, require_admin, require_super_admin
-from app.domain.availability import TimeWindow, validate_time_window
+from app.domain.availability import (
+    OpeningSchedule,
+    TimeWindow,
+    validate_opening_schedule,
+)
 from app.domain.sites import SITES
 from app.models import SiteOpeningHours
 from app.schemas import (
@@ -46,9 +50,6 @@ def update_opening_hours(
     payload: OpeningHoursUpdateIn,
     session: Session = Depends(get_db),
 ) -> list[OpeningHoursOut]:
-    for item in payload.hours:
-        validate_time_window(TimeWindow(open_time=item.open, close_time=item.close))
-
     existing = {
         hours.weekday: hours
         for hours in session.scalars(
@@ -57,16 +58,17 @@ def update_opening_hours(
     }
     for item in payload.hours:
         row = existing.get(item.weekday)
+        schedule = OpeningSchedule(
+            TimeWindow(item.open, item.morning_end),
+            TimeWindow(item.afternoon_start, item.close),
+        )
+        validate_opening_schedule(schedule)
         if row is None:
-            row = SiteOpeningHours(
-                site=site,
-                weekday=item.weekday,
-                open_time=item.open,
-                close_time=item.close,
-            )
+            row = SiteOpeningHours(site=site, weekday=item.weekday)
             session.add(row)
-        else:
-            row.open_time = item.open
-            row.close_time = item.close
+        row.open_time = item.open
+        row.close_time = item.close
+        row.morning_end_time = schedule.morning.close_time
+        row.afternoon_start_time = schedule.afternoon.open_time
     session.commit()
     return opening_hours_out(load_opening_hours(session, site))

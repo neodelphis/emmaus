@@ -4,7 +4,13 @@ from datetime import time
 
 import pytest
 
-from app.domain.availability import TimeWindow, validate_day_answer, validate_time_window
+from app.domain.availability import (
+    DEFAULT_OPENING,
+    OpeningSchedule,
+    TimeWindow,
+    validate_day_answer,
+    validate_opening_schedule,
+)
 from app.domain.errors import DomainError
 
 WINDOW = TimeWindow(open_time=time(8, 0), close_time=time(18, 0))
@@ -60,8 +66,22 @@ def test_slot_requires_configured_hours() -> None:
 
 
 def test_opening_hours_validation() -> None:
-    validate_time_window(WINDOW)
+    validate_opening_schedule(DEFAULT_OPENING)
     with pytest.raises(DomainError):
-        validate_time_window(TimeWindow(open_time=time(9, 15), close_time=time(18, 0)))
+        validate_opening_schedule(
+            OpeningSchedule(TimeWindow(time(9, 10), time(12, 15)), DEFAULT_OPENING.afternoon)
+        )
     with pytest.raises(DomainError):
-        validate_time_window(TimeWindow(open_time=time(18, 0), close_time=time(9, 0)))
+        validate_opening_schedule(
+            OpeningSchedule(TimeWindow(time(8), time(14, 15)), DEFAULT_OPENING.afternoon)
+        )
+
+
+def test_slot_can_end_at_an_off_grid_closing_time() -> None:
+    validate_day_answer(
+        kind="slot", start=time(10), end=time(12, 15), window=DEFAULT_OPENING.morning
+    )
+    with pytest.raises(DomainError):
+        validate_day_answer(
+            kind="slot", start=time(10), end=time(12, 30), window=DEFAULT_OPENING.morning
+        )

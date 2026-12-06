@@ -70,7 +70,7 @@ def test_meal_exclusion_requires_an_all_day_availability(client, volunteer) -> N
         f"/api/admin/volunteers/{volunteer['id']}/meal-exclusions/2026-11-25"
     )
     assert response.status_code == 409
-    assert "toute la journée" in response.json()["detail"].lower()
+    assert "avant et après la pause" in response.json()["detail"]
 
     # Aucune disponibilité du tout.
     response = client.put(
@@ -175,3 +175,41 @@ def test_meal_exclusion_is_reset_when_the_site_changes(client, volunteer) -> Non
     )
     _save_day(client, volunteer["token"], **FULL_DAY)
     assert _week_day(client, volunteer["id"], "2026-11-24")["meal_excluded"] is False
+
+@pytest.mark.parametrize(("morning_end", "afternoon_start"), [
+    ("12:00", "14:00"),
+    ("12:15", "14:30"),
+])
+def test_two_halves_that_do_not_reach_the_pause_do_not_include_lunch(
+    client, volunteer, morning_end, afternoon_start
+) -> None:
+    _save_day(
+        client, volunteer["token"],
+        matin={"kind": "slot", "start": "09:00", "end": morning_end},
+        apres_midi={"kind": "slot", "start": afternoon_start, "end": "16:00"},
+    )
+    day = _week_day(client, volunteer["id"], "2026-11-24")
+    assert day["meal_eligible"] is False
+    assert day["matin"]["end"] == morning_end
+    assert day["apres_midi"]["start"] == afternoon_start
+    url = f"/api/admin/volunteers/{volunteer['id']}/meal-exclusions/2026-11-24"
+    assert client.put(url).status_code == 409
+    assert client.delete(url).status_code == 409
+
+
+def test_meal_uses_the_pause_configured_for_that_site_and_day(client, volunteer) -> None:
+    site_url = "/api/admin/sites/vaire/opening-hours"
+    hours = client.get(site_url).json()
+    hours[0].update(morning_end="12:45", afternoon_start="14:15")
+    assert client.put(site_url, json={"hours": hours}).status_code == 200
+
+    _save_day(
+        client, volunteer["token"],
+        matin={"kind": "slot", "start": "08:00", "end": "12:45"},
+        apres_midi={"kind": "slot", "start": "14:15", "end": "17:00"},
+    )
+    day = _week_day(client, volunteer["id"], "2026-11-24")
+    assert day["meal_eligible"] is True
+    assert day["matin"]["end"] == "12:45"
+    assert day["apres_midi"]["start"] == "14:15"
+    _exclude(client, volunteer["id"])

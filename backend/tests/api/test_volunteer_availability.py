@@ -96,8 +96,8 @@ def test_save_partial_period_and_admin_distinction(client, volunteer) -> None:
     assert payload["submitted_at"] is not None
     days = {day["date"]: day for day in payload["days"]}
     assert days["2026-11-18"]["answer"] == {
-        "matin": {"kind": "all_day", "start": None, "end": None, "site": "vaire"},
-        "apres_midi": {"kind": "all_day", "start": None, "end": None, "site": "vaire"},
+        "matin": {"kind": "all_day", "start": "08:00", "end": "12:15", "site": "vaire"},
+        "apres_midi": {"kind": "all_day", "start": "14:00", "end": "18:00", "site": "vaire"},
     }
     assert days["2026-11-19"]["answer"]["matin"]["start"] == "09:00"
     assert days["2026-11-19"]["answer"]["apres_midi"]["start"] == "14:00"
@@ -258,7 +258,7 @@ def test_partial_save_preserves_other_suggestions(client, volunteer, db_session)
     week = client.get(f"/api/admin/week?period_start={period_start}").json()
     row = next(item for item in week["volunteers"] if item["id"] == volunteer["id"])
     statuses = {day["date"]: day["status"] for day in row["days"]}
-    assert statuses[tuesday] == "all_day"
+    assert statuses[tuesday] == "slot"
     assert statuses[wednesday] == "unavailable"
     assert statuses[thursday] == "unanswered"
 
@@ -345,7 +345,7 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
             "days": [
                 {
                     "date": "2026-11-19",
-                    "matin": {"kind": "slot", "start": "08:00", "end": "13:00"},
+                    "matin": {"kind": "slot", "start": "08:00", "end": "12:15"},
                 }
             ]
         },
@@ -370,6 +370,20 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
     )
     assert thursday["answer"]["matin"]["start"] == "08:00"
 
+    # Une demi-journée inchangée peut être conservée en retouchant l’autre.
+    preserved = client.put(
+        "/api/volunteer/periods/2026-11-17",
+        headers=headers,
+        json={"days": [{
+            "date": "2026-11-19",
+            "matin": {"kind": "slot", "start": "08:00", "end": "12:15"},
+            "apres_midi": {"kind": "slot", "start": "14:00", "end": "15:30"},
+        }]},
+    )
+    assert preserved.status_code == 200
+    kept = next(day for day in preserved.json()["days"] if day["date"] == "2026-11-19")
+    assert kept["answer"]["matin"] == thursday["answer"]["matin"]
+
     # Une nouvelle saisie doit respecter les nouvelles bornes.
     response = client.put(
         "/api/volunteer/periods/2026-11-17",
@@ -392,7 +406,7 @@ def test_changing_opening_hours_does_not_rewrite_existing_answers(client, volunt
             "days": [
                 {
                     "date": "2026-11-19",
-                    "matin": {"kind": "slot", "start": "09:00", "end": "13:00"},
+                    "matin": {"kind": "slot", "start": "09:00", "end": "12:15"},
                     "apres_midi": {"kind": "slot", "start": "14:00", "end": "16:00"},
                 }
             ]

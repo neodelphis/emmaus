@@ -27,7 +27,12 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database import Base, utcnow
-from app.domain.availability import HALF_DAY_AFTERNOON, HALF_DAY_MORNING, half_day_of
+from app.domain.availability import (
+    DEFAULT_OPENING,
+    HALF_DAY_AFTERNOON,
+    HALF_DAY_MORNING,
+    validate_day_answer,
+)
 from app.domain.periods import (
     PARIS,
     current_period_start,
@@ -39,6 +44,7 @@ from app.domain.periods import (
 from app.domain.sites import DEFAULT_SITE, SITE_CODES, site_name
 from app.models import AdminUser, AvailabilityResponse, DayAvailability, Volunteer
 from app.security import hash_password
+from app.services.bootstrap import ensure_site_opening_hours
 from app.services.links import LinkService
 
 DEMO_DOMAIN = "@demo.emmaus.fr"
@@ -71,6 +77,12 @@ class DemoDay:
     second: DemoDay | None = None
 
 
+def half_day_of(start: time) -> str:
+    return (
+        HALF_DAY_MORNING if start < DEFAULT_OPENING.afternoon.open_time else HALF_DAY_AFTERNOON
+    )
+
+
 def all_day(site: SiteCode | None = None) -> DemoDay:
     return DemoDay("all_day", site=site)
 
@@ -78,8 +90,10 @@ def all_day(site: SiteCode | None = None) -> DemoDay:
 def slot(start: str, end: str, site: SiteCode | None = None) -> DemoDay:
     start_time = time.fromisoformat(start)
     end_time = time.fromisoformat(end)
-    if not start_time < end_time:
-        raise ValueError(f"Créneau invalide : {start} – {end}")
+    validate_day_answer(
+        kind="slot", start=start_time, end=end_time,
+        window=DEFAULT_OPENING.for_half(half_day_of(start_time)),
+    )
     return DemoDay("slot", start_time, end_time, site)
 
 
@@ -245,17 +259,17 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 period="history",
                 weeks=4,
                 days={
-                    1: slot("10:00", "16:00"),
-                    2: slot("10:00", "16:00"),
-                    3: slot("10:00", "16:00"),
-                    4: slot("10:00", "14:00"),
+                    1: slot("10:00", "12:15"),
+                    2: slot("10:00", "12:15"),
+                    3: slot("10:00", "12:15"),
+                    4: slot("10:00", "12:15"),
                 },
             ),
             ResponsePattern(
                 period="current",
                 days={
-                    1: slot("10:00", "16:00"),
-                    2: slot("10:00", "16:00"),
+                    1: slot("10:00", "12:15"),
+                    2: slot("10:00", "12:15"),
                     4: all_day(),
                 },
             ),
@@ -277,7 +291,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 period="current",
                 days={
                     1: all_day(),
-                    3: slot("09:00", "13:00"),
+                    3: slot("09:00", "12:15"),
                     4: all_day(site="vaire"),
                 },
             ),
@@ -285,7 +299,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 period="next",
                 days={
                     1: all_day(),
-                    2: slot("09:00", "13:00"),
+                    2: slot("09:00", "12:15"),
                     4: slot("15:00", "18:00"),
                 },
             ),
@@ -365,7 +379,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 days={
                     1: all_day(),
                     3: all_day(),
-                    4: slot("09:00", "13:00", site="vaire"),
+                    4: slot("09:00", "12:15", site="vaire"),
                 },
             ),
         ),
@@ -389,7 +403,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
             ResponsePattern(
                 period="next",
                 days={
-                    1: slot("10:00", "16:00"),
+                    1: slot("10:00", "12:15"),
                     3: all_day(),
                     4: all_day(),
                 },
@@ -433,7 +447,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 period="current",
                 days={
                     1: all_day(),
-                    2: slot("08:00", "13:00"),
+                    2: slot("08:00", "12:15"),
                     4: all_day(),
                 },
             ),
@@ -482,7 +496,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
             ResponsePattern(
                 period="current",
                 days={
-                    0: slot("09:00", "13:00"),
+                    0: slot("09:00", "12:15"),
                     2: all_day(),
                     4: all_day(),
                 },
@@ -534,7 +548,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 days={
                     1: all_day(),
                     2: all_day(),
-                    3: slot("10:00", "16:00"),
+                    3: slot("10:00", "12:15"),
                 },
             ),
             ResponsePattern(
@@ -591,7 +605,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
             ResponsePattern(
                 period="next",
                 days={
-                    0: slot("09:00", "13:00"),
+                    0: slot("09:00", "12:15"),
                     2: all_day(),
                     4: slot("08:00", "12:00", site="les-essarts"),
                 },
@@ -659,7 +673,7 @@ DEMO_VOLUNTEERS: tuple[VolunteerSpec, ...] = (
                 days={
                     0: all_day(),
                     3: all_day(),
-                    4: slot("09:00", "13:00"),
+                    4: slot("09:00", "12:15"),
                 },
             ),
             ResponsePattern(
@@ -801,49 +815,36 @@ def _add_response(session: Session, volunteer: Volunteer, planned: PlannedRespon
     session.flush()
     dates = period_days(planned.period_start)
     for offset, day in planned.days.items():
-        site = day.site or volunteer.default_site
-        if day.kind == "all_day":
-            # Une journée complète est stockée comme deux demi-journées, sur le
-            # même site : c'est ce que fait l'API, et c'est la seule forme que
-            # la base accepte depuis le passage à deux lignes par jour.
-            for half_day in (HALF_DAY_MORNING, HALF_DAY_AFTERNOON):
-                session.add(
-                    DayAvailability(
-                        response_id=response.id,
-                        day_date=dates[offset],
-                        half_day=half_day,
-                        kind="all_day",
-                        start_time=None,
-                        end_time=None,
-                        site=site,
+        for half in (day, day.second):
+            if half is None:
+                continue
+            site = half.site or volunteer.default_site
+            if half.kind == "all_day":
+                for half_day in (HALF_DAY_MORNING, HALF_DAY_AFTERNOON):
+                    window = DEFAULT_OPENING.for_half(half_day)
+                    session.add(
+                        DayAvailability(
+                            response_id=response.id,
+                            day_date=dates[offset],
+                            half_day=half_day,
+                            kind="all_day",
+                            start_time=window.open_time,
+                            end_time=window.close_time,
+                            site=site,
+                        )
                     )
-                )
-            continue
-        # Un créneau n'occupe qu'une demi-journée, selon son heure de début.
-        assert day.start is not None
-        session.add(
-            DayAvailability(
-                response_id=response.id,
-                day_date=dates[offset],
-                half_day=half_day_of(day.start),
-                kind="slot",
-                start_time=day.start,
-                end_time=day.end,
-                site=site,
-            )
-        )
-        if day.second is not None:
-            second = day.second
-            assert second.start is not None
+                continue
+            assert half.start is not None and half.end is not None
+            half_day = half_day_of(half.start)
             session.add(
                 DayAvailability(
                     response_id=response.id,
                     day_date=dates[offset],
-                    half_day=half_day_of(second.start),
+                    half_day=half_day,
                     kind="slot",
-                    start_time=second.start,
-                    end_time=second.end,
-                    site=second.site or volunteer.default_site,
+                    start_time=half.start,
+                    end_time=half.end,
+                    site=site,
                 )
             )
 
@@ -861,6 +862,7 @@ def seed_demo(
     plan = plan or build_demo_plan(today_paris())
 
     with Session(engine) as session:
+        ensure_site_opening_hours(session)
         existing = session.scalars(
             select(Volunteer).where(Volunteer.email.like(f"%{DEMO_DOMAIN}"))
         ).all()

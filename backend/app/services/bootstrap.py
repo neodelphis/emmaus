@@ -1,48 +1,27 @@
 from __future__ import annotations
 
 import logging
-from datetime import time
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.domain.availability import DEFAULT_OPENING
 from app.domain.sites import DEFAULT_SITE, SITES
 from app.models import AdminUser, DayAvailability, SiteOpeningHours, Volunteer
 from app.security import hash_password
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_OPEN_TIME = time(8, 0)
-DEFAULT_CLOSE_TIME = time(18, 0)
 OPENING_WEEKDAYS = (1, 2, 3, 4, 5)
 
 
 def ensure_site_opening_hours(session: Session) -> None:
-    """Initialise les horaires par site, en reprenant l'ancienne table globale."""
+    """Initialise les horaires de chaque site et jour de service."""
     existing = {
         (row.site, row.weekday)
         for row in session.scalars(select(SiteOpeningHours)).all()
     }
-
-    if not any(site == DEFAULT_SITE for site, _ in existing):
-        legacy_table = session.scalar(text("SELECT to_regclass('public.opening_hours')"))
-        if legacy_table is not None:
-            legacy_rows = session.execute(
-                text("SELECT weekday, open_time, close_time FROM opening_hours")
-            ).all()
-            for row in legacy_rows:
-                session.add(
-                    SiteOpeningHours(
-                        site=DEFAULT_SITE,
-                        weekday=row.weekday,
-                        open_time=row.open_time,
-                        close_time=row.close_time,
-                    )
-                )
-                existing.add((DEFAULT_SITE, row.weekday))
-            if legacy_rows:
-                session.flush()
 
     for site in SITES:
         for weekday in OPENING_WEEKDAYS:
@@ -51,8 +30,10 @@ def ensure_site_opening_hours(session: Session) -> None:
                     SiteOpeningHours(
                         site=site.code,
                         weekday=weekday,
-                        open_time=DEFAULT_OPEN_TIME,
-                        close_time=DEFAULT_CLOSE_TIME,
+                        open_time=DEFAULT_OPENING.morning.open_time,
+                        close_time=DEFAULT_OPENING.afternoon.close_time,
+                        morning_end_time=DEFAULT_OPENING.morning.close_time,
+                        afternoon_start_time=DEFAULT_OPENING.afternoon.open_time,
                     )
                 )
     session.commit()

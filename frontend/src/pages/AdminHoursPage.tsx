@@ -11,16 +11,20 @@ import type { OpeningHours, Site, SiteCode } from '../types'
 
 function validateHours(hours: OpeningHours[]): string | null {
   for (const row of hours) {
-    if (!row.open || !row.close) {
-      return `Renseignez les deux horaires du ${weekdayLabel(row.weekday).toLowerCase()}.`
+    const { open, morning_end, afternoon_start, close } = row
+    const label = weekdayLabel(row.weekday).toLowerCase()
+    const times = [open, morning_end, afternoon_start, close]
+    if (times.some((value) => !value)) {
+      return `Renseignez les quatre horaires du ${label}.`
     }
-    if (minutesOf(row.open) % 30 !== 0 || minutesOf(row.close) % 30 !== 0) {
-      return `Les horaires du ${weekdayLabel(row.weekday).toLowerCase()} doivent suivre un pas de 30 minutes.`
+    if (times.some((value) => minutesOf(value) % 15 !== 0)) {
+      return `Les horaires du ${label} doivent suivre un pas de 15 minutes.`
     }
-    if (minutesOf(row.open) >= minutesOf(row.close)) {
-      return `La fermeture doit être postérieure à l'ouverture du ${weekdayLabel(
-        row.weekday,
-      ).toLowerCase()}.`
+    if (open > morning_end || morning_end > afternoon_start || afternoon_start > close) {
+      return `Les horaires du matin doivent précéder ceux de l’après-midi du ${label}.`
+    }
+    if (open === morning_end && afternoon_start === close) {
+      return `Au moins une demi-journée doit être ouverte le ${label}.`
     }
   }
   return null
@@ -102,7 +106,7 @@ export function AdminHoursPage() {
     }
   }
 
-  const update = (weekday: number, field: 'open' | 'close', value: string) => {
+  const update = (weekday: number, field: keyof Omit<OpeningHours, 'weekday'>, value: string) => {
     setSchedule((current) => current && current.site === site
       ? {
           ...current,
@@ -139,7 +143,7 @@ export function AdminHoursPage() {
         title="Horaires d'ouverture"
         description={`${
           sites.find((item) => item.code === site)?.name ?? 'Site'
-        } — définissez la plage horaire dans laquelle les bénévoles peuvent proposer un créneau.`}
+        } — définissez les horaires du matin et de l’après-midi.`}
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
@@ -198,7 +202,7 @@ export function AdminHoursPage() {
             {hours.map((row) => (
               <div
                 key={row.weekday}
-                className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(7rem,1fr)_minmax(0,22rem)] sm:items-center sm:gap-4 md:px-5"
+                className="grid gap-3 px-4 py-4 lg:grid-cols-[minmax(7rem,1fr)_minmax(0,36rem)] lg:items-center md:px-5"
               >
                 <div className="flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
@@ -208,23 +212,42 @@ export function AdminHoursPage() {
                     {weekdayLabel(row.weekday)}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-sm font-medium text-stone-600 sm:gap-3">
+                <div className="grid gap-3 text-sm font-medium text-stone-600 sm:grid-cols-2">
                   {([
-                    { field: 'open', label: 'de', description: 'ouverture' },
-                    { field: 'close', label: 'à', description: 'fermeture' },
-                  ] as const).map(({ field, label, description }) => (
-                    <label key={field} className="flex min-w-0 items-center gap-1.5">
-                      <span>{label}</span>
-                      <input
-                        type="time"
-                        className="input min-w-0 px-1.5 py-2 tabular-nums sm:px-3"
-                        step={1800}
-                        value={row[field]}
-                        disabled={saving}
-                        onChange={(event) => update(row.weekday, field, event.target.value)}
-                        aria-label={`${label} (${description} du ${weekdayLabel(row.weekday).toLowerCase()})`}
-                      />
-                    </label>
+                    {
+                      title: 'Matin',
+                      fields: [
+                        { field: 'open', label: 'de', description: 'ouverture' },
+                        { field: 'morning_end', label: 'à', description: 'fin du matin' },
+                      ],
+                    },
+                    {
+                      title: 'Après-midi',
+                      fields: [
+                        { field: 'afternoon_start', label: 'de', description: 'reprise' },
+                        { field: 'close', label: 'à', description: 'fermeture' },
+                      ],
+                    },
+                  ] as const).map(({ title, fields }) => (
+                    <fieldset key={title} className="min-w-0">
+                      <legend className="mb-1 font-semibold">{title}</legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        {fields.map(({ field, label, description }) => (
+                          <label key={field} className="flex min-w-0 items-center gap-1.5">
+                            <span>{label}</span>
+                            <input
+                              type="time"
+                              className="input min-w-0 px-1.5 py-2 tabular-nums"
+                              step={900}
+                              value={row[field]}
+                              disabled={saving}
+                              onChange={(event) => update(row.weekday, field, event.target.value)}
+                              aria-label={`${label} (${description} du ${weekdayLabel(row.weekday).toLowerCase()})`}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
                   ))}
                 </div>
               </div>
@@ -234,8 +257,8 @@ export function AdminHoursPage() {
       </Card>
 
       <p className="text-sm text-stone-400">
-        Valeurs initiales : 08:00–18:00 du mardi au samedi. Un créneau doit tenir dans la
-        plage d'ouverture et suivre un pas de 30 minutes.
+        Horaires par défaut du mardi au samedi : 08:00–12:15 et 14:00–18:00.
+        Les bénévoles choisissent par demi-heure ou jusqu’à l’heure de fermeture exacte.
       </p>
 
       <div className="flex justify-end md:hidden">

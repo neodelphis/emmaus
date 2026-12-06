@@ -7,9 +7,8 @@ Chaque site possède son propre planning et ses propres horaires d'ouverture.
 
 Le planning affiche une colonne par jour avec deux listes, **Matin** et **Après-midi**,
 un créneau **Repas** et les horaires de chacun. Les disponibilités « toute la journée »
-apparaissent sur fond vert dans les deux listes et sont inscrites par défaut au repas de
-12:30–13:30. Seuls les bénévoles ayant répondu avec une disponibilité apparaissent dans
-cette vue : les bénévoles sans réponse n'y sont plus signalés. L'administration reprend
+apparaissent sur fond vert dans les deux listes. Le repas suit la pause du midi configurée
+pour le site. Seuls les bénévoles ayant déclaré une disponibilité apparaissent dans cette vue : les bénévoles sans réponse n'y sont plus signalés. L'administration reprend
 par défaut le dernier site qu'elle a consulté.
 
 L'espace personnel du bénévole ne montre que les jours encore modifiables. Les choix
@@ -161,6 +160,12 @@ utiliser `npx playwright show-trace <chemin-vers-trace.zip>`.
 
 ### Données de démonstration
 
+Les quatre bornes d’ouverture font partie du nouveau schéma PostgreSQL. Pour utiliser
+ce schéma, recréez la base de développement avant de relancer et de peupler la pile.
+`docker compose down --volumes` efface les données locales. Redémarrez ensuite avec
+`docker compose up -d --build` puis lancez le script ci-dessous. Le staging suit la
+[procédure de recréation de sa base](docs/DEPLOYMENT_STAGING.md#schéma-de-base-périmé).
+
 Pour peupler la base avec des bénévoles fictifs et afficher leurs liens personnels :
 
 ```bash
@@ -243,15 +248,14 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
 - Un jour reste modifiable jusqu'à 23 h 59 la veille, dans le fuseau `Europe/Paris`.
   Une journée non renseignée dans une période **soumise** vaut « indisponible » ; une
   période **non soumise** est affichée « sans réponse » à l'administration.
-- Deux sites : Vairé et Les Essarts. Chaque bénévole a un site d'affectation par défaut
-  et peut choisir l'autre site pour une journée donnée. Une seule disponibilité et un
-  seul site sont possibles par jour.
-- Réponse par jour : vide, toute la journée, ou **Matin / Après-midi**. Chaque demi-journée
-  préremplit un créneau continu (08:00–12:00 ou 14:00–18:00, adapté aux horaires du site),
-  que le bénévole peut ajuster par pas de 30 minutes. Les jours clôturés ne sont pas
-  affichés dans son espace personnel.
-- Horaires par défaut 08:00–18:00 du mardi au samedi, propres à chaque site et modifiables
-  sans réécrire les réponses existantes.
+- Deux sites, Vairé et Les Essarts. Chaque bénévole a un site d’affectation par défaut
+  et peut choisir un site différent pour chaque demi-journée.
+- Les choix **Matin** et **Après-midi** préremplissent les horaires du site. Le bénévole
+  peut choisir une heure à la demi-heure ou les bornes exactes de la demi-journée.
+  **Toute la journée** réserve les deux demi-journées, séparées par la pause.
+- Les horaires par défaut sont **08:00–12:15 et 14:00–18:00**, du mardi au samedi
+  sur les deux sites. L’administrateur principal règle les quatre bornes au quart d’heure,
+  par site et par jour. Les horaires des déclarations enregistrées sont conservés.
 - Propositions : créneau le plus fréquent parmi les quatre dernières périodes **achevées**
   renseignées, jamais les périodes futures ; jours vides ignorés ; « toute la journée »
   distincte ; créneaux proches si début et fin diffèrent d'au plus 30 minutes ; égalités
@@ -263,11 +267,10 @@ Il lit les identifiants dans `.env` et ne doit être utilisé qu'en local.
 - Les enregistrements de période d'un même bénévole sont sérialisés (verrou de ligne
   PostgreSQL) : deux sauvegardes simultanées ne provoquent pas d'erreur, la dernière
   l'emporte.
-- Repas de midi (12:30–13:30) : les bénévoles disponibles toute la journée y sont inscrits
-  par défaut. L'administration peut les retirer avec confirmation et les réinscrire ; les
-  bénévoles ayant seulement un créneau ne sont pas inscrits automatiquement. Un retrait
-  est conservé si le bénévole réenregistre « toute la journée » sur le même site, et
-  disparaît dès que sa journée change de type ou de site.
+- Le repas suit la pause de midi affichée dans les deux vues du planning.
+  Les bénévoles présents jusqu’à la fin du matin et dès la reprise de l’après-midi
+  sur le même site y sont inscrits par défaut. L’administration peut les retirer avec
+  confirmation et les réinscrire.
 
 ## Sécurité et données
 

@@ -73,14 +73,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     devra mettre à jour ce document, le README et les configurations.
 12. **Image de build frontend.** Le build utilise `node:24-bookworm-slim` et non Alpine :
     le binaire natif de Rollup employé par Vite échoue sur musl avec la version actuelle.
-13. **Repas de midi.** Les bénévoles disponibles **toute la journée** sont inscrits par
-    défaut au repas de 12:30–13:30. Une table `meal_exclusions` conserve uniquement les
-    retraits ; l'absence de ligne vaut inscription. L'administration peut retirer un
-    bénévole avec une confirmation et le réinscrire. Les bénévoles ayant seulement un
-    créneau horaire ne sont pas concernés par ce repas. Le retrait ne survit qu'à un
-    réenregistrement « toute la journée » **sur le même site** : tout autre changement de
-    la journée (créneau, indisponible, autre site) supprime l'exclusion et réinscrit le
-    bénévole par défaut s'il redevient disponible toute la journée.
+13. **Repas de midi.** Le repas suit la pause du site et du jour. Les bénévoles présents
+    jusqu’à la fin du matin et dès la reprise de l’après-midi sur le même site y sont
+    inscrits par défaut. `meal_exclusions` conserve les retraits manuels. La perte
+    d’éligibilité ou le changement de site lors d’un enregistrement efface le retrait.
 14. **Genre des administrateurs.** Un champ `gender` (`homme` ou `femme`, nullable pour
     les comptes historiques) est stocké sur `admin_users`. Il est requis à la création
     d’un compte et modifiable dans la page Compte via `PATCH /api/admin/auth/me`. Le
@@ -108,8 +104,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     ligne en trois colonnes : **Toute la journée** à gauche, **Matin** et **Après-midi**
     empilés au centre, **Indisponible** à droite. Les horaires des demi-journées
     apparaissent et restent ajustables après sélection.
-    Les valeurs initiales sont 08:00–12:00 et 14:00–18:00, adaptées aux horaires du site ;
-    les données restent un créneau continu unique. La sélection des périodes affiche
+    Les valeurs initiales sont 08:00–12:15 et 14:00–18:00 sur les deux sites. La
+    sélection des périodes affiche
     deux semaines à la fois. Les chevrons sélectionnent la semaine précédente ou suivante
     et ajustent les deux semaines affichées. Le titre et le sélecteur présentent les dates
     de la semaine civile, selon les
@@ -143,16 +139,11 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     le script de démonstration renseigne les deux. Aucune migration des données
     historiques : les bases de développement et de staging sont recréées puis repeuplées
     avec `seed_demo.py`.
-22. **Planning par demi-journées.** La vue administration présente une carte par jour,
-    avec deux listes : **Matin** (avant 13:00) et **Après-midi** (dès 13:00). Chaque
-    bénévole y figure avec ses horaires réels, sans positionnement horaire, afin de rester
-    lisible avec une quinzaine de personnes par créneau. Un créneau qui chevauche 13:00
-    apparaît dans les deux listes. Les journées entières apparaissent sur fond vert dans
-    les deux listes, sans bandeau séparé en haut de la journée. Les bénévoles sans réponse
-    ne sont plus signalés dans cette vue (demande explicite de l'utilisateur). L’en-tête
-    de chaque colonne affiche la date complète du jour et le nombre de personnes
-    disponibles. Sur mobile, un sélecteur de jour
-    affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
+22. **Planning par demi-journées.** La vue Liste présente deux listes par jour,
+    **Matin** et **Après-midi**, séparées par le bloc repas avec les horaires de la pause.
+    Les présences affichent les horaires réellement enregistrés pour chaque demi-journée.
+    L’en-tête affiche la date et le nombre de bénévoles disponibles. Sur mobile,
+    un sélecteur de jour affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Les sélecteurs affichent le jour de la semaine abrégé
     et le numéro du jour dans le mois. Les listes de présences et de repas sont triées par
     prénom puis nom. En vue semaine, les jours strictement antérieurs à
@@ -207,8 +198,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     (`matin`, `apres_midi`). Chacune est soit vide, soit « demi-journée entière », soit un
     créneau horaire propre, et **porte son propre site**. **Deux créneaux au maximum par
     jour**, un par demi-journée : on ne peut pas en déclarer deux dans la même moitié.
-    **La coupure est fixée à 13:00** : un créneau appartient au matin s'il commence avant,
-    à l'après-midi s'il commence à 13:00 ou après ; un créneau ne peut pas la traverser.
+    L’administration règle les quatre bornes par pas de 15 minutes. Un bénévole
+    choisit sa demi-journée, puis des heures à la demi-heure ou ses bornes exactes.
+    Un nouveau créneau reste compris dans sa plage : il ne traverse pas la pause.
 31. **Sites différents dans une journée.** La règle « un seul site par jour » est
     **abrogée** au profit de « un seul site par demi-journée » : le matin peut être à Vairé
     et l'après-midi aux Essarts. Une demi-journée vide reprend le site par défaut du
@@ -216,19 +208,17 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     site : un bénévole disponible sur l'autre site n'y apparaît pas, car le choix du site
     appartient au bénévole. Le constat de revue « jour sur l'autre site affiché comme
     indisponible » est donc **clos sans modification** : ce comportement est voulu.
-32. **Repas et journée complète.** Le repas de midi n'est servi qu'aux bénévoles qui font
-    la **journée complète**, c'est-à-dire les **deux demi-journées renseignées sur un même
-    site**. Il n'est pas lié aux horaires précis : un bénévole qui personnalise ses heures
-    sur les deux demi-journées du même site y a droit, contrairement à celui qui change de
-    site en cours de journée. Un bénévole venu une seule demi-journée n'y a pas droit.
+32. **Repas et présence autour de la pause.** La présence sur les deux plages d’un
+    même site doit atteindre la fin du matin et la reprise de l’après-midi. Un départ
+    anticipé le matin, une reprise tardive ou un changement de site excluent le repas.
 33. **Modèle de données.** `day_availabilities` porte une colonne `half_day` ; l'unicité
     `uq_day_response_date` (jour seul) est remplacée par `uq_day_response_half` sur
     (`response_id`, `day_date`, `half_day`). La migration du `lifespan` est idempotente et
     convertit les lignes existantes en `matin`. Un jour sans aucune ligne reste distinct
     d'un jour « indisponible ». L'API `days[]` expose `matin` et `apres_midi` : une
     demi-journée absente ou `kind: "unavailable"` vaut indisponible, et `kind: "all_day"`
-    signifie « jusqu'à/à partir de la coupure ». Les propositions sont calculées séparément
-    par demi-journée.
+    signifie la demi-journée entière. Ses bornes sont enregistrées avec la déclaration.
+    Les propositions sont calculées séparément par demi-journée.
 34. **Interface bénévole : seconde demi-journée à la demande.** La ligne d'origine
     (« Toute la journée | Matin / Après-midi | Indisponible ») est conservée. Sous un jour
     déjà renseigné, un lien discret ouvre un second cadran avec ses propres horaires et son
@@ -236,10 +226,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     (autre site ou horaires personnalisés), et **jamais** sur une journée déjà déclarée
     « toute la journée », qui couvre déjà les deux moitiés.
     Chaque cadran propose des heures de début et de fin indépendantes, bornées par les
-    horaires du site et la coupure de 13:00. « Toute la journée » propose aussi une
-    arrivée et un départ, initialisés aux bornes d'ouverture du site. Une présence
-    continue personnalisée est enregistrée en deux créneaux contigus à 13:00 sur
-    le même site et le planning reprend ses heures réelles. Une fin qui précède ou
+    horaires du site. « Toute la journée » propose l’arrivée du matin et le départ de
+    l’après-midi et enregistre deux demi-journées sur le même site, séparées par sa pause. Une fin qui précède ou
     égale le début doit être corrigée avant l'enregistrement. Le bouton global enregistre
     les modifications manuelles. La barre
     d'enregistrement reste ancrée en bas de l'écran sur ordinateur comme sur mobile, pour
@@ -252,22 +240,21 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     journée est affichée (filtre par jour sur ordinateur, ou jour sélectionné sur mobile),
     deux onglets apparaissent au-dessus du panneau : **Liste** (l'affichage d'origine sur
     deux demi-journées, inchangé) et **Planning**. L'onglet Planning trace une échelle
-    horaire verticale de l'ouverture à la fermeture du site, avec la coupure de 13:00
-    rappelée en pointillés, et une **bande verticale par présence** : elle démarre à l'heure
+    horaire verticale de l’ouverture à la fermeture du site, avec une zone dédiée à la
+    pause configurée et une **bande verticale par demi-journée** : elle démarre à l'heure
     d'arrivée, finit à l'heure de départ, et porte seulement les **initiales** en haut pour
     rester fine. Au survol, une infobulle donne le nom complet, les horaires et le courriel.
     Les bandes qui se chevauchent sont réparties en colonnes ajustées à la largeur du
     graphique. Quand l'espace se réduit, les initiales passent sur deux lignes puis
-    sont masquées. L'onglet Liste permet de consulter les noms. Une présence qui
-    traverse 13:00 est **découpée en deux bandes** (les initiales ne figurent que sur la
-    première) pour ne pas traverser la ligne médiane. La journée complète suit les horaires
-    déclarés ou, par défaut, toute l'ouverture du site. L'infobulle est rendue dans un
+    sont masquées. L’onglet Liste permet de consulter les noms. Une journée complète
+    affiche les deux demi-journées enregistrées, avec les initiales sur la première bande.
+    L’infobulle est rendue dans un
     portail, au-dessus du tracé et hors
     de la zone qui défile horizontalement, et se replace pour rester entièrement visible :
     au-dessus de la bande quand celle-ci touche le bas de la fenêtre, décalée à gauche
     quand elle touche le bord droit. Elle est aussi accessible au clavier (bandes
     focalisables). Le repas n'est plus une ligne par personne : il devient un **bloc
-    unique** à la hauteur de 12:30–13:30 indiquant le nombre de personnes inscrites ; le
+    unique** à la hauteur de la pause configurée indiquant le nombre de personnes inscrites ; le
     retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
     affichage évoluera encore.
 
@@ -297,9 +284,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     directement la proposition du jour. Le bouton **Enregistrer** applique les
     modifications manuelles des autres jours, conservées en brouillon entre-temps.
     Les créneaux proposés sont bornés par les horaires actuels du site et par la
-    coupure de 13:00. La demi-journée est déterminée par l'heure de début du
-    créneau historique. Une proposition sans recouvrement avec ces horaires est
-    ignorée. Si deux créneaux tombent dans la même demi-journée, un seul est retenu.
+    pause configurée. Chaque proposition reste dans sa demi-journée et est ignorée
+    en l’absence de recouvrement avec ses horaires.
 39. **Bouton proposé signalé en jaune.** Sur un jour prérempli, **seul le bouton qui porte
     la valeur proposée** change d'apparence : fond jaune clair (`amber-100`) et liseré jaune
     plus foncé (`amber-500`) autour. Par exemple, une proposition du samedi après-midi ne
@@ -316,6 +302,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     bouton Enregistrer redevienne inactif. Au retour sur la page, les jours répondus
     apparaissent avec ces mêmes couleurs. Seuls les jours réellement préremplis
     portent ce marquage (un jour déjà répondu ne l'est jamais).
+
+40. **Mise en place de la pause méridienne.** Les quatre bornes d’ouverture et les
+    demi-journées entières horodatées sont créées sur un schéma neuf. Les bases locale
+    et de staging sont recréées puis peuplées avec `seed_demo.py`.
 
 ## Validation effectuée
 
@@ -433,10 +423,6 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
    déploiement ?
 7. **Tests frontend** : **Vitest est retenu** pour les fonctions pures (le runbook et la CI
    l'exécutent via `npm test`). Playwright reste à décider pour les parcours d'interface.
-8. **Coupure matin/après-midi** : elle est fixée à **13:00**. Faut-il la placer à 12:00,
-   ou préférer un autre découpage ?
-9. **Horaire du repas** : il est fixé à **12:30–13:30**. Faut-il le rendre configurable ou
-   choisir un autre créneau ?
 
 ### Informations d'accès locales
 

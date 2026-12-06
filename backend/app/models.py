@@ -190,8 +190,8 @@ class DayAvailability(Base):
         ),
         CheckConstraint(
             "(kind = 'all_day' AND start_time IS NULL AND end_time IS NULL) "
-            "OR (kind = 'slot' AND start_time IS NOT NULL AND end_time IS NOT NULL)",
-            name="day_times_consistent",
+            "OR (start_time IS NOT NULL AND end_time IS NOT NULL)",
+            name="day_times_match_kind",
         ),
         CheckConstraint(
             "start_time IS NULL OR end_time IS NULL OR start_time < end_time",
@@ -261,9 +261,17 @@ class SiteOpeningHours(Base):
         CheckConstraint(
             "open_time < close_time", name="site_opening_times_ordered"
         ),
+        CheckConstraint(
+            "open_time <= morning_end_time AND morning_end_time <= afternoon_start_time "
+            "AND afternoon_start_time <= close_time "
+            "AND (open_time < morning_end_time OR afternoon_start_time < close_time)",
+            name="site_opening_halves_ordered",
+        ),
     )
 
     site: Mapped[str] = mapped_column(String(16), primary_key=True)
     weekday: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     open_time: Mapped[time] = mapped_column(Time, nullable=False)
     close_time: Mapped[time] = mapped_column(Time, nullable=False)
+    morning_end_time: Mapped[time] = mapped_column(Time, nullable=False, default=time(12, 15))
+    afternoon_start_time: Mapped[time] = mapped_column(Time, nullable=False, default=time(14))

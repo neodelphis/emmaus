@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import { MEAL_END, MEAL_LABEL, MEAL_START } from '../../lib/meal'
+import { middayBreak } from '../../lib/openingHours'
 import { minutesOf, timeFromMinutes } from '../../lib/dates'
 import { initialsOf } from '../../lib/names'
 import type { OpeningHours } from '../../types'
@@ -15,8 +15,6 @@ const MAX_BAND_GAP = 4
 const MEAL_COLUMN_GAP = 4
 const COMPACT_MEAL_WIDTH = 56
 const MEAL_WIDTH = 176
-/** Coupure de lecture entre le matin et l'après-midi. */
-const SPLIT_MINUTES = 13 * 60
 /** Marge minimale entre l'infobulle et le bord de la fenêtre. */
 const VIEWPORT_MARGIN = 8
 /** Recouvrement entre l'infobulle et sa bande, pour pouvoir l'atteindre au curseur. */
@@ -30,11 +28,9 @@ export interface TimelineEntry {
   /** Horaires de présence sur la demi-journée. */
   start: string
   end: string
-  /** Journée complète sur un seul site : la bande couvre toute l'ouverture. */
-  isAllDay: boolean
-  /** Seule une journée complète donne droit au repas de midi. */
-  isMealEligible: boolean
+  mealEligible: boolean
   mealExcluded: boolean
+  continuation: boolean
 }
 
 export interface TimelineDay {
@@ -54,8 +50,6 @@ interface Segment {
   end: number
   top: number
   height: number
-  /** Deuxième moitié d'un créneau qui chevauche 13:00 : pas de rappel des initiales. */
-  continuation: boolean
 }
 
 type Lane = number[]
@@ -83,43 +77,19 @@ function assignLanes(placed: Segment[]): Segment[][] {
   return result
 }
 
-/**
- * Découpe les présences à la coupure de 13:00 : une journée complète ne doit
- * pas apparaître comme une bande continue qui traverse le repas de midi.
- */
 function buildSegments(day: TimelineDay, scale: Scale): Segment[] {
-  const segments: Segment[] = []
-  for (const entry of day.entries) {
+  return day.entries.map((entry) => {
     const start = minutesOf(entry.start)
     const end = minutesOf(entry.end)
-    const pieces: { start: number; end: number; continuation: boolean }[] = []
-    if (splitAt(scale) !== null && start < splitAt(scale)! && end > splitAt(scale)!) {
-      pieces.push({ start, end: splitAt(scale)!, continuation: false })
-      pieces.push({ start: splitAt(scale)!, end, continuation: true })
-    } else {
-      pieces.push({ start, end, continuation: false })
+    return {
+      key: `${entry.id}-${start}`,
+      entry,
+      start,
+      end,
+      top: ((start - scale.open) / 60) * HOUR_HEIGHT,
+      height: ((end - start) / 60) * HOUR_HEIGHT,
     }
-    for (const piece of pieces) {
-      segments.push({
-        key: `${entry.id}-${piece.start}`,
-        entry,
-        start: piece.start,
-        end: piece.end,
-        top: ((piece.start - scale.open) / 60) * HOUR_HEIGHT,
-        height: Math.max(((piece.end - piece.start) / 60) * HOUR_HEIGHT, 18),
-        continuation: piece.continuation,
-      })
-    }
-  }
-  return segments.sort(
-    (left, right) => left.start - right.start || right.end - left.end,
-  )
-}
-
-/** Minute de la coupure matin/après-midi, si elle tombe dans la plage affichée. */
-function splitAt(scale: Scale): number | null {
-  const split = SPLIT_MINUTES
-  return split > scale.open && split < scale.close ? split : null
+  }).sort((left, right) => left.start - right.start || right.end - left.end)
 }
 
 interface Scale {
@@ -140,13 +110,6 @@ function dayScale(day: TimelineDay): Scale {
   close = Math.ceil(close / 60) * 60
   if (close <= open) close = open + 60
   return { open, close }
-}
-
-function mealWindow(scale: Scale): { start: number; end: number } | null {
-  const start = minutesOf(MEAL_START)
-  const end = minutesOf(MEAL_END)
-  if (end <= scale.open || start >= scale.close) return null
-  return { start: Math.max(start, scale.open), end: Math.min(end, scale.close) }
 }
 
 function TimeAxis({ scale }: { scale: Scale }) {
@@ -237,10 +200,10 @@ function BandTooltip({
       <span className="font-semibold">{entry.name}</span>
       <span className="text-xs tabular-nums text-stone-300">{timeLabel}</span>
       {entry.email && <span className="truncate text-stone-400">{entry.email}</span>}
-      {entry.isAllDay && <span className="text-brand-300">Toute la journée</span>}
+      {entry.mealEligible && <span className="text-brand-300">Toute la journée</span>}
       {!entry.isActive && <span className="text-amber-300">Bénévole désactivé</span>}
       {entry.mealExcluded && <span className="text-amber-300">Retiré du repas</span>}
-      {onRemoveMeal && entry.isAllDay && !entry.mealExcluded && (
+      {onRemoveMeal && entry.mealEligible && !entry.mealExcluded && (
         <button
           type="button"
           onClick={() => onRemoveMeal(entry, date)}
@@ -271,7 +234,7 @@ function Band({
   const entry = item.entry
   const active = entry.isActive
   const compact = item.height < 34
-  const initials = item.continuation || label === 'hidden' ? '' : initialsOf(entry.name)
+  const initials = entry.continuation || label === 'hidden' ? '' : initialsOf(entry.name)
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
   const anchorRef = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -335,9 +298,9 @@ function Band({
         className={cn(
           'h-full w-full overflow-hidden transition',
           label === 'hidden' ? 'rounded-sm' : 'rounded-md border px-0.5 shadow-sm',
-          active && entry.isAllDay && (label === 'hidden'
+          active && entry.mealEligible && (label === 'hidden'
             ? 'bg-brand-500/80' : 'border-brand-200 bg-brand-100/80'),
-          active && !entry.isAllDay && (label === 'hidden'
+          active && !entry.mealEligible && (label === 'hidden'
             ? 'bg-sky-500/80' : 'border-sky-200 bg-sky-100/80'),
           !active && (label === 'hidden'
             ? 'bg-stone-400' : 'border-dashed border-stone-300 bg-stone-50 opacity-70'),
@@ -352,8 +315,8 @@ function Band({
               'text-center font-bold tracking-tight',
               label === 'stacked' ? 'flex flex-col text-[9px] leading-none' : 'text-[10px] leading-tight',
               compact ? 'pt-0.5' : 'pt-1',
-              active && entry.isAllDay && 'text-brand-800',
-              active && !entry.isAllDay && 'text-sky-900',
+              active && entry.mealEligible && 'text-brand-800',
+              active && !entry.mealEligible && 'text-sky-900',
               !active && 'text-stone-500',
             )}
           >
@@ -392,9 +355,10 @@ function MealBlock({
   compact: boolean
   onRemoveMeal?: MealAction
 }) {
-  // Comme dans la vue Liste, seuls les bénévoles présents toute la journée sont
-  // comptés au repas ; une bande de demi-journée n'est jamais un convive.
-  const eligible = entries.filter((entry) => entry.isMealEligible)
+  const eligible = Array.from(new Map(
+    entries.filter((entry) => entry.mealEligible).map((entry) => [entry.id, entry]),
+  ).values())
+  const mealLabelHours = `${timeFromMinutes(meal.start)} – ${timeFromMinutes(meal.end)}`
   const included = eligible.filter((entry) => !entry.mealExcluded)
   const excluded = eligible.filter((entry) => entry.mealExcluded)
   const top = ((meal.start - scale.open) / 60) * HOUR_HEIGHT
@@ -414,8 +378,8 @@ function MealBlock({
       style={{ top, height }}
       title={
         included.length === 0
-          ? `repas ${MEAL_LABEL} — personne`
-          : `repas ${MEAL_LABEL} — ${included.length} personne${
+          ? `repas ${mealLabelHours} — personne`
+          : `repas ${mealLabelHours} — ${included.length} personne${
               included.length > 1 ? 's' : ''
             }${single ? ` : ${single.name}` : ''}${
               excluded.length > 0
@@ -474,7 +438,8 @@ function DayTimeline({
     return () => observer.disconnect()
   }, [])
 
-  const meal = mealWindow(scale)
+  const pause = middayBreak(day.opening)
+  const meal = pause ? { start: minutesOf(pause.start), end: minutesOf(pause.end) } : null
   const compactMeal = chartWidth !== undefined && chartWidth < 440
   const mealWidth = meal ? (compactMeal ? COMPACT_MEAL_WIDTH : MEAL_WIDTH) : 0
   const availableWidth = (chartWidth ?? Infinity) - (meal ? mealWidth + MEAL_COLUMN_GAP : 0)
@@ -485,13 +450,14 @@ function DayTimeline({
 
   const height = ((scale.close - scale.open) / 60) * HOUR_HEIGHT
   const hours = Math.round((scale.close - scale.open) / 60)
-  const split = splitAt(scale)
-  const splitTop = split === null ? 0 : ((split - scale.open) / 60) * HOUR_HEIGHT
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
       <PlanningDayHeader date={day.date} availableCount={day.availableCount} isPast={day.isPast} />
 
+      {pause && (
+        <p className="px-3 pt-2 text-sm text-stone-600">Pause du midi : {pause.start} – {pause.end}</p>
+      )}
       <div className="flex gap-1 px-2 py-3 sm:px-3">
         <TimeAxis scale={scale} />
 
@@ -506,17 +472,15 @@ function DayTimeline({
             />
           ))}
 
-          {/* Coupure matin / après-midi */}
-          {split !== null && (
+          {meal && (
             <div
-              className="absolute inset-x-0 border-t border-dashed border-stone-300"
-              style={{ top: splitTop }}
+              className="pointer-events-none absolute inset-x-0 border-y border-dashed border-stone-300 bg-stone-100/70"
+              style={{
+                top: ((meal.start - scale.open) / 60) * HOUR_HEIGHT,
+                height: ((meal.end - meal.start) / 60) * HOUR_HEIGHT,
+              }}
               aria-hidden
-            >
-              <span className="absolute -top-5 right-0 text-sm font-medium text-stone-500">
-                13:00
-              </span>
-            </div>
+            />
           )}
 
           <div

@@ -1,14 +1,10 @@
 import { useMemo } from 'react'
 import { Plus, Sun, UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import { MEAL_LABEL } from '../../lib/meal'
-import { minutesOf } from '../../lib/dates'
+import { middayBreak } from '../../lib/openingHours'
 import { byFirstThenLastName } from '../../lib/names'
-import type { OpeningHours } from '../../types'
+import type { HourRange, OpeningHours } from '../../types'
 import { PlanningDayHeader } from './PlanningDayHeader'
-
-/** Coupure de lecture entre le matin et l'après-midi. */
-const SPLIT_MINUTES = 13 * 60
 
 export interface PlanningEntry {
   id: string
@@ -17,8 +13,9 @@ export interface PlanningEntry {
   last_name: string
   email: string | null
   isActive: boolean
-  start: string | null
-  end: string | null
+  morning: HourRange | null
+  afternoon: HourRange | null
+  mealEligible: boolean
   mealExcluded: boolean
 }
 
@@ -26,14 +23,12 @@ export interface PlanningDay {
   date: string
   weekday: number
   opening: OpeningHours | null
-  allDay: PlanningEntry[]
-  slots: PlanningEntry[]
+  entries: PlanningEntry[]
   isPast: boolean
 }
 
 interface SectionItem {
   entry: PlanningEntry
-  isAllDay: boolean
   timeLabel: string
 }
 
@@ -45,47 +40,18 @@ interface DaySections {
 type MealAction = (entry: PlanningEntry, date: string) => void
 
 function buildSections(day: PlanningDay): DaySections {
-  const open = day.opening?.open ?? '08:00'
-  const close = day.opening?.close ?? '18:00'
-  const morning: SectionItem[] = []
-  const afternoon: SectionItem[] = []
-
-  for (const entry of day.allDay) {
-    const start = entry.start ?? open
-    const end = entry.end ?? close
-    const startMinutes = minutesOf(start)
-    const endMinutes = minutesOf(end)
-    const item: SectionItem = {
-      entry,
-      isAllDay: true,
-      timeLabel: `${start} – ${end}`,
+  const sections: DaySections = { morning: [], afternoon: [] }
+  for (const entry of [...day.entries].sort(byFirstThenLastName)) {
+    for (const half of ['morning', 'afternoon'] as const) {
+      const presence = entry[half]
+      if (!presence) continue
+      sections[half].push({
+        entry,
+        timeLabel: `${presence.start} – ${presence.end}`,
+      })
     }
-    // Sur les horaires usuels 08:00–18:00, une journée entière figure dans
-    // les deux listes, comme demandé. On respecte toutefois des horaires
-    // atypiques (ouverture après 13:00, fermeture avant 13:00).
-    if (startMinutes < SPLIT_MINUTES) morning.push(item)
-    if (endMinutes > SPLIT_MINUTES) afternoon.push(item)
   }
-
-  for (const entry of day.slots) {
-    if (!entry.start || !entry.end) continue
-    const start = minutesOf(entry.start)
-    const end = minutesOf(entry.end)
-    const item: SectionItem = {
-      entry,
-      isAllDay: false,
-      timeLabel: `${entry.start} – ${entry.end}`,
-    }
-    if (start < SPLIT_MINUTES) morning.push(item)
-    if (end > SPLIT_MINUTES) afternoon.push(item)
-  }
-
-  const sortItems = (items: SectionItem[]) =>
-    items.sort((left, right) => byFirstThenLastName(left.entry, right.entry))
-
-  sortItems(morning)
-  sortItems(afternoon)
-  return { morning, afternoon }
+  return sections
 }
 
 function entryTitle(item: SectionItem): string {
@@ -108,11 +74,11 @@ function SectionCard({ item }: { item: SectionItem }) {
       className={cn(
         'flex items-start gap-1 rounded-md border px-1.5 py-0.5 shadow-sm',
         !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
-        active && item.isAllDay && 'border-brand-200 bg-brand-100/70',
-        active && !item.isAllDay && 'border-sky-200 bg-sky-50',
+        active && entry.mealEligible && 'border-brand-200 bg-brand-100/70',
+        active && !entry.mealEligible && 'border-sky-200 bg-sky-50',
       )}
     >
-      {item.isAllDay && (
+      {entry.mealEligible && (
         <Sun
           className={cn(
             'mt-0.5 h-3 w-3 shrink-0',
@@ -125,8 +91,8 @@ function SectionCard({ item }: { item: SectionItem }) {
         <span
           className={cn(
             'block truncate text-sm font-semibold leading-tight',
-            active && item.isAllDay && 'text-brand-800',
-            active && !item.isAllDay && 'text-sky-900',
+            active && entry.mealEligible && 'text-brand-800',
+            active && !entry.mealEligible && 'text-sky-900',
             !active && 'text-stone-500',
           )}
         >
@@ -135,8 +101,8 @@ function SectionCard({ item }: { item: SectionItem }) {
         <span
           className={cn(
             'block whitespace-nowrap text-xs leading-tight tabular-nums',
-            active && item.isAllDay && 'text-brand-700',
-            active && !item.isAllDay && 'text-sky-700',
+            active && entry.mealEligible && 'text-brand-700',
+            active && !entry.mealEligible && 'text-sky-700',
             !active && 'text-stone-400',
           )}
         >
@@ -153,7 +119,7 @@ function SectionHeading({
   count,
 }: {
   label: string
-  hint: string
+  hint?: string
   count: number
 }) {
   return (
@@ -166,7 +132,7 @@ function SectionHeading({
           {count}
         </span>
       </p>
-      <span className="text-sm text-stone-400">{hint}</span>
+      {hint && <span className="text-sm text-stone-400">{hint}</span>}
     </div>
   )
 }
@@ -178,7 +144,7 @@ function HalfDaySection({
   last = false,
 }: {
   label: string
-  hint: string
+  hint?: string
   items: SectionItem[]
   last?: boolean
 }) {
@@ -204,11 +170,13 @@ function HalfDaySection({
 
 function MealSection({
   date,
+  pause,
   entries,
   onRemoveMeal,
   onAddMeal,
 }: {
   date: string
+  pause: HourRange
   entries: PlanningEntry[]
   onRemoveMeal?: MealAction
   onAddMeal?: MealAction
@@ -228,7 +196,7 @@ function MealSection({
             {included.length}
           </span>
         </p>
-        <span className="text-xs tabular-nums text-amber-700/70">{MEAL_LABEL}</span>
+        <span className="text-xs tabular-nums text-amber-700/70">{pause.start} – {pause.end}</span>
       </div>
 
       <div className="mt-1.5 flex flex-col gap-1">
@@ -304,6 +272,8 @@ function DayCard({
   onRemoveMeal?: MealAction
   onAddMeal?: MealAction
 }) {
+  const pause = middayBreak(day.opening)
+  const { opening } = day
   return (
     <article
       className={cn(
@@ -313,24 +283,27 @@ function DayCard({
     >
       <PlanningDayHeader
         date={day.date}
-        availableCount={day.allDay.length + day.slots.length}
+        availableCount={day.entries.length}
         isPast={day.isPast}
       />
 
       <HalfDaySection
         label="matin"
-        hint="avant 13:00"
+        hint={opening && opening.open === opening.morning_end ? 'Fermé' : undefined}
         items={sections.morning}
       />
-      <MealSection
-        date={day.date}
-        entries={day.allDay}
-        onRemoveMeal={day.isPast ? undefined : onRemoveMeal}
-        onAddMeal={day.isPast ? undefined : onAddMeal}
-      />
+      {pause && (
+        <MealSection
+          date={day.date}
+          pause={pause}
+          entries={day.entries.filter((entry) => entry.mealEligible)}
+          onRemoveMeal={day.isPast ? undefined : onRemoveMeal}
+          onAddMeal={day.isPast ? undefined : onAddMeal}
+        />
+      )}
       <HalfDaySection
         label="après-midi"
-        hint="dès 13:00"
+        hint={opening && opening.afternoon_start === opening.close ? 'Fermé' : undefined}
         items={sections.afternoon}
         last
       />

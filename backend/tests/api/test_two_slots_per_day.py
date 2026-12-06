@@ -65,7 +65,7 @@ def test_two_slots_on_two_sites_on_the_same_day(client, volunteer) -> None:
     assert _week_status(client, volunteer["id"], "2026-11-25", "les-essarts") == "slot"
 
 
-def test_a_slot_cannot_span_the_midday_cutoff(client, volunteer) -> None:
+def test_a_slot_cannot_span_the_midday_break(client, volunteer) -> None:
     response = _save(
         client,
         volunteer["token"],
@@ -75,7 +75,7 @@ def test_a_slot_cannot_span_the_midday_cutoff(client, volunteer) -> None:
         },
     )
     assert response.status_code == 400
-    assert "13:00" in response.json()["detail"]
+    assert "12:15" in response.json()["detail"]
 
 
 def test_afternoon_slot_is_refused_in_the_morning(client, volunteer) -> None:
@@ -88,7 +88,7 @@ def test_afternoon_slot_is_refused_in_the_morning(client, volunteer) -> None:
         },
     )
     assert response.status_code == 400
-    assert "matin" in response.json()["detail"].lower()
+    assert "08:00–12:15" in response.json()["detail"]
 
 
 def test_morning_slot_is_refused_in_the_afternoon(client, volunteer) -> None:
@@ -101,17 +101,17 @@ def test_morning_slot_is_refused_in_the_afternoon(client, volunteer) -> None:
         },
     )
     assert response.status_code == 400
-    assert "après-midi" in response.json()["detail"].lower()
+    assert "14:00–18:00" in response.json()["detail"]
 
 
-def test_a_morning_slot_can_end_at_the_cutoff(client, volunteer) -> None:
+def test_a_morning_slot_can_end_at_the_exact_closing_time(client, volunteer) -> None:
     response = _save(
         client,
         volunteer["token"],
         {
             "date": "2026-11-25",
-            "matin": {"kind": "slot", "start": "08:00", "end": "13:00"},
-            "apres_midi": {"kind": "slot", "start": "13:00", "end": "18:00"},
+            "matin": {"kind": "slot", "start": "08:00", "end": "12:15"},
+            "apres_midi": {"kind": "slot", "start": "14:00", "end": "18:00"},
         },
     )
     assert response.status_code == 200, response.text
@@ -140,8 +140,10 @@ def test_full_day_appears_in_the_planning_for_the_selected_site(client, voluntee
     )
     assert response.status_code == 200, response.text
     answer = response.json()["days"][0]["answer"]
-    expected = {**half, "start": None, "end": None}
-    assert answer == {"matin": expected, "apres_midi": expected}
+    assert answer == {
+        "matin": {**half, "start": "08:00", "end": "12:15"},
+        "apres_midi": {**half, "start": "14:00", "end": "18:00"},
+    }
 
     assert _week_status(client, volunteer["id"], date, "les-essarts", date) == "all_day"
     assert _week_status(client, volunteer["id"], date, "vaire", date) == "unavailable"
@@ -190,7 +192,7 @@ def test_no_meal_when_the_two_half_days_are_on_different_sites(
         f"/api/admin/volunteers/{volunteer['id']}/meal-exclusions/2026-11-25"
     )
     assert response.status_code == 409
-    assert "toute la journée" in response.json()["detail"].lower()
+    assert "avant et après la pause" in response.json()["detail"]
 
 
 def test_meal_is_available_for_a_full_day_on_a_single_site(client, volunteer) -> None:
@@ -199,8 +201,8 @@ def test_meal_is_available_for_a_full_day_on_a_single_site(client, volunteer) ->
         volunteer["token"],
         {
             "date": "2026-11-25",
-            "matin": {"kind": "slot", "start": "08:00", "end": "13:00"},
-            "apres_midi": {"kind": "slot", "start": "13:00", "end": "17:00"},
+            "matin": {"kind": "slot", "start": "08:00", "end": "12:15"},
+            "apres_midi": {"kind": "slot", "start": "14:00", "end": "17:00"},
         },
     )
 
@@ -209,6 +211,9 @@ def test_meal_is_available_for_a_full_day_on_a_single_site(client, volunteer) ->
     day = next(day for day in row["days"] if day["date"] == "2026-11-25")
     assert day["status"] == "all_day"
     assert (day["start"], day["end"]) == ("08:00", "17:00")
+    assert day["matin"] == {"start": "08:00", "end": "12:15"}
+    assert day["apres_midi"] == {"start": "14:00", "end": "17:00"}
+    assert day["meal_eligible"] is True
     assert day["meal_excluded"] is False
 
 

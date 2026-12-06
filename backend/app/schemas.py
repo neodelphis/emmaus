@@ -84,12 +84,16 @@ class OpeningHoursOut(BaseModel):
     weekday: int
     open: TimeOfDay
     close: TimeOfDay
+    morning_end: TimeOfDay
+    afternoon_start: TimeOfDay
 
 
 class OpeningHoursIn(BaseModel):
     weekday: WeekdayNumber
     open: time
     close: time
+    morning_end: time
+    afternoon_start: time
 
 
 class SiteWithHoursOut(SiteOut):
@@ -206,12 +210,20 @@ class LinkOut(BaseModel):
     link: str
 
 
+class WeekPresenceOut(BaseModel):
+    start: TimeOfDay
+    end: TimeOfDay
+
+
 class WeekDayOut(BaseModel):
     date: date
     weekday: int
     status: Literal["unanswered", "unavailable", "all_day", "slot"]
     start: TimeOfDay | None = None
     end: TimeOfDay | None = None
+    matin: WeekPresenceOut | None = None
+    apres_midi: WeekPresenceOut | None = None
+    meal_eligible: bool = False
     meal_excluded: bool = False
 
 

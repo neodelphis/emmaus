@@ -10,6 +10,8 @@ const SITES: SiteWithHours[] = [
       weekday,
       open: '08:00',
       close: '18:00',
+      morning_end: '12:15',
+      afternoon_start: '14:00',
     })),
   },
   {
@@ -19,6 +21,8 @@ const SITES: SiteWithHours[] = [
       weekday,
       open: '09:00',
       close: '17:00',
+      morning_end: '12:00',
+      afternoon_start: '14:30',
     })),
   },
 ]
@@ -74,13 +78,13 @@ describe('buildPeriodDrafts', () => {
       kind: 'all_day',
       halfDay: 'morning',
       start: '08:00',
-      end: '13:00',
+      end: '12:15',
       site: 'vaire',
     })
     expect(suggested).toEqual(['2026-12-02'])
   })
 
-  it('borne la proposition de Paul à 13 h et enregistre uniquement le matin', () => {
+  it('borne la proposition de Paul à 12 h 15 et enregistre uniquement le matin', () => {
     const date = '2026-12-02'
     const { drafts, suggested } = buildPeriodDrafts(
       period([day(2, { suggestion: { matin: slot('10:00', '16:00'), apres_midi: null } })]),
@@ -90,7 +94,7 @@ describe('buildPeriodDrafts', () => {
     expect(suggested).toEqual([date])
     expect(buildDayPayload(date, drafts[date])).toEqual({
       date,
-      matin: { kind: 'slot', start: '10:00', end: '13:00', site: 'vaire' },
+      matin: { kind: 'slot', start: '10:00', end: '12:15', site: 'vaire' },
       apres_midi: null,
     })
   })
@@ -146,7 +150,7 @@ describe('buildPeriodDrafts', () => {
     expect(suggested).toEqual([])
   })
 
-  it("range le matin en tête quand la proposition n'a qu'un après-midi", () => {
+  it("conserve la demi-journée quand la proposition n'a qu'un après-midi", () => {
     const { drafts } = buildPeriodDrafts(
       period([
         day(2, { suggestion: { matin: null, apres_midi: slot('14:00', '18:00') } }),
@@ -154,10 +158,9 @@ describe('buildPeriodDrafts', () => {
       SITES,
       'vaire',
     )
-    // L'API range la première demi-journée d'après son horaire : un après-midi
-    // seul en tête serait refusé à l'enregistrement.
     expect(drafts['2026-12-02'].main).toEqual({
       kind: 'slot',
+      halfDay: 'afternoon',
       start: '14:00',
       end: '18:00',
       site: 'vaire',
