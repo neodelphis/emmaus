@@ -55,7 +55,7 @@ export function ResetPasswordPage() {
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
                 <AlertTriangle className="h-6 w-6" aria-hidden />
               </div>
-              <h1 className="mt-4 text-xl font-bold text-stone-900">Lien incomplet</h1>
+              <h1 className="mt-4 text-page-title font-bold text-stone-900">Lien incomplet</h1>
               <p className="mt-2 text-sm text-stone-500">
                 Ce lien de réinitialisation est invalide. Demandez-en un nouveau depuis la page
                 de connexion.
@@ -72,7 +72,7 @@ export function ResetPasswordPage() {
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
                 <CheckCircle2 className="h-6 w-6" aria-hidden />
               </div>
-              <h1 className="mt-4 text-xl font-bold text-stone-900">Mot de passe modifié</h1>
+              <h1 className="mt-4 text-page-title font-bold text-stone-900">Mot de passe modifié</h1>
               <p className="mt-2 text-sm text-stone-500">
                 Votre mot de passe a bien été enregistré. Les sessions ouvertes auparavant ont
                 été déconnectées.
@@ -87,7 +87,7 @@ export function ResetPasswordPage() {
             </div>
           ) : (
             <>
-              <h1 className="text-xl font-bold text-stone-900">Nouveau mot de passe</h1>
+              <h1 className="text-page-title font-bold text-stone-900">Nouveau mot de passe</h1>
               <p className="mt-1.5 text-sm text-stone-500">
                 Choisissez un mot de passe d'au moins 12 caractères.
               </p>

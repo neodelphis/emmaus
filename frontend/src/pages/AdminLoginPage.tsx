@@ -98,7 +98,7 @@ export function AdminLoginPage() {
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-300">
             Espace administration
           </p>
-          <h1 className="mt-4 text-4xl font-bold leading-tight text-white">
+          <h1 className="mt-4 text-page-title font-bold leading-tight text-white">
             Les disponibilités de vos bénévoles, simplement.
           </h1>
           <p className="mt-5 text-base leading-relaxed text-brand-100/80">
@@ -120,7 +120,7 @@ export function AdminLoginPage() {
             </li>
           </ul>
         </div>
-        <p className="relative text-xs text-brand-200/60">
+        <p className="relative text-sm text-brand-200/60">
           <a
             href="https://neodelphis.com/"
             target="_blank"
@@ -140,7 +140,7 @@ export function AdminLoginPage() {
           </div>
           <div className="card p-6 sm:p-8">
             <p className="text-sm font-semibold text-brand-700">Connexion</p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
+            <h2 className="mt-1 text-page-title font-bold tracking-tight text-stone-900">
               Espace administration
             </h2>
             <p className="mt-1.5 text-sm text-stone-500">
@@ -212,11 +212,11 @@ export function AdminLoginPage() {
 
             {demo?.enabled && (
               <div className="mt-6 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
-                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-800">
+                <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-amber-800">
                   <FlaskConical className="h-4 w-4" aria-hidden />
                   Accès rapide de démonstration
                 </p>
-                <p className="mt-1 text-xs text-amber-800/80">
+                <p className="mt-1 text-sm text-amber-800/80">
                   Environnement de test uniquement. Ces boutons n'existent pas en
                   production.
                 </p>
@@ -241,7 +241,7 @@ export function AdminLoginPage() {
 
                 {demo.volunteers.length > 0 && (
                   <div className="mt-3 border-t border-amber-200 pt-3">
-                    <p className="text-xs font-medium text-amber-900">
+                    <p className="text-sm font-medium text-amber-900">
                       Espaces bénévoles
                     </p>
                     <div className="mt-2 space-y-2">
@@ -262,17 +262,17 @@ export function AdminLoginPage() {
             )}
 
             {demo?.enabled && demo.admins.length === 0 && (
-              <p className="mt-4 text-xs text-stone-500">
+              <p className="mt-4 text-sm text-stone-500">
                 Les comptes de démonstration n'ont pas encore été générés
                 (<code>seed_demo.py</code>).
               </p>
             )}
           </div>
-          <p className="mt-6 text-center text-xs text-stone-400">
+          <p className="mt-6 text-center text-sm text-stone-400">
             Les bénévoles n'ont pas besoin de compte : ils utilisent leur lien personnel.
           </p>
 
-          <p className="mt-8 border-t border-stone-200 pt-4 text-center text-xs text-stone-500 lg:hidden">
+          <p className="mt-8 border-t border-stone-200 pt-4 text-center text-sm text-stone-500 lg:hidden">
             <a
               href="https://neodelphis.com/"
               target="_blank"

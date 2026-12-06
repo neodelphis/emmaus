@@ -59,7 +59,7 @@ function MobileNavItem({ item }: { item: NavItem }) {
       to={item.to}
       className={({ isActive }) =>
         cn(
-          'flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition',
+          'flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-2 text-center text-sm font-medium leading-tight transition',
           isActive ? 'text-brand-700' : 'text-stone-500',
         )
       }
@@ -112,7 +112,7 @@ export function AdminLayout() {
           ))}
         </nav>
         <div className="mt-6 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
-          <p className="truncate text-xs text-brand-100/70">
+          <p className="truncate text-sm text-brand-100/70">
             {user?.gender === 'femme' ? 'Connectée' : 'Connecté'}
           </p>
           {displayName && (
@@ -123,7 +123,7 @@ export function AdminLayout() {
           <p
             className={cn(
               'truncate text-brand-100/70',
-              displayName ? 'mt-0.5 text-xs' : 'mt-0.5 text-sm font-medium text-white',
+              displayName ? 'mt-0.5 text-sm' : 'mt-0.5 text-sm font-medium text-white',
             )}
           >
             {user?.email}
@@ -131,7 +131,7 @@ export function AdminLayout() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/15"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden />
             Se déconnecter
@@ -142,7 +142,7 @@ export function AdminLayout() {
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <Logo variant="dark" />
         <div className="flex items-center gap-3">
-          <span className="max-w-[9rem] truncate text-xs text-stone-500">{user?.email}</span>
+          <span className="max-w-[min(9rem,32vw)] truncate text-sm text-stone-500">{user?.email}</span>
           <button
             type="button"
             onClick={() => void signOut()}
@@ -154,13 +154,16 @@ export function AdminLayout() {
         </div>
       </header>
 
-      <main id="contenu-admin" className="pb-24 md:pl-64 md:pb-10">
+      <main id="contenu-admin" className={cn(
+        'pb-24 md:pl-64 md:pb-10',
+        isSuperAdmin && 'max-[399px]:pb-36',
+      )}>
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-8">
-          <p className="mb-1 hidden text-xs font-semibold uppercase tracking-wide text-stone-400 md:block">
+          <p className="mb-1 hidden text-sm font-semibold uppercase tracking-wide text-stone-400 md:block">
             Administration
           </p>
           {activeItem && (
-            <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-stone-400 md:hidden">
+            <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-400 md:hidden">
               {activeItem.label}
             </p>
           )}
@@ -168,7 +171,10 @@ export function AdminLayout() {
         </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-stone-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav aria-label="Administration" className={cn(
+        'fixed inset-x-0 bottom-0 z-30 grid items-stretch border-t border-stone-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden',
+        isSuperAdmin ? 'grid-cols-3 min-[400px]:grid-cols-6' : 'grid-cols-4',
+      )}>
         {visibleNavItems.map((item) => (
           <MobileNavItem key={item.to} item={item} />
         ))}

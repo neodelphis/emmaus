@@ -5,13 +5,10 @@ export function Logo({
   variant = 'light',
   compact = false,
   size = 'md',
-  subtitleSize = 'xs',
 }: {
   variant?: 'light' | 'dark'
   compact?: boolean
-  /** `lg` sert à aligner le bloc sur un titre `text-4xl` (page de connexion). */
   size?: 'md' | 'lg'
-  subtitleSize?: 'xs' | 'sm'
 }) {
   const large = size === 'lg'
 
@@ -36,7 +33,7 @@ export function Logo({
           <p
             className={cn(
               'font-bold leading-tight',
-              large ? 'text-3xl sm:text-4xl' : 'text-base',
+              large ? 'text-page-title' : 'text-base',
               variant === 'light' ? 'text-white' : 'text-stone-900',
             )}
           >
@@ -44,8 +41,7 @@ export function Logo({
           </p>
           <p
             className={cn(
-              'leading-tight',
-              large ? 'text-lg sm:text-xl' : subtitleSize === 'sm' ? 'text-sm' : 'text-xs',
+              'text-sm leading-tight',
               variant === 'light' ? 'text-brand-100' : 'text-stone-500',
             )}
           >

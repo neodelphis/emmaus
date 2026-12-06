@@ -109,7 +109,7 @@ export function AdminAdministratorsPage() {
               <UserPlus className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 className="font-semibold text-stone-900">Ajouter un administrateur</h2>
+              <h2 className="text-xl font-semibold text-stone-900">Ajouter un administrateur</h2>
               <p className="mt-0.5 text-sm text-stone-500">
                 Choisissez le rôle et les accès du nouveau compte.
               </p>
@@ -204,8 +204,8 @@ export function AdminAdministratorsPage() {
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-5 py-4">
             <div>
-              <h2 className="font-semibold text-stone-900">Comptes administrateurs</h2>
-              <p className="mt-0.5 text-xs text-stone-500">
+              <h2 className="text-xl font-semibold text-stone-900">Comptes administrateurs</h2>
+              <p className="mt-0.5 text-sm text-stone-500">
                 Chaque compte peut réinitialiser son mot de passe par courriel.
               </p>
             </div>
@@ -245,10 +245,10 @@ export function AdminAdministratorsPage() {
                       <Mail className="h-4 w-4" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-stone-900">
+                      <p className="truncate text-base font-medium text-stone-900">
                         {admin.email}
                       </p>
-                      <p className="truncate text-xs text-stone-400">
+                      <p className="truncate text-sm text-stone-400">
                         {name ? `${name} · ` : ''}
                         {roleLabel(admin.role)}
                       </p>
@@ -262,7 +262,7 @@ export function AdminAdministratorsPage() {
         </Card>
       </div>
 
-      <p className="text-xs text-stone-400">
+      <p className="text-sm text-stone-400">
         Une réinitialisation de mot de passe déconnecte immédiatement les sessions ouvertes
         avec l’ancien mot de passe.
       </p>

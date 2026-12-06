@@ -107,7 +107,7 @@ function VolunteerCard({
       <div className="flex flex-wrap items-center gap-3">
         <span
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold',
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold',
             volunteer.is_active
               ? 'bg-brand-100 text-brand-800'
               : 'bg-stone-200 text-stone-500',
@@ -148,7 +148,7 @@ function VolunteerCard({
               <Badge tone="amber">Site à renseigner</Badge>
             )}
           </div>
-          <p className="mt-0.5 truncate text-xs text-stone-400">
+          <p className="mt-0.5 truncate text-sm text-stone-400">
             {volunteer.email || 'Sans courriel — lien à transmettre autrement'}
           </p>
         </div>
@@ -641,7 +641,7 @@ export function AdminVolunteersPage() {
             aria-label="Rechercher un bénévole"
           />
         </div>
-        <p className="text-xs text-stone-500">
+        <p className="text-sm text-stone-500">
           {active.length} actif{active.length > 1 ? 's' : ''}
           {inactive.length > 0 &&
             ` · ${inactive.length} désactivé${inactive.length > 1 ? 's' : ''}`}
@@ -709,15 +709,15 @@ export function AdminVolunteersPage() {
 
           {filtered.inactive.length > 0 && (
             <details className="group rounded-2xl border border-stone-200 bg-stone-50/60 p-1">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-stone-600 hover:bg-stone-100/60">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-base font-semibold text-stone-600 hover:bg-stone-100/60">
                 <span className="inline-flex items-center gap-2">
                   <UserRoundX className="h-4 w-4" aria-hidden />
                   Bénévoles désactivés ({filtered.inactive.length})
                 </span>
-                <span className="text-xs font-normal text-stone-400 group-open:hidden">
+                <span className="text-sm font-normal text-stone-400 group-open:hidden">
                   Afficher
                 </span>
-                <span className="hidden text-xs font-normal text-stone-400 group-open:inline">
+                <span className="hidden text-sm font-normal text-stone-400 group-open:inline">
                   Masquer
                 </span>
               </summary>
@@ -777,7 +777,7 @@ export function AdminVolunteersPage() {
                 readOnly
                 value={linkModal.link}
                 onFocus={(event) => event.currentTarget.select()}
-                className="min-w-0 flex-1 bg-transparent px-2 py-1.5 font-mono text-xs text-stone-700 outline-none"
+                className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-base text-stone-700 outline-none"
                 aria-label="Lien personnel du bénévole"
               />
               <Button
@@ -789,7 +789,7 @@ export function AdminVolunteersPage() {
                 Copier
               </Button>
             </div>
-            <p className="flex items-start gap-2 text-xs text-amber-800">
+            <p className="flex items-start gap-2 text-sm text-amber-800">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               Le lien reste stable lors d'un renvoi. Pour l'invalider, révoquez-le puis
               générez-en un nouveau.

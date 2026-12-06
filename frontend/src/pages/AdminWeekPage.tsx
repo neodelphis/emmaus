@@ -78,7 +78,7 @@ function DayViewTabs({
             aria-selected={selected}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition',
+              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-base font-semibold transition',
               selected
                 ? 'bg-white text-stone-900 shadow-sm'
                 : 'text-stone-500 hover:text-stone-800',
@@ -321,7 +321,7 @@ export function AdminWeekPage() {
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
-              className="input w-full bg-white py-2 text-sm sm:w-auto"
+              className="input w-full bg-white py-2 sm:w-auto"
               aria-label="Choisir un site"
               value={site ?? ''}
               onChange={(event) => void changeSite(event.target.value as SiteCode)}
@@ -334,7 +334,7 @@ export function AdminWeekPage() {
               ))}
             </select>
             <select
-              className="input w-full bg-white py-2 text-sm sm:w-auto"
+              className="input w-full bg-white py-2 sm:w-auto"
               aria-label="Choisir une période"
               value={requestedPeriod ?? data?.period_start ?? ''}
               onChange={(event) => setRequestedPeriod(event.target.value)}
@@ -402,7 +402,7 @@ export function AdminWeekPage() {
               action={
                 <Link
                   to="/admin/benevoles"
-                  className="inline-flex rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800"
+                  className="inline-flex rounded-xl bg-brand-700 px-4 py-2.5 text-base font-semibold text-white hover:bg-brand-800"
                 >
                   Gérer les bénévoles
                 </Link>
@@ -412,7 +412,7 @@ export function AdminWeekPage() {
             <>
               <div className="hidden xl:block">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-stone-400">
+                  <span className="mr-1 inline-flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-stone-400">
                     <CalendarDays className="h-3.5 w-3.5" aria-hidden />
                     Filtrer par jour
                   </span>
@@ -421,7 +421,7 @@ export function AdminWeekPage() {
                     onClick={() => setDayFilter(null)}
                     aria-pressed={dayFilter === null}
                     className={cn(
-                      'rounded-full border px-3 py-1 text-xs font-medium transition',
+                      'rounded-full border px-3 py-1 text-base font-medium transition',
                       dayFilter === null
                         ? 'border-brand-700 bg-brand-700 text-white'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
@@ -437,7 +437,7 @@ export function AdminWeekPage() {
                       aria-label={formatDayDate(day.date)}
                       aria-pressed={dayFilter === day.weekday}
                       className={cn(
-                        'rounded-full border px-3 py-1 text-xs font-medium transition',
+                        'rounded-full border px-3 py-1 text-base font-medium transition',
                         dayFilter === day.weekday
                           ? 'border-brand-700 bg-brand-700 text-white'
                           : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
@@ -483,12 +483,12 @@ export function AdminWeekPage() {
                             : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50',
                         )}
                       >
-                        <span className="text-[11px] font-semibold leading-tight">
+                        <span className="text-sm font-semibold leading-tight">
                           {weekdayShort(day.weekday).replace('.', '')}
                         </span>
                         <span
                           className={cn(
-                            'text-[10px] leading-tight',
+                            'text-sm leading-tight',
                             selected ? 'text-brand-100' : 'text-stone-400',
                           )}
                         >
@@ -516,7 +516,7 @@ export function AdminWeekPage() {
               </div>
 
               <div className="space-y-2 pt-1">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-500">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-sm bg-brand-200" />
                     Toute la journée
@@ -534,7 +534,7 @@ export function AdminWeekPage() {
                     Indisponible (non affiché)
                   </span>
                 </div>
-                <p className="text-[11px] leading-relaxed text-stone-400">
+                <p className="text-sm leading-relaxed text-stone-400">
                   {showDayTabs && dayView === 'planning' ? (
                     <>
                       Chaque bande représente la présence d'un bénévole : elle commence à

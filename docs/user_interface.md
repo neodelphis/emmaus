@@ -1,7 +1,6 @@
 # Interface utilisateur
 
 ## Disponibilités des bénévoles
-
 - Le titre affiche la semaine civile du lundi au dimanche, par exemple « Du 14 au 20 décembre 2026 ». Les jours de service vont du mardi au samedi.
 - Le sélecteur affiche deux semaines à la fois, avec une seule plage de dates par bouton, par exemple « 14 au 20 déc. ».
 - Les chevrons sélectionnent la semaine précédente ou suivante et la placent à gauche, avec la semaine qui suit à droite. En fin de liste, les deux dernières semaines restent affichées et la dernière se sélectionne à droite. Si des modifications sont en cours, une confirmation précède le changement de semaine.
@@ -10,15 +9,20 @@
 - Le créneau principal affiche « Horaires », « de » et « à » dans le même style typographique, avec ses deux sélecteurs sur une ligne. Un second créneau affiche aussi ses deux sélecteurs côte à côte. Les messages de validation s’affichent en dessous.
 - Le bouton **Valider** enregistre la proposition du jour. Le bouton global **Enregistrer** applique les modifications manuelles.
 
-### Typographie
+## Typographie commune
 
-L’espace bénévole utilise une seule famille sans empattement, avec Inter en premier choix.
+Les espaces bénévole et administration utilisent une seule famille sans empattement, avec Inter en premier choix.
 
 | Taille | Usage |
 | --- | --- |
-| 28 px | Titre de la page (« Bonjour Marie ») |
-| 20 px | Titre de la semaine sélectionnée |
-| 16 px | Dates des jours en semi-gras, boutons, choix de disponibilité et horaires |
+| 28 px | Titres de page (« Bonjour Marie », « Planning de la semaine ») |
+| 20 px | Titres de section, de semaine sélectionnée et de fenêtre de dialogue |
+| 16 px | Dates des jours en semi-gras, boutons, champs et données principales |
 | 14 px | Badges, indications et messages secondaires |
 
 Les tailles sont définies en `rem`. Sur les écrans étroits, les libellés des choix peuvent revenir à la ligne dans leur colonne.
+
+## Administration
+
+- Dans **Horaires d’ouverture**, les deux champs sont côte à côte, avec « de » et « à » en minuscules et de même style. Sur mobile, le nom du jour se place juste au-dessus.
+- En vue **Liste**, le nom et les horaires peuvent occuper deux lignes dans une colonne étroite. En vue **Planning**, les initiales restent compactes dans les bandes. Le nom complet et les horaires sont disponibles dans l’infobulle.

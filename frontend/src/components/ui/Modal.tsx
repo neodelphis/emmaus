@@ -65,7 +65,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-4 border-b border-stone-100 px-5 py-4 sm:px-6">
           <div>
-            <h2 id={titleId} className="text-lg font-semibold text-stone-900">
+            <h2 id={titleId} className="text-xl font-semibold text-stone-900">
               {title}
             </h2>
             {description && <p className="mt-1 text-sm text-stone-500">{description}</p>}

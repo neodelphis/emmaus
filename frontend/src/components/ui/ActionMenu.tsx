@@ -60,7 +60,7 @@ export function ActionMenu({ items, label = "Plus d'actions" }: { items: ActionM
                   item.onSelect()
                 }}
                 className={cn(
-                  'flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-40',
+                  'flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-base transition disabled:cursor-not-allowed disabled:opacity-40',
                   item.tone === 'danger'
                     ? 'text-red-600 hover:bg-red-50'
                     : 'text-stone-700 hover:bg-stone-50',

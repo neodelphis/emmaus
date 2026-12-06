@@ -273,6 +273,38 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 test.describe('sur mobile', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+  test('les pages d’administration partagent la typographie et les horaires tiennent sur une ligne', async ({
+    scenario: { admin },
+  }) => {
+    await admin.setViewportSize({ width: 320, height: 844 })
+    const navigation = admin.getByRole('navigation', { name: 'Administration' })
+    for (const [link, heading] of [
+      ['Planning', 'Planning de la semaine'],
+      ['Bénévoles', 'Bénévoles'],
+      ['Admins', 'Administrateurs'],
+      ['Compte', 'Mon compte'],
+      ['À propos', 'À propos'],
+      ['Horaires', "Horaires d'ouverture"],
+    ]) {
+      await navigation.getByRole('link', { name: link, exact: true }).click()
+      await expect(admin.getByRole('heading', { name: heading, level: 1 })).toHaveCSS('font-size', '28px')
+      expect(await admin.evaluate(() => document.documentElement.scrollWidth), heading).toBe(320)
+    }
+
+    await expect(admin.getByText('de', { exact: true }).first()).toHaveCSS('font-size', '14px')
+    await expect(admin.getByText('à', { exact: true }).first()).toHaveCSS('font-size', '14px')
+    const opening = admin.getByLabel('de (ouverture du mardi)', { exact: true })
+    const closing = admin.getByLabel('à (fermeture du mardi)', { exact: true })
+    await expect(opening).toHaveCSS('font-size', '16px')
+    await expect(closing).toHaveCSS('font-size', '16px')
+    const start = await opening.boundingBox()
+    const end = await closing.boundingBox()
+    if (!start || !end) throw new Error('Horaires d’ouverture invisibles')
+    expect(start.x + start.width).toBeLessThan(end.x)
+    expect(start.y).toBe(end.y)
+    expect(end.x + end.width).toBeLessThan(320)
+  })
+
   test('le titre et les sélecteurs d’horaires tiennent sur une seule ligne', async ({
     scenario: { volunteer, day },
   }) => {
@@ -657,7 +689,7 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
   const originalHours = await original.json() as OpeningHours[]
 
   try {
-    await admin.getByLabel('Heure de fermeture du mardi').fill('19:30')
+    await admin.getByLabel('à (fermeture du mardi)', { exact: true }).fill('19:30')
     const [updated] = await Promise.all([
       admin.waitForResponse((response) =>
         new URL(response.url()).pathname === url && response.request().method() === 'PUT',
@@ -743,7 +775,7 @@ test('les horaires affichés et enregistrés suivent le site actif malgré une r
     expect(changed.ok()).toBe(true)
     await admin.goto('/admin/horaires')
     const site = admin.getByLabel('Choisir un site')
-    const close = admin.getByLabel('Heure de fermeture du samedi')
+    const close = admin.getByLabel('à (fermeture du samedi)', { exact: true })
     const saveButton = admin.getByRole('button', { name: 'Enregistrer', exact: true })
     await site.selectOption('vaire')
     await expect(close).toHaveValue('15:00')

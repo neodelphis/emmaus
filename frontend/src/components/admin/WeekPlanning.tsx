@@ -106,7 +106,7 @@ function SectionCard({ item }: { item: SectionItem }) {
     <div
       title={entryTitle(item)}
       className={cn(
-        'flex items-center gap-1 rounded-md border px-1.5 py-1 shadow-sm',
+        'flex flex-wrap items-baseline gap-x-1.5 rounded-md border px-1.5 py-1 shadow-sm',
         !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
         active && item.isAllDay && 'border-brand-200 bg-brand-100/70',
         active && !item.isAllDay && 'border-sky-200 bg-sky-50',
@@ -123,7 +123,7 @@ function SectionCard({ item }: { item: SectionItem }) {
       )}
       <span
         className={cn(
-          'min-w-0 flex-1 truncate text-[11px] font-semibold leading-tight',
+          'min-w-0 flex-auto break-words text-base font-semibold leading-tight',
           active && item.isAllDay && 'text-brand-800',
           active && !item.isAllDay && 'text-sky-900',
           !active && 'text-stone-500',
@@ -133,7 +133,7 @@ function SectionCard({ item }: { item: SectionItem }) {
       </span>
       <span
         className={cn(
-          'shrink-0 text-[10px] leading-tight tabular-nums',
+          'whitespace-nowrap text-base leading-tight tabular-nums',
           active && item.isAllDay && 'text-brand-700',
           active && !item.isAllDay && 'text-sky-700',
           !active && 'text-stone-400',
@@ -155,16 +155,16 @@ function SectionHeading({
   count: number
 }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
       <p className="flex items-center gap-1.5">
-        <span className="text-[9px] font-semibold uppercase tracking-wide text-stone-500">
+        <span className="text-sm font-semibold uppercase tracking-wide text-stone-500">
           {label}
         </span>
-        <span className="rounded-full bg-stone-100 px-1.5 py-0.5 text-[9px] font-medium leading-none text-stone-500">
+        <span className="rounded-full bg-stone-100 px-1.5 py-0.5 text-sm font-medium leading-none text-stone-500">
           {count}
         </span>
       </p>
-      <span className="text-[9px] text-stone-400">{hint}</span>
+      <span className="text-sm text-stone-400">{hint}</span>
     </div>
   )
 }
@@ -190,7 +190,7 @@ function HalfDaySection({
       <SectionHeading label={label} hint={hint} count={items.length} />
       <div className="mt-1.5 flex flex-col gap-1">
         {items.length === 0 ? (
-          <p className="text-[10px] text-stone-400">Aucun bénévole</p>
+          <p className="text-sm text-stone-400">Aucun bénévole</p>
         ) : (
           items.map((item) => <SectionCard key={item.entry.id} item={item} />)
         )}
@@ -216,29 +216,29 @@ function MealSection({
 
   return (
     <section className="border-b border-amber-100 bg-amber-50/40 px-2.5 py-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
         <p className="flex items-center gap-1.5">
           <UtensilsCrossed className="h-3 w-3 text-amber-700" aria-hidden />
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-800">
+          <span className="text-sm font-semibold uppercase tracking-wide text-amber-800">
             Repas
           </span>
-          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-medium leading-none text-amber-800">
+          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-sm font-medium leading-none text-amber-800">
             {included.length}
           </span>
         </p>
-        <span className="text-[9px] text-amber-700/70">{MEAL_LABEL}</span>
+        <span className="text-sm text-amber-700/70">{MEAL_LABEL}</span>
       </div>
 
       <div className="mt-1.5 flex flex-col gap-1">
         {included.length === 0 ? (
-          <p className="text-[10px] text-stone-400">Aucun bénévole</p>
+          <p className="text-sm text-stone-400">Aucun bénévole</p>
         ) : (
           included.map((entry) => (
             <div
               key={entry.id}
-              className="flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-1 shadow-sm"
+              className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-1 shadow-sm"
             >
-              <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-amber-900">
+              <span className="min-w-0 flex-1 break-words text-base font-semibold text-amber-900">
                 {entry.name}
               </span>
               {onRemoveMeal && (
@@ -259,14 +259,14 @@ function MealSection({
 
       {excluded.length > 0 && (
         <div className="mt-1.5 border-t border-amber-100 pt-1.5">
-          <p className="text-[9px] font-medium uppercase tracking-wide text-stone-400">
+          <p className="text-sm font-medium uppercase tracking-wide text-stone-400">
             Sans repas
           </p>
           <div className="mt-1 flex flex-wrap gap-1">
             {excluded.map((entry) => (
               <span
                 key={entry.id}
-                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-0.5 text-[9px] text-stone-500"
+                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-1.5 py-0.5 text-sm text-stone-500"
               >
                 {entry.name}
                 {onAddMeal && (
@@ -311,25 +311,25 @@ function DayCard({
       )}
     >
       <header className="border-b border-stone-200 bg-stone-50/70 px-2.5 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-400">
+        <p className="text-sm font-semibold uppercase tracking-wide text-stone-400">
           {weekdayLabel(day.weekday)}
         </p>
-        <p className="text-sm font-bold leading-tight text-stone-900">
+        <p className="text-base font-semibold leading-tight text-stone-900">
           {formatShortDate(day.date)}
         </p>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-stone-400">
+        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-sm text-stone-400">
           <span>
             {day.opening
               ? `${day.opening.open} – ${day.opening.close}`
               : 'Horaires non définis'}
           </span>
           {day.isPast && (
-            <span className="rounded bg-stone-100 px-1 py-0.5 text-[9px] font-medium text-stone-500">
+            <span className="rounded bg-stone-100 px-1 py-0.5 text-sm font-medium text-stone-500">
               Passé
             </span>
           )}
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px]">
+        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-sm">
           <span className="font-semibold text-brand-700">
             {available} {available > 1 ? 'disponibles' : 'disponible'}
           </span>

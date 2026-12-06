@@ -55,14 +55,14 @@ export function AdminAccountPage() {
         description="Gérez vos informations personnelles et votre session."
       />
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card className="p-5">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
               <UserCog className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 className="font-semibold text-stone-900">Mon compte</h2>
+              <h2 className="text-xl font-semibold text-stone-900">Mon compte</h2>
               <p className="mt-0.5 text-sm text-stone-500">
                 {user?.gender === 'femme'
                   ? 'Vous êtes connectée'
@@ -73,11 +73,11 @@ export function AdminAccountPage() {
           </div>
 
           <dl className="mt-5 space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-stone-50 px-3.5 py-3">
               <dt className="text-stone-500">Adresse courriel</dt>
-              <dd className="truncate font-medium text-stone-900">{user?.email}</dd>
+              <dd className="min-w-0 break-words font-medium text-stone-900">{user?.email}</dd>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-stone-50 px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-stone-50 px-3.5 py-3">
               <dt className="text-stone-500">Rôle</dt>
               <dd>
                 <Badge tone={isSuperAdmin ? 'green' : 'stone'}>
@@ -140,9 +140,9 @@ export function AdminAccountPage() {
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             <Link
               to="/admin/mot-de-passe-oublie"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:bg-stone-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-base font-semibold text-stone-800 transition hover:bg-stone-50"
             >
-              <KeyRound className="h-4 w-4" aria-hidden />
+              <KeyRound className="h-4 w-4 shrink-0" aria-hidden />
               Changer mon mot de passe
             </Link>
             <Button
