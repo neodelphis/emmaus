@@ -521,7 +521,7 @@ function SecondHalfDay({
           sites={sites}
           site={second.site}
           label="Site"
-          heading={<span className="text-base font-medium text-stone-600">Site</span>}
+          heading={<p className="mb-1 text-base font-medium text-stone-600">Site</p>}
           onChange={(site) => updateSecond(draftAtSite(second, site, sites, day.weekday))}
         />
       </div>

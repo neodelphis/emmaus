@@ -386,6 +386,12 @@ test.describe('sur mobile', () => {
     expect(morning.x).toBe(whole.x)
     expect(afternoon.x).toBe(unavailable.x)
     expect(morning.width + afternoon.width).toBeGreaterThan(280)
+    const site = await day.getByRole('combobox', { name: 'Site de la journée' }).boundingBox()
+    const presences = await day.getByRole('button', { name: 'Présences', exact: true }).boundingBox()
+    expect(site).toMatchObject({ x: morning.x, width: morning.width, height: morning.height })
+    expect(presences).toMatchObject({
+      x: afternoon.x, width: afternoon.width, height: afternoon.height, y: site?.y,
+    })
     await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('08:00')
     await expect(day.getByRole('combobox', { name: 'à', exact: true })).toHaveValue('12:15')
 
