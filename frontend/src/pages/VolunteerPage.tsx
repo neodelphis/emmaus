@@ -186,7 +186,7 @@ export function VolunteerPage() {
     )
   }
 
-  if (!access || !period) {
+  if (!token || !access || !period) {
     return <InvalidLink />
   }
 
@@ -399,6 +399,8 @@ export function VolunteerPage() {
                   return (
                     <DayEditor
                       key={day.date}
+                      token={token}
+                      savedAt={period.submitted_at}
                       day={day}
                       dayDraft={draft}
                       sites={access.sites}

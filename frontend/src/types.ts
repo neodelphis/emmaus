@@ -33,6 +33,11 @@ export interface DayView {
   suggestion: HalfDayAnswers | null
 }
 
+export interface DayPresences {
+  matin: string[]
+  apres_midi: string[]
+}
+
 /** Réponse envoyée à l'API pour une demi-journée. */
 export interface DaySavePayload {
   date: string

@@ -8,7 +8,7 @@ La V1 reste développée et testée localement avec Docker Compose, PostgreSQL, 
 
 ## Règles métier à préserver
 
-- Les bénévoles n’ont pas de compte ; ils accèdent à leurs seules données par un lien personnel sécurisé.
+- Les bénévoles n’ont pas de compte. Leur lien personnel sécurisé donne accès à leurs réponses et aux prénoms des bénévoles actifs qui ont déclaré une présence, par site et par demi-journée, pour les jours ouverts à la saisie.
 - Les périodes de service vont du mardi au samedi. Le bénévole peut renseigner la période en cours si elle est encore ouverte et les quatre suivantes.
 - Pour chaque jour, une réponse vide signifie indisponible ; une journée sans soumission reste distincte et doit apparaître comme « sans réponse » côté administration.
 - Un jour comporte **deux demi-journées indépendantes**, matin et après-midi. Chacune est soit vide, soit « demi-journée entière » (horaires par défaut), soit un créneau horaire propre. **Deux créneaux au maximum par jour**, un par demi-journée. Le bénévole choisit des heures à la demi-heure ou les bornes exactes de la demi-journée.
@@ -28,7 +28,7 @@ La V1 reste développée et testée localement avec Docker Compose, PostgreSQL, 
 
 - Utiliser PostgreSQL uniquement ; ne pas introduire de fallback SQLite.
 - Ne jamais coder en dur des mots de passe, clés, jetons, secrets SMTP ou paramètres de déploiement.
-- Générer les jetons avec un générateur cryptographiquement sûr, les protéger au repos et ne jamais les écrire dans les journaux. Ne pas exposer les données d’un autre bénévole via un lien individuel.
+- Générer les jetons avec un générateur cryptographiquement sûr, les protéger au repos et ne jamais les écrire dans les journaux. Limiter le partage entre bénévoles aux prénoms regroupés par demi-journée dans la vue Présences. Les réponses détaillées, les horaires individuels, les noms de famille et les coordonnées restent confidentiels.
 - Protéger les mots de passe et les opérations d’administration avec les mécanismes de sécurité adaptés ; appliquer les permissions côté serveur, pas seulement dans l’interface.
 - Ne pas journaliser les mots de passe, jetons ou données personnelles inutiles.
 - Garder MailHog pour les courriels de développement local. Le staging utilise le SMTP OVH configuré dans `.env.staging` ; ne pas exposer ses identifiants.

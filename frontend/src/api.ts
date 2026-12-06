@@ -1,6 +1,7 @@
 import type {
   AdminRole,
   AdminUser,
+  DayPresences,
   DaySavePayload,
   DemoAccounts,
   OpeningHours,
@@ -219,6 +220,13 @@ export const api = {
   getVolunteerAccess(token: string) {
     return request<VolunteerAccess>('/api/volunteer', {
       headers: volunteerHeaders(token),
+    })
+  },
+  getDayPresences(token: string, date: string, site: SiteCode, signal: AbortSignal) {
+    const query = new URLSearchParams({ site })
+    return request<DayPresences>(`/api/volunteer/days/${date}/presences?${query}`, {
+      headers: volunteerHeaders(token),
+      signal,
     })
   },
   saveVolunteerPeriod(token: string, periodStart: string, days: DaySavePayload[]) {

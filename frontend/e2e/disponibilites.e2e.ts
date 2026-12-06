@@ -632,6 +632,43 @@ test('chaque site affiche uniquement sa demi-journée', async ({ scenario }) => 
   await checkPlanning(scenario, 'les-essarts', { afternoon: '14:00 – 18:00', bands: ['14:00 – 18:00'] })
 })
 
+test('le bénévole affiche les prénoms par demi-journée et par site', async ({ scenario }) => {
+  const { admin, volunteer, day, date, periodStart } = scenario
+  const firstName = `Alix ${randomUUID().slice(0, 8)}`
+  const lastName = 'Présence E2E'
+  const coworker = await admin.request.post('/api/admin/volunteers', {
+    data: { first_name: firstName, last_name: lastName },
+  })
+  expect(coworker.status()).toBe(201)
+  const { link } = await coworker.json() as { link: string }
+  const saved = await volunteer.request.put(`/api/volunteer/periods/${periodStart}`, {
+    headers: { 'X-Volunteer-Token': new URL(link).hash.slice(1) },
+    data: { days: [{
+      date,
+      matin: { kind: 'all_day', site: 'les-essarts' },
+      apres_midi: { kind: 'all_day', site: 'vaire' },
+    }] },
+  })
+  expect(saved.ok()).toBe(true)
+
+  const toggle = day.getByRole('button', { name: 'Présences', exact: true })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  const essarts = day.getByRole('region', { name: 'Présences déclarées aux Essarts' })
+  await expect(essarts.locator('dd').first()).toContainText(firstName)
+  await expect(essarts.locator('dd').last()).not.toContainText(firstName)
+  await expect(essarts).not.toContainText(lastName)
+  await expect(essarts).not.toContainText(/\d{2}:\d{2}/)
+
+  await day.getByLabel('Site de la journée').selectOption('vaire')
+  const vaire = day.getByRole('region', { name: 'Présences déclarées à Vairé' })
+  await expect(vaire.locator('dd').last()).toContainText(firstName)
+  await expect(vaire.locator('dd').first()).not.toContainText(firstName)
+  await vaire.getByRole('button', { name: 'Fermer les présences' }).click()
+  await expect(vaire).toBeHidden()
+  await expect(toggle).toBeFocused()
+})
+
 test('la vue semaine grise seulement les jours passés', async ({ scenario }) => {
   const { admin, periodStart } = scenario
   const response = await admin.request.get('/api/admin/week')

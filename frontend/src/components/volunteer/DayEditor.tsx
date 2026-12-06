@@ -5,6 +5,7 @@ import { cn } from '../../lib/cn'
 import { formatFullDayDate } from '../../lib/dates'
 import { halfDayRange, hoursFor, openForFullDay, slotTimes, type HalfDay } from '../../lib/openingHours'
 import { Button } from '../ui/Button'
+import { SitePresencePicker } from './SitePresencePicker'
 
 export interface DraftDay {
   kind: DayKind
@@ -120,6 +121,8 @@ function SlotHours({
 }
 
 interface DayEditorProps {
+  token: string
+  savedAt: string | null
   day: DayView
   dayDraft: DayDraft
   sites: SiteWithHours[]
@@ -132,6 +135,8 @@ interface DayEditorProps {
 }
 
 export function DayEditor({
+  token,
+  savedAt,
   day,
   dayDraft,
   sites,
@@ -190,23 +195,16 @@ export function DayEditor({
     >
       <fieldset disabled={saving}>
         <legend className="sr-only">Disponibilité du {dayLabel.toLowerCase()}</legend>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h3 className="text-base font-semibold text-stone-900">{dayLabel}</h3>
-          <select
-            className="input w-36 shrink-0 bg-white py-1.5 text-base"
-            aria-label="Site de la journée"
-            value={current.site}
-            onChange={(event) => applyMain(draftAtSite(
-              current, event.target.value as SiteCode, sites, day.weekday,
-            ))}
-          >
-            {sites.map((site) => (
-              <option key={site.code} value={site.code}>
-                {site.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SitePresencePicker
+          token={token}
+          date={day.date}
+          savedAt={savedAt}
+          sites={sites}
+          site={current.site}
+          label="Site de la journée"
+          heading={<h3 className="text-base font-semibold text-stone-900">{dayLabel}</h3>}
+          onChange={(site) => applyMain(draftAtSite(current, site, sites, day.weekday))}
+        />
 
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(min-content,1fr)] items-stretch gap-2">
           <label
@@ -375,6 +373,8 @@ export function DayEditor({
 
         {halfDay && (
           <SecondHalfDay
+            token={token}
+            savedAt={savedAt}
             day={day}
             dayDraft={dayDraft}
             sites={sites}
@@ -394,11 +394,15 @@ export function DayEditor({
  * cadran avec ses propres horaires et son propre site.
  */
 function SecondHalfDay({
+  token,
+  savedAt,
   day,
   dayDraft,
   sites,
   onChange,
 }: {
+  token: string
+  savedAt: string | null
   day: DayView
   dayDraft: DayDraft
   sites: SiteWithHours[]
@@ -462,22 +466,18 @@ function SecondHalfDay({
         />
       </div>
 
-      <label className="mt-2 block text-base font-medium text-stone-600">
-        Site
-        <select
-          className="input mt-1 bg-white py-2 text-base"
-          value={second.site}
-          onChange={(event) => updateSecond(draftAtSite(
-            second, event.target.value as SiteCode, sites, day.weekday,
-          ))}
-        >
-          {sites.map((site) => (
-            <option key={site.code} value={site.code}>
-              {site.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="mt-2">
+        <SitePresencePicker
+          token={token}
+          date={day.date}
+          savedAt={savedAt}
+          sites={sites}
+          site={second.site}
+          label="Site"
+          heading={<span className="text-base font-medium text-stone-600">Site</span>}
+          onChange={(site) => updateSecond(draftAtSite(second, site, sites, day.weekday))}
+        />
+      </div>
     </div>
   )
 }
