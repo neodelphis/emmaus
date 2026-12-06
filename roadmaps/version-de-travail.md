@@ -110,10 +110,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     apparaissent et restent ajustables après sélection.
     Les valeurs initiales sont 08:00–12:00 et 14:00–18:00, adaptées aux horaires du site ;
     les données restent un créneau continu unique. La sélection des périodes affiche
-    deux semaines à la fois : un chevron droit décale la fenêtre, et un chevron gauche
-    apparaît dès que la semaine en cours n’est plus visible.
-   Le titre et le sélecteur présentent les dates de la semaine civile, selon les
-   [règles d’affichage de l’interface bénévole](../docs/user_interface.md#disponibilités-des-bénévoles).
+    deux semaines à la fois. Les chevrons sélectionnent la semaine précédente ou suivante
+    et ajustent les deux semaines affichées. Le titre et le sélecteur présentent les dates
+    de la semaine civile, selon les
+    [règles d’affichage de l’interface bénévole](../docs/user_interface.md#disponibilités-des-bénévoles).
 18. **Identité des administrateurs.** Les champs `first_name` et `last_name` (80
     caractères, nullable) sont ajoutés sur `admin_users`. Ils sont facultatifs, modifiables
     dans la page Compte via `PATCH /api/admin/auth/me` et affichés sous le libellé

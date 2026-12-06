@@ -349,6 +349,53 @@ test.describe('sur mobile', () => {
   })
 })
 
+test('les chevrons sélectionnent la semaine voisine et ajustent les deux boutons visibles', async ({
+  scenario: { volunteer },
+}) => {
+  const { periods } = await readAccess(volunteer, () => volunteer.reload())
+  const navigation = volunteer.getByRole('navigation', { name: 'Semaines de disponibilité' })
+  const previous = navigation.getByRole('button', { name: 'Semaine précédente' })
+  const next = navigation.getByRole('button', { name: 'Semaine suivante' })
+  const weeks = navigation.locator('button[aria-pressed]')
+  const last = periods.length - 1
+
+  const expectSelection = async (windowStart: number, selected: number) => {
+    await expect(weeks).toHaveText(periods.slice(windowStart, windowStart + 2).map(
+      ({ start, end }) => formatVolunteerWeek(start, end, 'short'),
+    ))
+    await expect(weeks.nth(selected - windowStart)).toHaveAttribute('aria-pressed', 'true')
+    const { start, end } = periods[selected]
+    await expect(volunteer.getByRole('heading', {
+      name: formatVolunteerWeek(start, end, 'title'),
+      exact: true,
+    })).toBeVisible()
+  }
+
+  await expectSelection(0, 0)
+  await expect(previous).toHaveCount(0)
+  await next.click()
+  await expectSelection(1, 1)
+
+  await volunteer.getByRole('group', {
+    name: `Disponibilité du ${formatFullDayDate(periods[1].start).toLowerCase()}`,
+  }).getByText('Indisponible', { exact: true }).click()
+  volunteer.once('dialog', (dialog) => dialog.dismiss())
+  await previous.click()
+  await expectSelection(1, 1)
+  await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true })).toBeEnabled()
+
+  volunteer.once('dialog', (dialog) => dialog.accept())
+  await previous.click()
+  await expectSelection(0, 0)
+  for (let index = 1; index <= last; index++) {
+    await next.click()
+    await expectSelection(Math.min(index, last - 1), index)
+  }
+  await expect(next).toHaveCount(0)
+  await previous.click()
+  await expectSelection(last - 1, last - 1)
+})
+
 test('la validation directe conserve les autres propositions et les modifications en cours', async ({ scenario }) => {
   const { admin, volunteer, day, date, periodStart } = scenario
   const marie = await openDemoVolunteer(scenario, 'Marie Dupont')

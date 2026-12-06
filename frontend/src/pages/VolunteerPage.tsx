@@ -191,8 +191,9 @@ export function VolunteerPage() {
   }
 
   const firstName = access.first_name
+  const periodIndex = access.periods.indexOf(period)
 
-  const selectPeriod = (start: string) => {
+  const selectPeriod = (start: string, windowStart = periodWindow) => {
     if (saving || start === period.start) return
     if (
       dirty &&
@@ -203,9 +204,14 @@ export function VolunteerPage() {
       return
     }
     setSelected(start)
+    setPeriodWindow(windowStart)
     setDrafts({})
     setChosenDays(new Set())
     setSaveError(null)
+  }
+
+  const navigateToPeriod = (index: number) => {
+    selectPeriod(access.periods[index].start, Math.min(index, periodWindowMax))
   }
 
   const updateDay = (date: string, draft: DayDraft, confirmed = false) => {
@@ -316,13 +322,14 @@ export function VolunteerPage() {
             </div>
           </div>
 
-          <div className="-mx-1 mt-4 flex items-stretch gap-2 px-1">
-            {periodWindow > 0 && (
+          <nav aria-label="Semaines de disponibilité" className="-mx-1 mt-4 flex items-stretch gap-2 px-1">
+            {periodIndex > 0 && (
               <button
                 type="button"
-                aria-label="Afficher les semaines précédentes"
-                onClick={() => setPeriodWindow((current) => Math.max(0, current - 1))}
-                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50"
+                aria-label="Semaine précédente"
+                disabled={saving !== null}
+                onClick={() => navigateToPeriod(periodIndex - 1)}
+                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden />
               </button>
@@ -351,19 +358,18 @@ export function VolunteerPage() {
                 )
               })}
             </div>
-            {periodWindow < periodWindowMax && (
+            {periodIndex < access.periods.length - 1 && (
               <button
                 type="button"
-                aria-label="Afficher les semaines suivantes"
-                onClick={() =>
-                  setPeriodWindow((current) => Math.min(periodWindowMax, current + 1))
-                }
-                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50"
+                aria-label="Semaine suivante"
+                disabled={saving !== null}
+                onClick={() => navigateToPeriod(periodIndex + 1)}
+                className="flex w-8 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-500 transition hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden />
               </button>
             )}
-          </div>
+          </nav>
 
           {period.submitted_at && (
             <p className="mt-3 text-xs text-stone-400">
