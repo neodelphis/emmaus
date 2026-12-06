@@ -307,6 +307,13 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     demi-journées entières horodatées sont créées sur un schéma neuf. Les bases locale
     et de staging sont recréées puis peuplées avec `seed_demo.py`.
 
+41. **Présences visibles par les bénévoles.** Pour un jour ouvert à la saisie,
+    un lien personnel valide permet de consulter les prénoms de tous les bénévoles actifs
+    ayant enregistré une présence, par site et par demi-journée. Les propositions et les
+    brouillons restent personnels. La liste ne contient ni nom de famille, ni horaire
+    individuel, ni identifiant. Deux bénévoles portant le même prénom apparaissent
+    chacun dans la liste.
+
 ## Validation effectuée
 
 - `pytest` : 157 tests backend, exécutés avec PostgreSQL (conteneur Docker).

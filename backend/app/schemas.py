@@ -153,6 +153,11 @@ class VolunteerAccessOut(BaseModel):
     periods: list[PeriodViewOut]
 
 
+class DayPresencesOut(BaseModel):
+    matin: list[str]
+    apres_midi: list[str]
+
+
 class HalfDaySaveIn(BaseModel):
     """Réponse d'une demi-journée. Absente du jour = demi-journée indisponible."""
 

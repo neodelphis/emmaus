@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, time, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import utcnow
@@ -40,6 +40,7 @@ from app.models import (
 )
 from app.schemas import (
     DayAnswerOut,
+    DayPresencesOut,
     DayViewOut,
     HalfDayAnswerOut,
     OpeningHoursOut,
@@ -278,6 +279,32 @@ def build_volunteer_access(
         sites=sites,
         periods=periods,
     )
+
+
+def list_day_presences(
+    session: Session, day_date: date, site: str, today: date
+) -> DayPresencesOut:
+    if day_date.weekday() not in WEEKDAY_LABELS or not is_day_editable(day_date, today):
+        raise DomainError("Ce jour n'est pas ouvert à la saisie.", status_code=409)
+    period_start = current_period_start(day_date)
+    ensure_visible_period(period_start, today)
+
+    rows = session.execute(
+        select(DayAvailability.half_day, Volunteer.first_name)
+        .join(AvailabilityResponse, DayAvailability.response_id == AvailabilityResponse.id)
+        .join(Volunteer, AvailabilityResponse.volunteer_id == Volunteer.id)
+        .where(
+            AvailabilityResponse.period_start == period_start,
+            DayAvailability.day_date == day_date,
+            func.coalesce(DayAvailability.site, DEFAULT_SITE) == site,
+            Volunteer.is_active.is_(True),
+        )
+        .order_by(Volunteer.first_name)
+    )
+    names: dict[str, list[str]] = {half_day: [] for half_day in HALF_DAYS}
+    for half_day, first_name in rows:
+        names[half_day].append(first_name)
+    return DayPresencesOut(matin=names[HALF_DAY_MORNING], apres_midi=names[HALF_DAY_AFTERNOON])
 
 
 def build_single_period_view(
