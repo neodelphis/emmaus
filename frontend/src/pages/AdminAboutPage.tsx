@@ -1,4 +1,4 @@
-import { HeartHandshake, Sparkles } from 'lucide-react'
+import { HeartHandshake } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { Logo } from '../components/ui/Logo'
 import { PageHeader } from '../components/ui/PageHeader'
@@ -19,8 +19,6 @@ export function AdminAboutPage() {
           <p className="flex items-start gap-2.5">
             <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
             <span>
-              Application et hébergement proposés gracieusement par
-              <br />
               <a
                 href={NEODELPHIS_URL}
                 target="_blank"
@@ -29,11 +27,8 @@ export function AdminAboutPage() {
               >
                 Neodelphis
               </a>
+              {" - Studio d'ingénierie en Intelligence Artificielle"}
             </span>
-          </p>
-          <p className="flex items-start gap-2.5">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
-            <span>Studio d'ingénierie en Intelligence Artificielle</span>
           </p>
           <p className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-sm font-medium tabular-nums text-stone-500">
             Version {APP_VERSION}
