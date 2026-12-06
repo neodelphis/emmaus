@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Check, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
+import { Check, ChevronDown, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
 import type { DayKind, DayView, SiteCode, SiteWithHours } from '../../types'
 import { cn } from '../../lib/cn'
 import { formatFullDayDate, MIDDAY, minutesOf, timeFromMinutes } from '../../lib/dates'
@@ -104,15 +104,16 @@ function SlotHours({
   draft,
   range,
   spansMidday = false,
+  showTitle = true,
   onChange,
 }: {
   draft: DraftDay
   range: HourRange
   spansMidday?: boolean
+  showTitle?: boolean
   onChange: (times: HourRange) => void
 }) {
   const errorId = useId()
-  const isFullDay = draft.kind === 'all_day' && !draft.halfDay
   const times = slotTimes(range)
   const startOptions = spansMidday ? times.filter((time) => time < MIDDAY) : times.slice(0, -1)
   const endOptions = spansMidday ? times.filter((time) => time > MIDDAY) : times.slice(1)
@@ -126,39 +127,35 @@ function SlotHours({
 
   return (
     <>
-      <div className="mt-1.5 grid grid-cols-2 gap-3">
-        <label className="text-base font-medium text-stone-600">
-          {isFullDay ? 'Arrivée' : 'De'}
-          <select
-            className="input mt-1 bg-white py-2 text-base"
-            value={draft.start}
-            onChange={(event) => onChange({ start: event.target.value, end: draft.end })}
-            disabled={times.length < 2}
-            aria-invalid={!!error}
-            aria-describedby={error ? errorId : undefined}
-          >
-            {!startOptions.includes(draft.start) && (
-              <option value={draft.start} disabled>{draft.start} (hors horaires)</option>
-            )}
-            {startOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-        </label>
-        <label className="text-base font-medium text-stone-600">
-          {isFullDay ? 'Départ' : 'À'}
-          <select
-            className="input mt-1 bg-white py-2 text-base"
-            value={draft.end}
-            onChange={(event) => onChange({ start: draft.start, end: event.target.value })}
-            disabled={times.length < 2}
-            aria-invalid={!!error}
-            aria-describedby={error ? errorId : undefined}
-          >
-            {!endOptions.includes(draft.end) && (
-              <option value={draft.end} disabled>{draft.end} (hors horaires)</option>
-            )}
-            {endOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
-        </label>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-3">
+        {showTitle && <p className="text-sm font-medium text-stone-600">Horaires</p>}
+        {([
+          { key: 'start', label: 'De', options: startOptions },
+          { key: 'end', label: 'À', options: endOptions },
+        ] as const).map(({ key, label, options }) => (
+          <label key={key} className="flex items-center gap-0.5 text-base font-medium text-stone-600 sm:gap-2">
+            {label}
+            <span className="relative w-[3.75rem] sm:w-24">
+              <select
+                className="input appearance-none py-2 pl-0.5 pr-3 text-base tabular-nums sm:px-3"
+                value={draft[key]}
+                onChange={(event) => onChange({ start: draft.start, end: draft.end, [key]: event.target.value })}
+                disabled={times.length < 2}
+                aria-invalid={!!error}
+                aria-describedby={error ? errorId : undefined}
+              >
+                {!options.includes(draft[key]) && (
+                  <option value={draft[key]} disabled>{draft[key]} (hors horaires)</option>
+                )}
+                {options.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-0.5 top-1/2 h-3 w-2.5 -translate-y-1/2 sm:right-2"
+                aria-hidden
+              />
+            </span>
+          </label>
+        ))}
       </div>
       {error && <p id={errorId} className="mt-1.5 text-sm text-red-700">{error}</p>}
     </>
@@ -368,8 +365,7 @@ export function DayEditor({
 
 
         {(halfDay || isFullDay) && (
-          <div className="mt-3 rounded-xl bg-stone-50 p-3">
-            <p className="text-base font-medium text-stone-600">Horaires</p>
+          <div className="-mx-1.5 mt-3 rounded-xl bg-stone-50 px-1 py-2 sm:mx-0 sm:px-3">
             <SlotHours
               draft={current}
               range={halfDay ? halfDayRange(halfDay, opening) : opening}
@@ -483,11 +479,14 @@ function SecondHalfDay({
         </button>
       </div>
 
-      <SlotHours
-        draft={second}
-        range={rangeAt(second.site)}
-        onChange={(times) => updateSecond({ kind: 'slot', ...times, site: second.site })}
-      />
+      <div className="mt-2">
+        <SlotHours
+          draft={second}
+          range={rangeAt(second.site)}
+          showTitle={false}
+          onChange={(times) => updateSecond({ kind: 'slot', ...times, site: second.site })}
+        />
+      </div>
 
       <label className="mt-2 block text-base font-medium text-stone-600">
         Site

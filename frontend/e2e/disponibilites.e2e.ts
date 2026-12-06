@@ -242,8 +242,8 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 }) => {
   const { admin, day, date, name, periodStart } = scenario
   await day.getByText('Toute la journée', { exact: true }).click()
-  const arrival = day.getByRole('combobox', { name: /^Arrivée/ })
-  const departure = day.getByRole('combobox', { name: /^Départ/ })
+  const arrival = day.getByRole('combobox', { name: 'De', exact: true })
+  const departure = day.getByRole('combobox', { name: 'À', exact: true })
   await expect(arrival).toHaveValue('08:00')
   await expect(departure).toHaveValue('18:00')
   await arrival.selectOption('09:30')
@@ -272,6 +272,22 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 
 test.describe('sur mobile', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('le titre et les sélecteurs d’horaires tiennent sur une seule ligne', async ({
+    scenario: { volunteer, day },
+  }) => {
+    await volunteer.setViewportSize({ width: 320, height: 844 })
+    await day.getByRole('button', { name: 'Matin', exact: true }).click()
+    const title = await day.getByText('Horaires', { exact: true }).boundingBox()
+    const start = await day.getByRole('combobox', { name: 'De', exact: true }).boundingBox()
+    const end = await day.getByRole('combobox', { name: 'À', exact: true }).boundingBox()
+    if (!title || !start || !end) throw new Error('Horaires invisibles')
+    expect(title.x + title.width).toBeLessThan(start.x)
+    expect(start.x + start.width).toBeLessThan(end.x)
+    expect(title.y + title.height / 2).toBeCloseTo(start.y + start.height / 2, 0)
+    expect(start.y).toBe(end.y)
+    expect(await volunteer.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  })
 
   test('la typographie des disponibilités reste lisible sur un écran étroit', async ({
     scenario: { volunteer, day },
