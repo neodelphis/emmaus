@@ -19,7 +19,8 @@ export function AdminAboutPage() {
           <p className="flex items-start gap-2.5">
             <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden />
             <span>
-              Application et hébergement proposés gracieusement par{' '}
+              Application et hébergement proposés gracieusement par
+              <br />
               <a
                 href={NEODELPHIS_URL}
                 target="_blank"
