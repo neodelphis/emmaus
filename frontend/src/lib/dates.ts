@@ -15,6 +15,13 @@ const longDayFormatter = new Intl.DateTimeFormat(LOCALE, {
   month: 'long',
 })
 
+const fullDayFormatter = new Intl.DateTimeFormat(LOCALE, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
 const shortDateFormatter = new Intl.DateTimeFormat(LOCALE, {
   day: 'numeric',
   month: 'short',
@@ -54,8 +61,9 @@ export function formatShortDate(iso: string): string {
   return shortDateFormatter.format(parseIsoDate(iso))
 }
 
-export function formatDayMonth(iso: string): string {
-  return dayMonthFormatter.format(parseIsoDate(iso))
+export function formatFullDayDate(iso: string): string {
+  const date = fullDayFormatter.format(parseIsoDate(iso))
+  return date.charAt(0).toUpperCase() + date.slice(1)
 }
 
 export function formatPeriodRange(start: string, end: string): string {
@@ -75,12 +83,25 @@ export function formatPeriodRange(start: string, end: string): string {
   return `du ${formatShortDate(start)} au ${formatShortDate(end)} ${year}`
 }
 
-export function formatPeriodChip(start: string, today: string): string {
-  const current = currentPeriodStart(today)
-  if (start === current) return 'Cette semaine'
-  const next = addDays(current, 7)
-  if (start === next) return 'La semaine prochaine'
-  return `Semaine du ${formatShortDate(start)}`
+export function formatVolunteerWeek(
+  serviceStart: string,
+  serviceEnd: string,
+  style: 'title' | 'short',
+): string {
+  const monday = parseIsoDate(addDays(serviceStart, -1))
+  const sunday = parseIsoDate(addDays(serviceEnd, 1))
+  const startYear = monday.getFullYear()
+  const endYear = sunday.getFullYear()
+  const sameMonth = startYear === endYear && monday.getMonth() === sunday.getMonth()
+  const formatter = style === 'short' ? shortDateFormatter : dayMonthFormatter
+  const start = sameMonth ? monday.getDate() : formatter.format(monday)
+  const range = `${start} au ${formatter.format(sunday)}`
+
+  if (style === 'short') return range
+  if (startYear !== endYear) {
+    return `Du ${start} ${startYear} au ${formatter.format(sunday)} ${endYear}`
+  }
+  return `Du ${range} ${endYear}`
 }
 
 export function formatDateTime(iso: string): string {

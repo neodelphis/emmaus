@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Check, Plus, Sparkles, Sun, Sunrise, Sunset, XCircle } from 'lucide-react'
 import type { DayKind, DayView, SiteCode, SiteWithHours } from '../../types'
 import { cn } from '../../lib/cn'
-import { formatDayDate, formatDayMonth, MIDDAY, minutesOf, timeFromMinutes } from '../../lib/dates'
+import { formatFullDayDate, MIDDAY, minutesOf, timeFromMinutes } from '../../lib/dates'
 import { Button } from '../ui/Button'
 
 export interface DraftDay {
@@ -215,6 +215,8 @@ export function DayEditor({
     applyMain({ kind: 'slot', ...range, site: current.site })
   }
 
+  const dayLabel = formatFullDayDate(day.date)
+
   return (
     <article
       className={cn(
@@ -227,16 +229,9 @@ export function DayEditor({
       )}
     >
       <fieldset disabled={saving}>
-        <legend className="sr-only">Disponibilité du {formatDayDate(day.date)}</legend>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
-              {formatDayDate(day.date).split(' ')[0]}
-            </p>
-            <h3 className="mt-0.5 text-base font-semibold text-stone-900">
-              {formatDayMonth(day.date)}
-            </h3>
-          </div>
+        <legend className="sr-only">Disponibilité du {dayLabel.toLowerCase()}</legend>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h3 className="text-base font-semibold text-stone-900">{dayLabel}</h3>
           <select
             className="input w-36 shrink-0 bg-white py-1.5 text-xs"
             aria-label="Site de la journée"
@@ -405,7 +400,7 @@ export function DayEditor({
               className="mt-2 min-h-11"
               leftIcon={<Check className="h-4 w-4" aria-hidden />}
             >
-              {accepting ? 'Enregistrement…' : 'Conserver pour ce jour'}
+              {accepting ? 'Enregistrement…' : 'Valider'}
             </Button>
           </div>
         )}

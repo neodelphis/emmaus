@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
-import { addDays, formatDayDate, formatShortDate, parseIsoDate, WEEKDAYS } from '../src/lib/dates'
+import {
+  addDays,
+  formatDayDate,
+  formatFullDayDate,
+  formatShortDate,
+  formatVolunteerWeek,
+  parseIsoDate,
+  WEEKDAYS,
+} from '../src/lib/dates'
 import type { OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
 
 interface Scenario {
@@ -54,10 +62,11 @@ const test = base.extend<{ scenario: Scenario }>({
 
       const date = period.start
       const name = `${firstName} ${lastName}`
-      const periodLabel = `${formatShortDate(period.start)} – ${formatShortDate(period.end)}`
-      await page.getByRole('button').filter({ hasText: periodLabel }).click()
-      const day = page.getByRole('group', { name: `Disponibilité du ${formatDayDate(date)}` })
+      const periodLabel = formatVolunteerWeek(period.start, period.end, 'short')
+      await page.getByRole('button', { name: periodLabel, exact: true }).click()
+      const day = page.getByRole('group', { name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}` })
       await expect(day).toBeVisible()
+      await expect(day.getByRole('heading', { name: formatFullDayDate(date), exact: true })).toBeVisible()
 
       await runScenario({ admin, volunteer: page, day, name, date, periodStart: period.start })
     } finally {
@@ -98,12 +107,13 @@ async function save(scenario: Scenario) {
 }
 
 async function selectVolunteerPeriod({ volunteer, date, periodStart }: Scenario) {
-  const periodButton = volunteer.getByRole('button').filter({
-    hasText: `${formatShortDate(periodStart)} – ${formatShortDate(addDays(periodStart, 4))}`,
+  const periodButton = volunteer.getByRole('button', {
+    name: formatVolunteerWeek(periodStart, addDays(periodStart, 4), 'short'),
+    exact: true,
   })
   await periodButton.click()
   await expect(volunteer.getByRole('group', {
-    name: `Disponibilité du ${formatDayDate(date)}`,
+    name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}`,
   })).toBeVisible()
 }
 
@@ -344,9 +354,9 @@ test('la validation directe conserve les autres propositions et les modification
   const marie = await openDemoVolunteer(scenario, 'Marie Dupont')
 
   const dayOn = (offset: number) => volunteer.getByRole('group', {
-    name: `Disponibilité du ${formatDayDate(addDays(date, offset))}`,
+    name: `Disponibilité du ${formatFullDayDate(addDays(date, offset)).toLowerCase()}`,
   })
-  const keep = (group: Locator) => group.getByRole('button', { name: 'Conserver pour ce jour' })
+  const keep = (group: Locator) => group.getByRole('button', { name: 'Valider', exact: true })
   const wednesday = dayOn(1)
   const friday = dayOn(3)
   await expect(keep(wednesday)).toBeVisible()
@@ -388,14 +398,14 @@ test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enreg
   const { volunteer, periodStart } = scenario
   await openDemoVolunteer(scenario, 'Paul Durand')
   const date = addDays(periodStart, 1)
-  const day = volunteer.getByRole('group', { name: `Disponibilité du ${formatDayDate(date)}` })
+  const day = volunteer.getByRole('group', { name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}` })
   await expect(day.getByRole('button', { name: 'Matin', exact: true }))
     .toHaveAttribute('aria-pressed', 'true')
   await expect(day.getByRole('combobox', { name: /^De/ })).toHaveValue('10:00')
   const end = day.getByRole('combobox', { name: /^À/ })
   await expect(end).toHaveValue('13:00')
   await expect(end.getByRole('option', { name: /hors horaires/ })).toHaveCount(0)
-  const keep = day.getByRole('button', { name: 'Conserver pour ce jour' })
+  const keep = day.getByRole('button', { name: 'Valider', exact: true })
   const endpoint = `**/api/volunteer/periods/${periodStart}`
   await volunteer.route(endpoint, (route) => route.fulfill({
     status: 503,
@@ -600,7 +610,7 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
 
     const otherDate = addDays(scenario.date, 1)
     const otherDay = volunteer.getByRole('group', {
-      name: `Disponibilité du ${formatDayDate(otherDate)}`,
+      name: `Disponibilité du ${formatFullDayDate(otherDate).toLowerCase()}`,
     })
     await otherDay.getByRole('button', { name: 'Matin', exact: true }).click()
     await save(scenario)

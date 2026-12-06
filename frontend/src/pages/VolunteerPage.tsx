@@ -17,12 +17,7 @@ import { Card } from '../components/ui/Card'
 import { FullPageLoader } from '../components/ui/Spinner'
 import { Logo } from '../components/ui/Logo'
 import { useToast } from '../toast'
-import {
-  formatDateTime,
-  formatPeriodChip,
-  formatPeriodRange,
-  formatShortDate,
-} from '../lib/dates'
+import { formatDateTime, formatVolunteerWeek } from '../lib/dates'
 import { cn } from '../lib/cn'
 import { useHashToken } from '../lib/token'
 import { buildDayPayload, buildPeriodDrafts } from '../lib/drafts'
@@ -301,8 +296,8 @@ export function VolunteerPage() {
         <Card className="overflow-visible p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="mt-0.5 text-lg font-semibold first-letter:uppercase text-stone-900">
-                {formatPeriodRange(period.start, period.end)}
+              <h2 className="mt-0.5 text-lg font-semibold text-stone-900">
+                {formatVolunteerWeek(period.start, period.end, 'title')}
               </h2>
             </div>
             <div aria-live="polite">
@@ -349,16 +344,8 @@ export function VolunteerPage() {
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
                     )}
                   >
-                    <span className="block text-[11px] font-semibold leading-tight sm:text-xs">
-                      {formatPeriodChip(item.start, access.today)}
-                    </span>
-                    <span
-                      className={cn(
-                        'mt-0.5 block truncate text-[10px] sm:text-[11px]',
-                        isSelected ? 'text-brand-100' : 'text-stone-400',
-                      )}
-                    >
-                      {formatShortDate(item.start)} – {formatShortDate(item.end)}
+                    <span className="block text-xs font-semibold leading-tight sm:text-sm">
+                      {formatVolunteerWeek(item.start, item.end, 'short')}
                     </span>
                   </button>
                 )

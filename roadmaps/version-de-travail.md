@@ -112,6 +112,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     les données restent un créneau continu unique. La sélection des périodes affiche
     deux semaines à la fois : un chevron droit décale la fenêtre, et un chevron gauche
     apparaît dès que la semaine en cours n’est plus visible.
+   Le titre et le sélecteur présentent les dates de la semaine civile, selon les
+   [règles d’affichage de l’interface bénévole](../docs/user_interface.md#disponibilités-des-bénévoles).
 18. **Identité des administrateurs.** Les champs `first_name` et `last_name` (80
     caractères, nullable) sont ajoutés sur `admin_users`. Ils sont facultatifs, modifiables
     dans la page Compte via `PATCH /api/admin/auth/me` et affichés sous le libellé
@@ -291,7 +293,7 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     créneaux) montrent le préremplissage, Fatima reste le témoin « sans réponse ». Quand
     Paul a déjà répondu à la semaine prochaine, ses propositions apparaissent la semaine
     suivante. Les jours ouverts sans réponse peuvent être préremplis, y compris après un
-    enregistrement partiel et un rechargement. **Conserver pour ce jour** enregistre
+    enregistrement partiel et un rechargement. **Valider** enregistre
     directement la proposition du jour. Le bouton **Enregistrer** applique les
     modifications manuelles des autres jours, conservées en brouillon entre-temps.
     Les créneaux proposés sont bornés par les horaires actuels du site et par la
@@ -305,8 +307,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     le cadre du jour n'est pas teinté. Quand la valeur proposée est sélectionnée, l'ambre
     remplace la bordure du choix (vert pour une journée entière, bleu pour une
     demi-journée) et l'icône prend la teinte ambre. Ce marquage disparaît **dès que le
-    bénévole agit sur le jour** : au premier clic, y compris sur « Conserver pour ce
-    jour », le bouton reprend la couleur de son type (vert pour une journée entière,
+    bénévole agit sur le jour** : au premier clic, y compris sur « Valider », le
+    bouton reprend la couleur de son type (vert pour une journée entière,
     bleu pour une demi-journée) et le bandeau se retire ; les autres jours proposés
     gardent le leur jusqu'à leur propre décision. Après l'enregistrement, plus aucun
     jour n'est démarqué : la période s'affiche comme une réponse, avec le badge
