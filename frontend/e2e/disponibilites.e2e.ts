@@ -655,6 +655,13 @@ test('le site et les dates figurent au-dessus du titre du planning', async ({ sc
   const main = admin.getByRole('main')
   const title = main.getByRole('heading', { name: 'Planning de la semaine', level: 1 })
   const context = main.getByText(/^(Vairé|Les Essarts) — Semaine du /)
+  const sidebar = admin.getByRole('complementary')
+  const navigation = sidebar.getByRole('navigation', { name: 'Administration' })
+  await expect(navigation.getByText('Administration', { exact: true })).toBeVisible()
+  await navigation.getByRole('link', { name: 'À propos' }).click()
+  await expect(main.getByRole('heading', { name: 'À propos', level: 1 })).toBeVisible()
+  await expect(main.getByText('Administration', { exact: true })).toHaveCount(0)
+  await navigation.getByRole('link', { name: 'Planning de la semaine' }).click()
 
   for (const width of [1440, 320]) {
     await admin.setViewportSize({ width, height: 900 })

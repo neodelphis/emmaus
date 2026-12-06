@@ -24,6 +24,7 @@ Les tailles sont définies en `rem`. Sur les écrans étroits, les libellés des
 
 ## Administration
 
+- Sur ordinateur, le libellé « Administration » figure dans la barre latérale, sous le logo Emmaüs et au-dessus des liens de navigation.
 - Sur la page **Planning de la semaine**, le site et les dates figurent au-dessus du titre, par exemple « Vairé — Semaine du 8 au 12 décembre 2026 ».
 - Dans **Horaires d’ouverture**, les deux champs sont côte à côte, avec « de » et « à » en minuscules et de même style. Sur mobile, le nom du jour se place juste au-dessus.
 - Sur la page **À propos**, la phrase « Application et hébergement proposés gracieusement par » précède la ligne de crédit. Cette ligne réunit l’icône IA, le lien « Neodelphis » et la description du studio.

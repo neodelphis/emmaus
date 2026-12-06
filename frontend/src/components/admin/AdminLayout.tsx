@@ -107,7 +107,10 @@ export function AdminLayout() {
         <div className="px-2">
           <Logo />
         </div>
-        <nav className="mt-8 flex flex-1 flex-col gap-1">
+        <nav aria-labelledby="admin-navigation-title" className="mt-6 flex flex-1 flex-col gap-1">
+          <p id="admin-navigation-title" className="px-3.5 text-sm font-semibold text-brand-100/70">
+            Administration
+          </p>
           {visibleNavItems.map((item) => (
             <DesktopNavItem key={item.to} item={item} />
           ))}
@@ -160,11 +163,6 @@ export function AdminLayout() {
         isSuperAdmin && 'max-[399px]:pb-36',
       )}>
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-8">
-          {!isPlanning && (
-            <p className="mb-1 hidden text-sm font-semibold uppercase tracking-wide text-stone-400 md:block">
-              Administration
-            </p>
-          )}
           {activeItem && !isPlanning && (
             <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-400 md:hidden">
               {activeItem.label}
