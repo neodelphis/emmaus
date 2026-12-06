@@ -106,7 +106,7 @@ function SectionCard({ item }: { item: SectionItem }) {
     <div
       title={entryTitle(item)}
       className={cn(
-        'flex items-center gap-1 rounded-md border px-1.5 py-0.5 shadow-sm',
+        'flex items-start gap-1 rounded-md border px-1.5 py-0.5 shadow-sm',
         !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
         active && item.isAllDay && 'border-brand-200 bg-brand-100/70',
         active && !item.isAllDay && 'border-sky-200 bg-sky-50',
@@ -115,32 +115,34 @@ function SectionCard({ item }: { item: SectionItem }) {
       {item.isAllDay && (
         <Sun
           className={cn(
-            'h-3 w-3 shrink-0',
+            'mt-0.5 h-3 w-3 shrink-0',
             active ? 'text-brand-600' : 'text-stone-400',
           )}
           aria-hidden
         />
       )}
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate text-sm font-semibold leading-tight',
-          active && item.isAllDay && 'text-brand-800',
-          active && !item.isAllDay && 'text-sky-900',
-          !active && 'text-stone-500',
-        )}
-      >
-        {entry.name}
-      </span>
-      <span
-        className={cn(
-          'shrink-0 whitespace-nowrap text-xs leading-tight tabular-nums',
-          active && item.isAllDay && 'text-brand-700',
-          active && !item.isAllDay && 'text-sky-700',
-          !active && 'text-stone-400',
-        )}
-      >
-        {item.timeLabel}
-      </span>
+      <div className="min-w-0 flex-1">
+        <span
+          className={cn(
+            'block truncate text-sm font-semibold leading-tight',
+            active && item.isAllDay && 'text-brand-800',
+            active && !item.isAllDay && 'text-sky-900',
+            !active && 'text-stone-500',
+          )}
+        >
+          {entry.name}
+        </span>
+        <span
+          className={cn(
+            'block whitespace-nowrap text-xs leading-tight tabular-nums',
+            active && item.isAllDay && 'text-brand-700',
+            active && !item.isAllDay && 'text-sky-700',
+            !active && 'text-stone-400',
+          )}
+        >
+          {item.timeLabel}
+        </span>
+      </div>
     </div>
   )
 }
@@ -222,11 +224,11 @@ function MealSection({
           <span className="text-sm font-semibold uppercase tracking-wide text-amber-800">
             Repas
           </span>
-          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-sm font-medium leading-none text-amber-800">
+          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium leading-none text-amber-800">
             {included.length}
           </span>
         </p>
-        <span className="text-sm text-amber-700/70">{MEAL_LABEL}</span>
+        <span className="text-xs tabular-nums text-amber-700/70">{MEAL_LABEL}</span>
       </div>
 
       <div className="mt-1.5 flex flex-col gap-1">
@@ -236,9 +238,9 @@ function MealSection({
           included.map((entry) => (
             <div
               key={entry.id}
-              className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-1 shadow-sm"
+              className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 shadow-sm"
             >
-              <span className="min-w-0 flex-1 break-words text-base font-semibold text-amber-900">
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-amber-900">
                 {entry.name}
               </span>
               {onRemoveMeal && (

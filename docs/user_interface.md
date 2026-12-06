@@ -25,4 +25,4 @@ Les tailles sont définies en `rem`. Sur les écrans étroits, les libellés des
 ## Administration
 
 - Dans **Horaires d’ouverture**, les deux champs sont côte à côte, avec « de » et « à » en minuscules et de même style. Sur mobile, le nom du jour se place juste au-dessus.
-- En vue **Liste**, chaque présence tient sur une ligne compacte, avec le nom à 14 px et les horaires à 12 px. Si la colonne est étroite, le nom complet et les horaires restent lisibles au survol de la ligne. En vue **Planning**, les initiales restent compactes dans les bandes et l’infobulle affiche le nom complet et les horaires.
+- En vue **Liste**, chaque présence affiche le prénom et le nom à 14 px sur la première ligne et les horaires à 12 px sur la seconde. Si la colonne est étroite, le nom complet et les horaires restent lisibles au survol. Dans le bloc **Repas**, les noms sont à 14 px, la plage horaire et le compteur à 12 px. En vue **Planning**, les initiales restent compactes dans les bandes et l’infobulle affiche le nom complet et les horaires.
