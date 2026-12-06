@@ -195,7 +195,7 @@ async function checkPlanning(
   }
 }
 
-for (const [choice, hours] of [['Matin', '08:00 – 13:00'], ['Après-midi', '13:00 – 18:00']]) {
+for (const [choice, hours] of [['Matin', '08:00 – 12:15'], ['Après-midi', '14:00 – 18:00']]) {
   test(`une présence ${choice.toLowerCase()} reste dans la bonne demi-journée`, async ({ scenario }) => {
     const choiceButton = scenario.day.getByRole('button', { name: choice, exact: true })
     await choiceButton.click()
@@ -220,13 +220,16 @@ async function verifyFullDay(scenario: Scenario) {
   await expect(choice).toBeChecked()
   const answer = access.periods.find(({ start }) => start === scenario.periodStart)
     ?.days.find((item) => item.date === date)?.answer
-  const half = { kind: 'all_day', start: null, end: null, site: 'les-essarts' }
-  expect(answer).toEqual({ matin: half, apres_midi: half })
+  const half = { kind: 'all_day', site: 'les-essarts' }
+  expect(answer).toEqual({
+    matin: { ...half, start: '08:00', end: '12:15' },
+    apres_midi: { ...half, start: '14:00', end: '18:00' },
+  })
 
   await checkPlanning(scenario, 'les-essarts', {
-    morning: '08:00 – 18:00',
-    afternoon: '08:00 – 18:00',
-    bands: ['08:00 – 13:00', '13:00 – 18:00'],
+    morning: '08:00 – 12:15',
+    afternoon: '14:00 – 18:00',
+    bands: ['08:00 – 12:15', '14:00 – 18:00'],
   })
 }
 
@@ -256,20 +259,20 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
   await expect(day.getByRole('button', { name: /Ajouter aussi/ })).toHaveCount(0)
   expect(reloaded.periods.find(({ start }) => start === periodStart)
     ?.days.find((item) => item.date === date)?.answer).toEqual({
-    matin: { kind: 'slot', start: '09:30', end: '13:00', site: 'les-essarts' },
-    apres_midi: { kind: 'slot', start: '13:00', end: '16:30', site: 'les-essarts' },
+    matin: { kind: 'slot', start: '09:30', end: '12:15', site: 'les-essarts' },
+    apres_midi: { kind: 'slot', start: '14:00', end: '16:30', site: 'les-essarts' },
   })
 
   await checkPlanning(scenario, 'les-essarts', {
-    morning: '09:30 – 16:30',
-    afternoon: '09:30 – 16:30',
-    bands: ['09:30 – 13:00', '13:00 – 16:30'],
+    morning: '09:30 – 12:15',
+    afternoon: '14:00 – 16:30',
+    bands: ['09:30 – 12:15', '14:00 – 16:30'],
   })
   await admin.getByRole('tab', { name: 'Liste' }).click()
   await expect(admin.getByRole('button', { name: `Retirer ${name} du repas` })).toBeVisible()
   const meal = admin.locator('section:visible').filter({ has: admin.getByText('repas', { exact: true }) })
   await expect(meal.getByText(name, { exact: true })).toHaveCSS('font-size', '14px')
-  await expect(meal.getByText('12:30 – 13:30', { exact: true })).toHaveCSS('font-size', '12px')
+  await expect(meal.getByText('12:15 – 14:00', { exact: true })).toHaveCSS('font-size', '12px')
   await expect(meal.getByText(/^\d+$/)).toHaveCSS('font-size', '12px')
 })
 
@@ -297,7 +300,7 @@ test.describe('sur mobile', () => {
     await expect(admin.getByText('de', { exact: true }).first()).toHaveCSS('font-size', '14px')
     await expect(admin.getByText('à', { exact: true }).first()).toHaveCSS('font-size', '14px')
     const opening = admin.getByLabel('de (ouverture du mardi)', { exact: true })
-    const closing = admin.getByLabel('à (fermeture du mardi)', { exact: true })
+    const closing = admin.getByLabel('à (fin du matin du mardi)', { exact: true })
     await expect(opening).toHaveCSS('font-size', '16px')
     await expect(closing).toHaveCSS('font-size', '16px')
     const start = await opening.boundingBox()
@@ -379,7 +382,7 @@ test.describe('sur mobile', () => {
         const saved = await volunteer.request.put(`/api/volunteer/periods/${periodStart}`, {
           headers: { 'X-Volunteer-Token': token },
           data: {
-            days: [{ date, matin: { kind: 'slot', start: '08:00', end: '13:00', site: 'les-essarts' } }],
+            days: [{ date, matin: { kind: 'slot', start: '08:00', end: '12:15', site: 'les-essarts' } }],
           },
         })
         expect(saved.ok()).toBe(true)
@@ -397,7 +400,7 @@ test.describe('sur mobile', () => {
     const chart = admin.getByRole('article').filter({
       has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
     })
-    const firstBand = chart.getByLabel('Équipe Mobile 1, 08:00 – 13:00', { exact: true })
+    const firstBand = chart.getByLabel('Équipe Mobile 1, 08:00 – 12:15', { exact: true })
     await expect(firstBand.locator('p')).toHaveCSS('flex-direction', 'column')
     await expect(firstBand.locator('p span')).toHaveCount(2)
 
@@ -409,7 +412,7 @@ test.describe('sur mobile', () => {
     await admin.setViewportSize({ width: 320, height: 680 })
     await admin.getByRole('button', { name: 'Actualiser la semaine' }).click()
 
-    const bands = chart.getByLabel(/^Équipe Mobile \d+, 08:00 – 13:00$/)
+    const bands = chart.getByLabel(/^Équipe Mobile \d+, 08:00 – 12:15$/)
     await expect(bands).toHaveCount(32)
     await expect(bands.locator('p')).toHaveCount(0)
     const bounds = await chart.boundingBox()
@@ -447,8 +450,8 @@ test.describe('sur mobile', () => {
     await expect(header.getByText(/^\d{2}:\d{2} – \d{2}:\d{2}$/)).toHaveCount(0)
     await expect(header.getByText(/indisponible/i)).toHaveCount(0)
     const name = list.getByText('Équipe Mobile 32', { exact: true })
-    const row = list.getByTitle(/Équipe Mobile 32 · 08:00 – 13:00/)
-    const hours = row.getByText('08:00 – 13:00', { exact: true })
+    const row = list.getByTitle(/Équipe Mobile 32 · 08:00 – 12:15/)
+    const hours = row.getByText('08:00 – 12:15', { exact: true })
     await expect(name).toHaveCSS('font-size', '14px')
     await expect(hours).toHaveCSS('font-size', '12px')
     const nameBounds = await name.boundingBox()
@@ -545,13 +548,13 @@ test('la validation directe conserve les autres propositions et les modification
   expect(row?.days.map(({ status }) => status))
     .toEqual(['all_day', 'slot', 'unanswered', 'unavailable', 'unanswered'])
   await checkPlanning({ ...scenario, name: marie.name }, 'vaire', {
-    morning: '08:00 – 18:00',
-    afternoon: '08:00 – 18:00',
-    bands: ['08:00 – 13:00', '13:00 – 18:00'],
+    morning: '08:00 – 12:15',
+    afternoon: '14:00 – 18:00',
+    bands: ['08:00 – 12:15', '14:00 – 18:00'],
   })
 })
 
-test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enregistrée', async ({ scenario }) => {
+test('la proposition du mercredi de Paul s’arrête à 12 h 15 et peut être enregistrée', async ({ scenario }) => {
   const { volunteer, periodStart } = scenario
   await openDemoVolunteer(scenario, 'Paul Durand')
   const date = addDays(periodStart, 1)
@@ -560,7 +563,9 @@ test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enreg
     .toHaveAttribute('aria-pressed', 'true')
   await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('10:00')
   const end = day.getByRole('combobox', { name: 'à', exact: true })
-  await expect(end).toHaveValue('13:00')
+  await expect(end).toHaveValue('12:15')
+  const choices = await end.locator('option').allTextContents()
+  expect(choices.slice(-4)).toEqual(['11:00', '11:30', '12:00', '12:15'])
   await expect(end.getByRole('option', { name: /hors horaires/ })).toHaveCount(0)
   const keep = day.getByRole('button', { name: 'Valider', exact: true })
   const endpoint = `**/api/volunteer/periods/${periodStart}`
@@ -579,7 +584,7 @@ test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enreg
   const access = await reloadVolunteer(scenario)
   const period = access.periods.find(({ start }) => start === periodStart)
   expect(period?.days.find((item) => item.date === date)?.answer).toEqual({
-    matin: { kind: 'slot', start: '10:00', end: '13:00', site: 'vaire' },
+    matin: { kind: 'slot', start: '10:00', end: '12:15', site: 'vaire' },
     apres_midi: null,
   })
 })
@@ -602,7 +607,7 @@ test('passer à indisponible retire une présence déjà affichée', async ({ sc
   const { day } = scenario
   await day.getByRole('button', { name: 'Matin', exact: true }).click()
   await save(scenario)
-  await checkPlanning(scenario, 'les-essarts', { morning: '08:00 – 13:00', bands: ['08:00 – 13:00'] })
+  await checkPlanning(scenario, 'les-essarts', { morning: '08:00 – 12:15', bands: ['08:00 – 12:15'] })
 
   await day.getByText('Indisponible', { exact: true }).click()
   await save(scenario)
@@ -623,8 +628,8 @@ test('chaque site affiche uniquement sa demi-journée', async ({ scenario }) => 
   await expect(day.getByLabel('Site de la journée')).toHaveValue('vaire')
   await expect(secondSite).toHaveValue('les-essarts')
 
-  await checkPlanning(scenario, 'vaire', { morning: '08:00 – 13:00', bands: ['08:00 – 13:00'] })
-  await checkPlanning(scenario, 'les-essarts', { afternoon: '13:00 – 18:00', bands: ['13:00 – 18:00'] })
+  await checkPlanning(scenario, 'vaire', { morning: '08:00 – 12:15', bands: ['08:00 – 12:15'] })
+  await checkPlanning(scenario, 'les-essarts', { afternoon: '14:00 – 18:00', bands: ['14:00 – 18:00'] })
 })
 
 test('la vue semaine grise seulement les jours passés', async ({ scenario }) => {
@@ -741,6 +746,7 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
   const originalHours = await original.json() as OpeningHours[]
 
   try {
+    await admin.getByLabel('de (reprise du mardi)', { exact: true }).fill('14:15')
     await admin.getByLabel('à (fermeture du mardi)', { exact: true }).fill('19:30')
     const [updated] = await Promise.all([
       admin.waitForResponse((response) =>
@@ -755,10 +761,10 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
     const mainStart = day.getByRole('combobox', { name: 'de', exact: true })
     const mainEnd = day.getByRole('combobox', { name: 'à', exact: true })
     const morningOptions = await mainEnd.locator('option').allTextContents()
-    expect(morningOptions.at(-1)).toBe('13:00')
+    expect(morningOptions.at(-1)).toBe('12:15')
     await mainStart.selectOption('10:00')
     await expect(mainEnd.locator('option')).toHaveText(morningOptions)
-    await expect(mainEnd).toHaveValue('13:00')
+    await expect(mainEnd).toHaveValue('12:15')
 
     await day.getByRole('button', { name: 'Ajouter aussi l’après-midi' }).click()
     const secondSite = day.getByRole('combobox', { name: /^Site(?! de la journée)/ })
@@ -766,13 +772,14 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
     const secondEnd = day.getByRole('combobox', { name: 'à', exact: true }).last()
     await expect(secondEnd).toHaveValue('18:00')
     await secondSite.selectOption('vaire')
+    await expect(secondStart).toHaveValue('14:15')
     await expect(secondEnd).toHaveValue('19:30')
     const afternoonOptions = await secondEnd.locator('option').allTextContents()
     expect(afternoonOptions.at(-1)).toBe('19:30')
-    await secondEnd.selectOption('14:00')
+    await secondEnd.selectOption('14:30')
     await secondStart.selectOption('16:00')
     await expect(secondEnd.locator('option')).toHaveText(afternoonOptions)
-    await expect(secondEnd).toHaveValue('14:00')
+    await expect(secondEnd).toHaveValue('14:30')
     await expect(secondEnd).toHaveAttribute('aria-invalid', 'true')
 
     await volunteer.getByRole('button', { name: 'Enregistrer' }).click()

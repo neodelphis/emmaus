@@ -200,12 +200,10 @@ gh run watch
 Après le premier déploiement, se connecter avec les identifiants
 `ADMIN_EMAIL` / `ADMIN_PASSWORD` du fichier `.env.staging`.
 
-> **Changement de schéma des bénévoles.** La colonne `volunteers.name` est supprimée au
-> profit de `first_name` et `last_name` obligatoires, sans migration. Une base staging
-> créée avant ce changement doit être recréée avant le déploiement : sur le serveur,
-> `docker compose --env-file .env.staging -f docker-compose.staging.yml down -v`
-> (détruit le volume `emmaus_staging_postgres_data`), puis relancer le déploiement. Les
-> bénévoles sont à ressaisir ou à recréer avec `seed_demo.py`.
+> **Changement de schéma pour la pause méridienne.** Avant le premier déploiement
+> de cette version sur une base de staging existante, recréer la base en suivant
+> la procédure [Schéma de base périmé](#schéma-de-base-périmé).
+> Charger ensuite les bénévoles avec `seed_demo.py`.
 
 ### 6.2 Redéploiement manuel
 
@@ -297,7 +295,7 @@ Le prochain déploiement par la CI republie et retaguera `:staging` avec ses pro
 identifiants. Pour un redéploiement propre, préférer le workflow manuel du § 6.2, qui
 connecte le serveur à GHCR.
 
-### Schéma de base périmé (`column "name" ... does not exist` ou NOT NULL)
+### Schéma de base périmé
 
 Le schéma n’est affiché que par SQLAlchemy au démarrage : il **n’est pas migré** (Alembic
 n’est pas encore en place). Une base créée avant un changement de colonnes reste donc en

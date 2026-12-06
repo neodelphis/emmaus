@@ -9,7 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db, get_email_service, get_link_service, get_today, require_admin
-from app.domain.availability import HALF_DAY_AFTERNOON, HALF_DAY_MORNING
+from app.domain.availability import (
+    DEFAULT_OPENING,
+    HALF_DAY_AFTERNOON,
+    HALF_DAY_MORNING,
+    meal_is_allowed,
+)
 from app.domain.sites import DEFAULT_SITE
 from app.models import (
     AvailabilityResponse,
@@ -24,6 +29,7 @@ from app.schemas import (
     VolunteerOut,
     VolunteerUpdateIn,
 )
+from app.services.availability import load_opening_hours, recorded_presence, schedule_for
 from app.services.emails import EmailDeliveryError, EmailService
 from app.services.links import LinkService
 
@@ -44,13 +50,10 @@ def _ensure_meal_day_editable(day_date: date, today: date) -> None:
         )
 
 
-def _ensure_all_day(session: Session, volunteer_id: UUID, day_date: date) -> None:
-    """Le repas n'existe que pour une journée complète tenue sur un seul site.
-
-    Il faut les deux demi-journées renseignées, et le même site le matin et
-    l'après-midi : un bénévole qui vient uniquement le matin, ou qui change de
-    site en cours de journée, ne déjeune pas.
-    """
+def _ensure_meal_eligible(session: Session, volunteer_id: UUID, day_date: date) -> None:
+    session.execute(
+        select(Volunteer.id).where(Volunteer.id == volunteer_id).with_for_update()
+    )
     rows = session.scalars(
         select(DayAvailability)
         .join(
@@ -65,19 +68,21 @@ def _ensure_all_day(session: Session, volunteer_id: UUID, day_date: date) -> Non
     by_half = {row.half_day: row for row in rows}
     morning = by_half.get(HALF_DAY_MORNING)
     afternoon = by_half.get(HALF_DAY_AFTERNOON)
-    same_site = (
-        morning is not None
-        and afternoon is not None
-        and (morning.site or DEFAULT_SITE) == (afternoon.site or DEFAULT_SITE)
+    if morning is not None and afternoon is not None:
+        site = morning.site or DEFAULT_SITE
+        if site == (afternoon.site or DEFAULT_SITE):
+            hours = load_opening_hours(session, site)
+            schedule = schedule_for(hours, day_date.weekday()) or DEFAULT_OPENING
+            if meal_is_allowed(
+                recorded_presence(morning, schedule),
+                recorded_presence(afternoon, schedule),
+                schedule,
+            ):
+                return
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="Ce bénévole n’est pas présent avant et après la pause sur le même site.",
     )
-    if not same_site:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "Ce bénévole n’est pas disponible toute la journée sur un même site "
-                "à cette date."
-            ),
-        )
 
 
 def _out(volunteer: Volunteer) -> VolunteerOut:
@@ -259,7 +264,7 @@ def exclude_from_meal(
 ) -> Response:
     volunteer = _get_or_404(session, volunteer_id)
     _ensure_meal_day_editable(day_date, today)
-    _ensure_all_day(session, volunteer.id, day_date)
+    _ensure_meal_eligible(session, volunteer.id, day_date)
 
     existing = session.scalar(
         select(MealExclusion).where(
@@ -285,6 +290,7 @@ def include_in_meal(
 ) -> Response:
     volunteer = _get_or_404(session, volunteer_id)
     _ensure_meal_day_editable(day_date, today)
+    _ensure_meal_eligible(session, volunteer.id, day_date)
     existing = session.scalar(
         select(MealExclusion).where(
             MealExclusion.volunteer_id == volunteer.id,

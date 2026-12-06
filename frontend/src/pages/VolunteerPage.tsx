@@ -227,7 +227,7 @@ export function VolunteerPage() {
     setSaveError(null)
     let days
     try {
-      days = dates.map((date) => buildDayPayload(date, drafts[date] ?? baseline[date]))
+      days = dates.map((date) => buildDayPayload(date, drafts[date] ?? baseline[date], access.sites))
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Enregistrement impossible.'
       toast.error(message)

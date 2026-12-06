@@ -3,16 +3,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { daysToTimeline } from './planning'
 import { DayTimelinePlanning } from '../components/admin/DayTimelinePlanning'
-import { WeekPlanning, type PlanningDay } from '../components/admin/WeekPlanning'
-import type { OpeningHours } from '../types'
+import { WeekPlanning, type PlanningDay, type PlanningEntry } from '../components/admin/WeekPlanning'
+import type { HourRange, OpeningHours } from '../types'
 
 const OPENING: OpeningHours = {
   weekday: 2,
   open: '08:00',
   close: '18:00',
+  morning_end: '12:15',
+  afternoon_start: '14:00',
 }
 
-function entry(id: string, start: string | null, end: string | null, mealExcluded = false) {
+function entry(
+  id: string, morning: HourRange | null, afternoon: HourRange | null,
+  mealEligible = false, mealExcluded = false,
+): PlanningEntry {
   return {
     id,
     name: id,
@@ -20,8 +25,9 @@ function entry(id: string, start: string | null, end: string | null, mealExclude
     last_name: '',
     email: `${id}@demo.emmaus.fr`,
     isActive: true,
-    start,
-    end,
+    morning,
+    afternoon,
+    mealEligible,
     mealExcluded,
   }
 }
@@ -31,85 +37,44 @@ function day(overrides: Partial<PlanningDay> = {}): PlanningDay {
     date: '2026-12-01',
     weekday: 1,
     opening: OPENING,
-    allDay: [],
-    slots: [],
+    entries: [],
     isPast: false,
     ...overrides,
   }
 }
 
-/** Comptage du repas tel que l'affiche le bloc de la vue Planning. */
-function mealCount(
-  entries: ReturnType<typeof daysToTimeline>[number]['entries'],
-): number {
-  return entries.filter((item) => item.isMealEligible && !item.mealExcluded)
-    .length
-}
+const MORNING = { start: '08:00', end: '12:15' }
+const AFTERNOON = { start: '14:00', end: '18:00' }
 
 describe('daysToTimeline', () => {
-  it('marque une journée complète comme éligible au repas', () => {
-    const [mapped] = daysToTimeline([day({ allDay: [entry('a', null, null)] })])
-    expect(mapped.entries).toHaveLength(1)
-    expect(mapped.entries[0].isAllDay).toBe(true)
-    expect(mapped.entries[0].isMealEligible).toBe(true)
-    // La bande d'une journée complète couvre toute l'ouverture du site.
-    expect(mapped.entries[0].start).toBe('08:00')
-    expect(mapped.entries[0].end).toBe('18:00')
+  it('trace une journée complète en deux bandes de part et d’autre de la pause', () => {
+    const [mapped] = daysToTimeline([day({
+      entries: [entry('a', MORNING, AFTERNOON, true)],
+    })])
+    expect(mapped.availableCount).toBe(1)
+    expect(mapped.entries).toMatchObject([
+      { ...MORNING, mealEligible: true, continuation: false },
+      { ...AFTERNOON, mealEligible: true, continuation: true },
+    ])
   })
 
-  it("n'ouvre pas le repas à une demi-journée, même si elle chevauche midi", () => {
-    // Régression : un créneau 08:00–18:00 recouvre 12:30–13:30 sans donner
-    // droit au repas, car seul un bénévole présent toute la journée déjeune.
+  it('conserve les heures réelles d’un créneau historique et son éligibilité au repas', () => {
     const [mapped] = daysToTimeline([
-      day({ slots: [entry('midi', '10:00', '16:00')] }),
+      day({ entries: [entry('midi', { start: '10:00', end: '16:00' }, null)] }),
     ])
     expect(mapped.entries).toHaveLength(1)
-    expect(mapped.entries[0].isAllDay).toBe(false)
-    expect(mapped.entries[0].isMealEligible).toBe(false)
-    expect(mealCount(mapped.entries)).toBe(0)
-  })
-
-  it('compte les convives comme la vue Liste sur une journée mixte', () => {
-    const [mapped] = daysToTimeline([
-      day({
-        // Deux journées complètes, dont une retirée du repas.
-        allDay: [entry('jour1', null, null), entry('jour2', null, null, true)],
-        // Trois demi-journées, dont une couvrant entièrement la pause déjeuner.
-        slots: [
-          entry('matin', '08:00', '12:00'),
-          entry('apresmidi', '14:00', '18:00'),
-          entry('midi', '10:00', '16:00'),
-        ],
-      }),
-    ])
-    expect(mapped.entries).toHaveLength(5)
-    // Seule jour1 déjeune : jour2 est exclue, les créneaux ne comptent pas.
-    expect(mealCount(mapped.entries)).toBe(1)
-    // La vue Liste ne transmet que les journées complètes au bloc repas.
-    expect(
-      mapped.entries.filter((item) => item.isAllDay && !item.mealExcluded),
-    ).toHaveLength(1)
-  })
-
-  it('ignore un créneau sans horaires', () => {
-    const [mapped] = daysToTimeline([day({ slots: [entry('vide', null, null)] })])
-    expect(mapped.entries).toHaveLength(0)
-  })
-
-  it("n'ouvre jamais le repas à une demi-journée retirée du repas", () => {
-    const [mapped] = daysToTimeline([
-      day({ slots: [entry('midi', '10:00', '16:00', true)] }),
-    ])
-    expect(mapped.entries[0].mealExcluded).toBe(false)
-    expect(mealCount(mapped.entries)).toBe(0)
+    expect(mapped.entries[0]).toMatchObject({ start: '10:00', end: '16:00', mealEligible: false })
   })
 })
 
 it('affiche les présences de chaque demi-journée par prénom quels que soient les horaires', () => {
   const markup = renderToStaticMarkup(createElement(WeekPlanning, {
     days: [day({
-      allDay: [entry('Zoé', null, null)],
-      slots: [entry('Anne', '10:00', '12:00'), entry('Élodie', '08:00', '09:00')],
+      entries: [
+        entry('Zoé', MORNING, AFTERNOON, true),
+        entry('Anne', { start: '10:00', end: '12:00' }, null),
+        entry('Élodie', { start: '08:00', end: '09:00' }, null),
+      ],
     })],
   }))
   const morning = markup.split('<section')[1]
@@ -118,11 +83,15 @@ it('affiche les présences de chaque demi-journée par prénom quels que soient 
 })
 
 describe('repas dans le planning', () => {
-  const allDay = [entry('Camille', null, null), entry('Dominique', null, null, true)]
+  const entries = [
+    entry('Camille', MORNING, AFTERNOON, true),
+    entry('Dominique', MORNING, AFTERNOON, true, true),
+    entry('Alex', { start: '08:00', end: '11:30' }, AFTERNOON),
+  ]
   const actions = { onRemoveMeal: () => undefined, onAddMeal: () => undefined }
 
   it('conserve les inscriptions et masque les actions dans la liste des jours passés', () => {
-    const past = day({ allDay, isPast: true })
+    const past = day({ entries, isPast: true })
     for (const single of [false, true]) {
       const markup = renderToStaticMarkup(createElement(WeekPlanning, {
         days: [past], single, ...actions,
@@ -133,7 +102,7 @@ describe('repas dans le planning', () => {
       expect(markup).not.toContain('Ajouter Dominique au repas')
     }
     const editable = renderToStaticMarkup(createElement(WeekPlanning, {
-      days: [day({ allDay })], ...actions,
+      days: [day({ entries })], ...actions,
     }))
     expect(editable).toContain('Retirer Camille du repas')
     expect(editable).toContain('Ajouter Dominique au repas')
@@ -142,8 +111,9 @@ describe('repas dans le planning', () => {
   it('conserve le repas sur le planning horaire passé en masquant le retrait', () => {
     for (const isPast of [true, false]) {
       const markup = renderToStaticMarkup(createElement(DayTimelinePlanning, {
-        days: daysToTimeline([day({ allDay, isPast })]), ...actions,
+        days: daysToTimeline([day({ entries, isPast })]), ...actions,
       }))
+      expect(markup).toContain('Pause du midi : 12:15 – 14:00')
       expect(markup).toContain('repas : Camille')
       if (isPast) expect(markup).not.toContain('Retirer Camille du repas')
       else expect(markup).toContain('Retirer Camille du repas')

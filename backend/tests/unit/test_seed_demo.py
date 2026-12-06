@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, time, timedelta
+from datetime import date, timedelta
 
 import pytest
 
+from app.domain.availability import DEFAULT_OPENING, validate_day_answer
 from app.domain.periods import period_end, visible_period_starts
 from app.domain.sites import SITE_CODES
 from scripts.seed_demo import (
@@ -12,6 +13,7 @@ from scripts.seed_demo import (
     DEMO_VOLUNTEERS,
     build_demo_plan,
     daily_counts,
+    half_day_of,
 )
 
 WEEK_START = date(2026, 11, 16)  # un lundi
@@ -78,9 +80,10 @@ def test_demo_days_respect_half_hour_steps_and_opening_hours(today: date) -> Non
             assert day.kind == "slot"
             assert day.start is not None and day.end is not None
             assert day.start < day.end
-            for bound in (day.start, day.end):
-                assert bound.minute in (0, 30)
-                assert time(8, 0) <= bound <= time(18, 0)
+            validate_day_answer(
+                kind="slot", start=day.start, end=day.end,
+                window=DEFAULT_OPENING.for_half(half_day_of(day.start)),
+            )
             if day.site is not None:
                 assert day.site in SITE_CODES
 

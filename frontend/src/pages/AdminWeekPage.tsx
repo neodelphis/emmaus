@@ -28,7 +28,6 @@ import { daysToTimeline } from '../lib/planning'
 import { useAuth } from '../auth'
 import { useToast } from '../toast'
 import { cn } from '../lib/cn'
-import { MEAL_LABEL } from '../lib/meal'
 import {
   WEEKDAYS,
   addDays,
@@ -183,33 +182,30 @@ export function AdminWeekPage() {
   const planningDays = useMemo<PlanningDay[]>(() => {
     if (!data) return []
     return weekDays.map(({ date, weekday }) => {
-      const allDay: PlanningEntry[] = []
-      const slots: PlanningEntry[] = []
+      const entries: PlanningEntry[] = []
 
       for (const volunteer of data.volunteers) {
         const day = volunteer.days.find((item) => item.weekday === weekday)
-        if (!day || (day.status !== 'all_day' && day.status !== 'slot')) continue
-        const entry: PlanningEntry = {
+        if (!day || (!day.matin && !day.apres_midi)) continue
+        entries.push({
           id: volunteer.id,
           name: volunteer.name,
           first_name: volunteer.first_name,
           last_name: volunteer.last_name,
           email: volunteer.email,
           isActive: volunteer.is_active,
-          start: day.start,
-          end: day.end,
+          morning: day.matin,
+          afternoon: day.apres_midi,
+          mealEligible: day.meal_eligible,
           mealExcluded: day.meal_excluded,
-        }
-        if (day.status === 'all_day') allDay.push(entry)
-        else slots.push(entry)
+        })
       }
 
       return {
         date,
         weekday,
         opening: openingByWeekday.get(weekday) ?? null,
-        allDay,
-        slots,
+        entries,
         isPast: date < data.today,
       }
     })
@@ -537,18 +533,14 @@ export function AdminWeekPage() {
                       Chaque bande représente la présence d'un bénévole : elle commence à
                       l'heure d'arrivée et finit à l'heure de départ, avec ses initiales
                       en haut. Survolez une bande pour afficher le nom complet et les
-                      horaires. Un créneau qui chevauche 13:00 (ligne pointillée) est
-                      découpé en deux bandes. Le bloc Repas indique le nombre de personnes
-                      inscrites au repas de {MEAL_LABEL}.
+                      horaires. Le bloc repas suit la pause du midi et indique le nombre
+                      de personnes inscrites.
                     </>
                   ) : (
                     <>
-                      Les bénévoles sont listés par demi-journée. Un créneau qui chevauche
-                      13:00 apparaît dans les deux listes avec ses horaires réels. Les
-                      journées entières apparaissent sur fond vert dans les deux listes et
-                      sont inscrites au repas de {MEAL_LABEL} par défaut ; le retrait du
-                      repas demande une confirmation. Les bénévoles indisponibles ne sont
-                      pas listés : leur nombre est indiqué dans l'en-tête de chaque jour.
+                      Les horaires de présence sont affichés par demi-journée. Les bénévoles
+                      présents avant et après la pause sur le même site sont inscrits au
+                      repas par défaut. Le retrait du repas demande une confirmation.
                       {showDayTabs &&
                         ' L\'onglet Planning propose un affichage horaire de la journée.'}
                     </>

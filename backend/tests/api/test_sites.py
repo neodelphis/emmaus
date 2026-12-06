@@ -34,6 +34,8 @@ def test_admin_can_list_sites_and_hours(client, admin) -> None:
         assert len(response.json()) == 5
         assert response.json()[0]["open"] == "08:00"
         assert response.json()[0]["close"] == "18:00"
+        assert response.json()[0]["morning_end"] == "12:15"
+        assert response.json()[0]["afternoon_start"] == "14:00"
 
 
 def test_volunteer_default_site_and_other_site_choice(client, admin) -> None:

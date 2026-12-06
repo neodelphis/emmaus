@@ -59,6 +59,13 @@ export interface OpeningHours {
   weekday: number
   open: string
   close: string
+  morning_end: string
+  afternoon_start: string
+}
+
+export interface HourRange {
+  start: string
+  end: string
 }
 
 export interface VolunteerAccess {
@@ -107,6 +114,9 @@ export interface WeekDay {
   status: WeekStatus
   start: string | null
   end: string | null
+  matin: HourRange | null
+  apres_midi: HourRange | null
+  meal_eligible: boolean
   meal_excluded: boolean
 }
 
