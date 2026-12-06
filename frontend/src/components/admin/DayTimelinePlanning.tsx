@@ -3,14 +3,10 @@ import { createPortal } from 'react-dom'
 import { UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { MEAL_END, MEAL_LABEL, MEAL_START } from '../../lib/meal'
-import {
-  formatDayDate,
-  minutesOf,
-  timeFromMinutes,
-  weekdayLabel,
-} from '../../lib/dates'
+import { minutesOf, timeFromMinutes } from '../../lib/dates'
 import { initialsOf } from '../../lib/names'
 import type { OpeningHours } from '../../types'
+import { PlanningDayHeader } from './PlanningDayHeader'
 
 /** Hauteur en pixels d'une heure du planning. */
 const HOUR_HEIGHT = 56
@@ -43,7 +39,7 @@ export interface TimelineEntry {
 
 export interface TimelineDay {
   date: string
-  weekday: number
+  availableCount: number
   opening: OpeningHours | null
   isPast: boolean
   entries: TimelineEntry[]
@@ -239,7 +235,7 @@ function BandTooltip({
       onMouseLeave={onPointerLeave}
     >
       <span className="font-semibold">{entry.name}</span>
-      <span className="tabular-nums text-stone-300">{timeLabel}</span>
+      <span className="text-xs tabular-nums text-stone-300">{timeLabel}</span>
       {entry.email && <span className="truncate text-stone-400">{entry.email}</span>}
       {entry.isAllDay && <span className="text-brand-300">Toute la journée</span>}
       {!entry.isActive && <span className="text-amber-300">Bénévole désactivé</span>}
@@ -405,10 +401,10 @@ function MealBlock({
   const height = ((meal.end - meal.start) / 60) * HOUR_HEIGHT
   const single = included.length === 1 ? included[0] : null
   const mealLabel = single
-    ? `Repas : ${single.name}`
+    ? `repas : ${single.name}`
     : included.length === 0
-      ? 'Repas : personne'
-      : `Repas : ${included.length} personnes`
+      ? 'repas : personne'
+      : `repas : ${included.length} personnes`
 
   return (
     // Le bloc ne prend que la largeur de son texte : étiré sur toute la largeur du
@@ -418,8 +414,8 @@ function MealBlock({
       style={{ top, height }}
       title={
         included.length === 0
-          ? `Repas ${MEAL_LABEL} — personne`
-          : `Repas ${MEAL_LABEL} — ${included.length} personne${
+          ? `repas ${MEAL_LABEL} — personne`
+          : `repas ${MEAL_LABEL} — ${included.length} personne${
               included.length > 1 ? 's' : ''
             }${single ? ` : ${single.name}` : ''}${
               excluded.length > 0
@@ -438,7 +434,7 @@ function MealBlock({
       >
         {!compact && <UtensilsCrossed className="h-3 w-3 shrink-0 text-amber-700" aria-hidden />}
         <span className={cn('text-sm font-semibold leading-tight text-amber-900', compact ? 'text-center' : 'truncate')}>
-          {compact ? <>Repas <span className="block">{included.length}</span></> : mealLabel}
+          {compact ? <>repas <span className="block text-xs tabular-nums">{included.length}</span></> : mealLabel}
         </span>
         {single?.mealExcluded === false && onRemoveMeal && (
           <button
@@ -494,19 +490,7 @@ function DayTimeline({
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white">
-      <header className="border-b border-stone-200 bg-stone-50/70 px-3 py-2">
-        <p className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-          {weekdayLabel(day.weekday)}
-        </p>
-        <p className="text-base font-semibold leading-tight text-stone-900">
-          {formatDayDate(day.date)}
-        </p>
-        <p className="mt-0.5 text-sm text-stone-500">
-          {day.opening
-            ? `Ouvert de ${day.opening.open} à ${day.opening.close}`
-            : 'Horaires non définis'}
-        </p>
-      </header>
+      <PlanningDayHeader date={day.date} availableCount={day.availableCount} isPast={day.isPast} />
 
       <div className="flex gap-1 px-2 py-3 sm:px-3">
         <TimeAxis scale={scale} />

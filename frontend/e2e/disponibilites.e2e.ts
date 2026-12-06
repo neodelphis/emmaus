@@ -186,7 +186,7 @@ async function checkPlanning(
 
   await admin.getByRole('tab', { name: 'Planning' }).click()
   const timeline = admin.getByRole('article').filter({
-    has: admin.getByText(formatDayDate(date), { exact: true }),
+    has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
   })
   await expect(timeline).toBeVisible()
   await expect(timeline.getByLabel(new RegExp(`^${name}, `))).toHaveCount(presence.bands.length)
@@ -395,7 +395,7 @@ test.describe('sur mobile', () => {
     await admin.getByRole('tab', { name: 'Planning' }).click()
 
     const chart = admin.getByRole('article').filter({
-      has: admin.getByText(formatDayDate(date), { exact: true }),
+      has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
     })
     const firstBand = chart.getByLabel('Équipe Mobile 1, 08:00 – 13:00', { exact: true })
     await expect(firstBand.locator('p')).toHaveCSS('flex-direction', 'column')
@@ -424,7 +424,13 @@ test.describe('sur mobile', () => {
       expect(band.left).toBeGreaterThanOrEqual(positions[index - 1]?.right ?? bounds.x)
       expect(band.right).toBeLessThanOrEqual(Math.min(bounds.x + bounds.width, 320))
     }
-    await expect(chart.getByText('Repas 0', { exact: true })).toBeVisible()
+    await expect(chart.getByText('repas 0', { exact: true })).toBeVisible()
+    const chartHeader = chart.locator('header')
+    await expect(chartHeader.getByText('32 personnes disponibles', { exact: true })).toBeVisible()
+    await expect(chartHeader.getByText(/^Ouvert de /)).toHaveCount(0)
+    expect(await chartHeader.getByRole('heading').evaluate(
+      (heading) => getComputedStyle(heading, '::first-letter').textTransform,
+    )).toBe('uppercase')
 
     await admin.getByRole('tab', { name: 'Liste' }).click()
     const list = admin.getByRole('article').filter({

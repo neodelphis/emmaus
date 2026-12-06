@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { Plus, Sun, UtensilsCrossed, X } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { MEAL_LABEL } from '../../lib/meal'
-import { formatDayDate, minutesOf } from '../../lib/dates'
+import { minutesOf } from '../../lib/dates'
 import { byFirstThenLastName } from '../../lib/names'
 import type { OpeningHours } from '../../types'
+import { PlanningDayHeader } from './PlanningDayHeader'
 
 /** Coupure de lecture entre le matin et l'après-midi. */
 const SPLIT_MINUTES = 13 * 60
@@ -303,7 +304,6 @@ function DayCard({
   onRemoveMeal?: MealAction
   onAddMeal?: MealAction
 }) {
-  const available = day.allDay.length + day.slots.length
   return (
     <article
       className={cn(
@@ -311,21 +311,11 @@ function DayCard({
         dimmed ? 'bg-stone-50 grayscale' : 'bg-white',
       )}
     >
-      <header className="border-b border-stone-200 bg-stone-50/70 px-2.5 py-2">
-        <h3 className="text-base font-semibold leading-tight text-stone-900 first-letter:uppercase">
-          {formatDayDate(day.date)}
-        </h3>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-          <span className="font-semibold text-brand-700">
-            {available} {available > 1 ? 'personnes disponibles' : 'personne disponible'}
-          </span>
-          {day.isPast && (
-            <span className="rounded bg-stone-100 px-1 py-0.5 text-sm font-medium text-stone-500">
-              Passé
-            </span>
-          )}
-        </div>
-      </header>
+      <PlanningDayHeader
+        date={day.date}
+        availableCount={day.allDay.length + day.slots.length}
+        isPast={day.isPast}
+      />
 
       <HalfDaySection
         label="matin"
