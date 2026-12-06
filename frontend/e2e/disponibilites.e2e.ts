@@ -242,8 +242,8 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 }) => {
   const { admin, day, date, name, periodStart } = scenario
   await day.getByText('Toute la journée', { exact: true }).click()
-  const arrival = day.getByRole('combobox', { name: 'De', exact: true })
-  const departure = day.getByRole('combobox', { name: 'À', exact: true })
+  const arrival = day.getByRole('combobox', { name: 'de', exact: true })
+  const departure = day.getByRole('combobox', { name: 'à', exact: true })
   await expect(arrival).toHaveValue('08:00')
   await expect(departure).toHaveValue('18:00')
   await arrival.selectOption('09:30')
@@ -278,9 +278,13 @@ test.describe('sur mobile', () => {
   }) => {
     await volunteer.setViewportSize({ width: 320, height: 844 })
     await day.getByRole('button', { name: 'Matin', exact: true }).click()
+    for (const label of ['Horaires', 'de', 'à']) {
+      await expect(day.getByText(label, { exact: true })).toHaveCSS('font-size', '14px')
+      await expect(day.getByText(label, { exact: true })).toHaveCSS('font-weight', '500')
+    }
     const title = await day.getByText('Horaires', { exact: true }).boundingBox()
-    const start = await day.getByRole('combobox', { name: 'De', exact: true }).boundingBox()
-    const end = await day.getByRole('combobox', { name: 'À', exact: true }).boundingBox()
+    const start = await day.getByRole('combobox', { name: 'de', exact: true }).boundingBox()
+    const end = await day.getByRole('combobox', { name: 'à', exact: true }).boundingBox()
     if (!title || !start || !end) throw new Error('Horaires invisibles')
     expect(title.x + title.width).toBeLessThan(start.x)
     expect(start.x + start.width).toBeLessThan(end.x)
@@ -299,7 +303,7 @@ test.describe('sur mobile', () => {
     await expect(volunteer.getByText('À renseigner', { exact: true })).toHaveCSS('font-size', '14px')
 
     await day.getByRole('button', { name: 'Matin', exact: true }).click()
-    await expect(day.getByRole('combobox', { name: /^De/ })).toHaveCSS('font-size', '16px')
+    await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveCSS('font-size', '16px')
     await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true }))
       .toHaveCSS('font-size', '16px')
 
@@ -455,7 +459,7 @@ test('la validation directe conserve les autres propositions et les modification
   await expect(keep(wednesday)).toBeVisible()
   await expect(friday.getByRole('radio', { name: 'Indisponible' })).not.toBeChecked()
   await wednesday.getByRole('button', { name: 'Après-midi', exact: true }).click()
-  const wednesdayStart = wednesday.getByRole('combobox', { name: /^De/ })
+  const wednesdayStart = wednesday.getByRole('combobox', { name: 'de', exact: true })
   await wednesdayStart.selectOption('14:00')
   const accepted = await submitDays(scenario, keep(day))
   expect(accepted.request().postDataJSON().days.map((item: { date: string }) => item.date))
@@ -471,7 +475,7 @@ test('la validation directe conserve les autres propositions et les modification
   await reloadVolunteer(scenario)
   await expect(keep(dayOn(2))).toBeVisible()
   await expect(keep(dayOn(4))).toBeVisible()
-  await expect(wednesday.getByRole('combobox', { name: /^De/ })).toHaveValue('14:00')
+  await expect(wednesday.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('14:00')
   await expect(friday.getByRole('radio', { name: 'Indisponible' })).toBeChecked()
 
   const planning = await admin.request.get(`/api/admin/week?period_start=${periodStart}&site=vaire`)
@@ -494,8 +498,8 @@ test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enreg
   const day = volunteer.getByRole('group', { name: `Disponibilité du ${formatFullDayDate(date).toLowerCase()}` })
   await expect(day.getByRole('button', { name: 'Matin', exact: true }))
     .toHaveAttribute('aria-pressed', 'true')
-  await expect(day.getByRole('combobox', { name: /^De/ })).toHaveValue('10:00')
-  const end = day.getByRole('combobox', { name: /^À/ })
+  await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('10:00')
+  const end = day.getByRole('combobox', { name: 'à', exact: true })
   await expect(end).toHaveValue('13:00')
   await expect(end.getByRole('option', { name: /hors horaires/ })).toHaveCount(0)
   const keep = day.getByRole('button', { name: 'Valider', exact: true })
@@ -522,8 +526,8 @@ test('la proposition du mercredi de Paul s’arrête à 13 h et peut être enreg
 
 test('un créneau ajusté est affiché avec ses heures exactes', async ({ scenario }) => {
   const { day } = scenario
-  const start = day.getByRole('combobox', { name: /^De/ })
-  const end = day.getByRole('combobox', { name: /^À/ })
+  const start = day.getByRole('combobox', { name: 'de', exact: true })
+  const end = day.getByRole('combobox', { name: 'à', exact: true })
   await day.getByRole('button', { name: 'Matin', exact: true }).click()
   await start.selectOption('10:00')
   await end.selectOption('11:00')
@@ -664,8 +668,8 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
     await reloadVolunteer(scenario)
 
     await day.getByRole('button', { name: 'Matin', exact: true }).click()
-    const mainStart = day.getByRole('combobox', { name: /^De/ })
-    const mainEnd = day.getByRole('combobox', { name: /^À/ })
+    const mainStart = day.getByRole('combobox', { name: 'de', exact: true })
+    const mainEnd = day.getByRole('combobox', { name: 'à', exact: true })
     const morningOptions = await mainEnd.locator('option').allTextContents()
     expect(morningOptions.at(-1)).toBe('13:00')
     await mainStart.selectOption('10:00')
@@ -674,8 +678,8 @@ test('la fermeture configurée borne des menus indépendants dans les deux cadra
 
     await day.getByRole('button', { name: 'Ajouter aussi l’après-midi' }).click()
     const secondSite = day.getByRole('combobox', { name: /^Site(?! de la journée)/ })
-    const secondStart = day.getByRole('combobox', { name: /^De/ }).last()
-    const secondEnd = day.getByRole('combobox', { name: /^À/ }).last()
+    const secondStart = day.getByRole('combobox', { name: 'de', exact: true }).last()
+    const secondEnd = day.getByRole('combobox', { name: 'à', exact: true }).last()
     await expect(secondEnd).toHaveValue('18:00')
     await secondSite.selectOption('vaire')
     await expect(secondEnd).toHaveValue('19:30')

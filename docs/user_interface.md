@@ -7,7 +7,7 @@
 - Les chevrons sélectionnent la semaine précédente ou suivante et la placent à gauche, avec la semaine qui suit à droite. En fin de liste, les deux dernières semaines restent affichées et la dernière se sélectionne à droite. Si des modifications sont en cours, une confirmation précède le changement de semaine.
 - Quand la semaine couvre deux mois, chaque date affiche son mois, en toutes lettres dans le titre (« Du 30 novembre au 6 décembre 2026 ») et en abrégé dans le sélecteur (« 30 nov. au 6 déc. »). Quand la semaine couvre deux années, le titre indique l’année de chaque date.
 - Le nom du jour, sa date et son année figurent sur une seule ligne, par exemple « Mardi 15 décembre 2026 ». Le sélecteur de site peut passer en dessous sur un écran étroit.
-- Le créneau principal affiche « Horaires », « De » et « À » avec ses deux sélecteurs sur une ligne. Un second créneau affiche aussi ses deux sélecteurs côte à côte. Les messages de validation s’affichent en dessous.
+- Le créneau principal affiche « Horaires », « de » et « à » dans le même style typographique, avec ses deux sélecteurs sur une ligne. Un second créneau affiche aussi ses deux sélecteurs côte à côte. Les messages de validation s’affichent en dessous.
 - Le bouton **Valider** enregistre la proposition du jour. Le bouton global **Enregistrer** applique les modifications manuelles.
 
 ### Typographie

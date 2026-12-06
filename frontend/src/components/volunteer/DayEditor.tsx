@@ -127,14 +127,14 @@ function SlotHours({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-3">
-        {showTitle && <p className="text-sm font-medium text-stone-600">Horaires</p>}
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm font-medium text-stone-600 sm:gap-x-3">
+        {showTitle && <p>Horaires</p>}
         {([
-          { key: 'start', label: 'De', options: startOptions },
-          { key: 'end', label: 'À', options: endOptions },
+          { key: 'start', label: 'de', options: startOptions },
+          { key: 'end', label: 'à', options: endOptions },
         ] as const).map(({ key, label, options }) => (
-          <label key={key} className="flex items-center gap-0.5 text-base font-medium text-stone-600 sm:gap-2">
-            {label}
+          <label key={key} className="flex items-center gap-0.5 sm:gap-2">
+            <span>{label}</span>
             <span className="relative w-[3.75rem] sm:w-24">
               <select
                 className="input appearance-none py-2 pl-0.5 pr-3 text-base tabular-nums sm:px-3"
