@@ -93,9 +93,9 @@ function SlotHours({
         ] as const).map(({ key, label, options }) => (
           <label key={key} className="flex items-center gap-0.5 sm:gap-2">
             <span>{label}</span>
-            <span className="relative w-[3.75rem] sm:w-24">
+            <span className="relative w-[4.5rem] sm:w-24">
               <select
-                className="input appearance-none py-2 pl-0.5 pr-3 text-base tabular-nums sm:px-3"
+                className="input min-h-11 appearance-none py-2 pl-2 pr-4 text-base tabular-nums sm:px-3"
                 value={draft[key]}
                 onChange={(event) => onChange({ start: draft.start, end: draft.end, [key]: event.target.value })}
                 disabled={closed}
@@ -126,13 +126,18 @@ interface DayEditorProps {
   day: DayView
   dayDraft: DayDraft
   sites: SiteWithHours[]
+  expanded: boolean
+  onToggle: () => void
+  changed: boolean
   suggested: boolean
-  hasChoice: boolean
   onChange: (draft: DayDraft, confirmed?: boolean) => void
   onAccept: () => void
   saving?: boolean
   accepting?: boolean
 }
+
+const choiceClass = 'flex min-h-12 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-center text-base font-medium leading-tight transition'
+const radioClass = 'cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-brand-700'
 
 export function DayEditor({
   token,
@@ -140,20 +145,23 @@ export function DayEditor({
   day,
   dayDraft,
   sites,
+  expanded,
+  onToggle,
+  changed,
   suggested,
-  hasChoice,
   onChange,
   onAccept,
   saving = false,
   accepting = false,
 }: DayEditorProps) {
+  const editorId = useId()
   const current = dayDraft.main
   const opening = hoursFor(sites, current.site, day.weekday)
   const halfDay = current.halfDay
   const morning = halfDayRange('morning', opening)
   const afternoon = halfDayRange('afternoon', opening)
   const isFullDay = current.kind === 'all_day' && !halfDay
-  const unavailableSelected = current.kind === 'unavailable' && hasChoice
+  const unavailableSelected = current.kind === 'unavailable' && (day.answered || changed)
   // Le préremplissage reste une proposition tant que le bénévole n'y touche pas :
   // le bouton qui porte la valeur proposée prend alors un fond jaune clair à
   // liseré jaune plus foncé, pour se distinguer d'une réponse enregistrée.
@@ -181,207 +189,251 @@ export function DayEditor({
   }
 
   const dayLabel = formatFullDayDate(day.date)
+  let summary = 'Sans réponse'
+  if (suggested) {
+    summary = 'Proposition à valider'
+  } else if (unavailableSelected) {
+    summary = 'Indisponible'
+  } else if (isFullDay || halfDay) {
+    const choice = isFullDay ? 'Toute la journée'
+      : otherHalfDay ? 'Matin et après-midi'
+        : halfDay === 'morning' ? 'Matin' : 'Après-midi'
+    const site = sites.find(({ code }) => code === current.site)?.name
+    const secondSite = dayDraft.second?.site
+    const otherSite = secondSite === current.site ? undefined : sites.find(({ code }) => code === secondSite)?.name
+    summary = [choice, site, otherSite].filter(Boolean).join(' · ')
+  }
 
   return (
-    <article
-      className={cn(
-        'rounded-2xl border bg-white p-4 transition sm:p-5',
-        current.kind === 'unavailable' && 'border-stone-200',
-        isFullDay &&
-          'border-brand-200 shadow-[0_0_0_1px_rgba(5,150,105,0.06)]',
-        halfDay &&
-          'border-sky-200 shadow-[0_0_0_1px_rgba(2,132,199,0.06)]',
-      )}
-    >
-      <fieldset disabled={saving}>
-        <legend className="sr-only">Disponibilité du {dayLabel.toLowerCase()}</legend>
-        <SitePresencePicker
-          token={token}
-          date={day.date}
-          savedAt={savedAt}
-          sites={sites}
-          site={current.site}
-          label="Site de la journée"
-          heading={<h3 className="text-base font-semibold text-stone-900">{dayLabel}</h3>}
-          onChange={(site) => applyMain(draftAtSite(current, site, sites, day.weekday))}
-        />
-
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(min-content,1fr)] items-stretch gap-2">
-          <label
-            data-proposed={proposedAllDay || undefined}
-            className={cn(
-              'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-base font-medium transition',
-              // Le bouton qui porte la valeur proposée se détache seul : fond
-              // jaune clair et liseré jaune plus foncé, comme le bandeau. Les
-              // variantes sont exclusives pour qu'aucune classe ne soit écrasée.
-              proposedAllDay
-                ? 'border-amber-500 bg-amber-100 text-amber-900'
-                : isFullDay
-                  ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/20'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
-            )}
-          >
-            <input
-              type="radio"
-              name={`day-${day.date}`}
-              value="all_day"
-              checked={isFullDay}
-              disabled={!openForFullDay(opening)}
-              onClick={proposedAllDay ? () => onChange(dayDraft, true) : undefined}
-              onChange={() => updateKind('all_day')}
-              className="sr-only"
-            />
-            <Sun
-              className={cn(
-                'h-4 w-4',
-                proposedAllDay
-                  ? 'text-amber-700'
-                  : isFullDay
-                    ? 'text-brand-700'
-                    : 'text-stone-400',
-              )}
-              aria-hidden
-            />
-            <span className="max-w-full break-words leading-tight">Toute la journée</span>
-          </label>
-
-          <div className="grid gap-2">
-            {[
-              {
-                period: 'morning' as const,
-                label: 'Matin',
-                icon: Sunrise,
-              },
-              {
-                period: 'afternoon' as const,
-                label: 'Après-midi',
-                icon: Sunset,
-              },
-            ].map((option) => {
-              const Icon = option.icon
-              const selected = halfDay === option.period
-              const halfProposed = suggested && (selected || otherHalfDay === option.period)
-              const range = halfDayRange(option.period, opening)
-              return (
-                <button
-                  key={option.period}
-                  type="button"
-                  aria-pressed={selected}
-                  disabled={range.start >= range.end}
-                  data-proposed={halfProposed || undefined}
-                  onClick={() => selectHalfDay(option.period)}
-                  className={cn(
-                    'flex flex-wrap items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-base font-medium leading-tight transition disabled:opacity-50',
-                    // Le liseré jaune remplace temporairement la bordure du
-                    // choix, qui laisse sa place aux couleurs ambre.
-                    halfProposed
-                      ? 'border-amber-500 bg-amber-100 text-amber-900'
-                      : selected
-                        ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-600/20'
-                        : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      'h-4 w-4',
-                      halfProposed
-                        ? 'text-amber-700'
-                        : selected
-                          ? 'text-sky-700'
-                          : 'text-stone-400',
-                    )}
-                    aria-hidden
-                  />
-                  <span className="max-w-full break-words">{option.label}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          <label
-            className={cn(
-              'flex h-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-base font-medium transition',
-              unavailableSelected
-                ? 'border-stone-400 bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-400/25'
-                : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
-            )}
-          >
-            <input
-              type="radio"
-              name={`day-${day.date}`}
-              value="unavailable"
-              checked={unavailableSelected}
-              onChange={() => updateKind('unavailable')}
-              className="sr-only"
-            />
-            <XCircle
-              className={cn(
-                'h-4 w-4',
-                unavailableSelected ? 'text-stone-600' : 'text-stone-400',
-              )}
-              aria-hidden
-            />
-            <span className="leading-tight">Indisponible</span>
-          </label>
-        </div>
-
-
-        {(halfDay || isFullDay) && (
-          <div className="-mx-1.5 mt-3 rounded-xl bg-stone-50 px-1 py-2 sm:mx-0 sm:px-3">
-            <SlotHours
-              draft={current}
-              range={halfDay ? halfDayRange(halfDay, opening) : morning}
-              endRange={isFullDay ? afternoon : undefined}
-              onChange={(times) => applyMain(halfDay
-                ? { kind: 'slot', ...times, site: current.site, halfDay }
-                : {
-                    kind: 'all_day',
-                    ...times,
-                    site: current.site,
-                    customHours: times.start !== opening.open || times.end !== opening.close ? true : undefined,
-                  })}
-            />
-            {isFullDay && opening.morning_end < opening.afternoon_start && (
-              <p className="mt-1 text-sm text-stone-600">
-                Pause du midi de {opening.morning_end} à {opening.afternoon_start}
-              </p>
-            )}
-          </div>
-        )}
-
-        {suggested && (
-          <div className="mt-3 rounded-lg bg-amber-50/70 px-3 py-2 text-sm text-amber-800">
-            <p className="flex items-start gap-2">
-              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span>
-                Proposition d'après vos réponses passées. Si vous ne changez rien, ce
-                jour reste sans réponse.
-              </span>
-            </p>
-            <Button
-              type="button"
-              size="lg"
-              onClick={onAccept}
-              loading={accepting}
-              className="mt-2"
-              leftIcon={<Check className="h-4 w-4" aria-hidden />}
+    <article>
+      <h3 aria-labelledby={`${editorId}-date`}>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={editorId}
+          aria-labelledby={`${editorId}-date`}
+          aria-describedby={`${editorId}-summary`}
+          onClick={(event) => {
+            const button = event.currentTarget
+            onToggle()
+            if (!expanded) requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }))
+          }}
+          className="flex w-full scroll-mb-28 items-center justify-between gap-2 rounded-md py-2.5 text-left hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700"
+        >
+          <span className="min-w-0">
+            <span
+              id={`${editorId}-date`}
+              className={cn('block text-base font-semibold', expanded ? 'text-brand-800' : 'text-stone-900')}
             >
-              {accepting ? 'Enregistrement…' : 'Valider'}
-            </Button>
-          </div>
-        )}
+              {dayLabel}
+            </span>
+            <span
+              id={`${editorId}-summary`}
+              className={cn('flex flex-wrap items-center gap-x-1.5 text-sm font-normal', suggested ? 'text-amber-800' : 'text-stone-600')}
+            >
+              {suggested && <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+              {summary}
+              {changed && <span className="text-amber-800">· À enregistrer</span>}
+            </span>
+          </span>
+          <ChevronDown className={cn('h-5 w-5 shrink-0 text-brand-700', expanded && 'rotate-180')} aria-hidden />
+        </button>
+      </h3>
+      <div id={editorId} hidden={!expanded}>
+        {expanded && (
+          <fieldset disabled={saving} className="min-w-0 pb-4">
+            <legend className="sr-only">Disponibilité du {dayLabel.toLowerCase()}</legend>
+            <div className="grid auto-rows-fr grid-cols-2 gap-2">
+              {[
+                {
+                  period: 'morning' as const,
+                  label: 'Matin',
+                  icon: Sunrise,
+                },
+                {
+                  period: 'afternoon' as const,
+                  label: 'Après-midi',
+                  icon: Sunset,
+                },
+              ].map((option) => {
+                const Icon = option.icon
+                const selected = halfDay === option.period
+                const halfProposed = suggested && (selected || otherHalfDay === option.period)
+                const range = halfDayRange(option.period, opening)
+                return (
+                  <button
+                    key={option.period}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={range.start >= range.end}
+                    data-proposed={halfProposed || undefined}
+                    onClick={() => selectHalfDay(option.period)}
+                    className={cn(
+                      choiceClass,
+                      'disabled:opacity-50',
+                      // Le liseré jaune remplace temporairement la bordure du
+                      // choix, qui laisse sa place aux couleurs ambre.
+                      halfProposed
+                        ? 'border-amber-500 bg-amber-100 text-amber-900'
+                        : selected
+                          ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-600/20'
+                          : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0 max-[359px]:hidden',
+                        halfProposed
+                          ? 'text-amber-700'
+                          : selected
+                            ? 'text-sky-700'
+                            : 'text-stone-400',
+                      )}
+                      aria-hidden
+                    />
+                    <span className="max-w-full break-words">{option.label}</span>
+                  </button>
+                )
+              })}
 
-        {halfDay && (
-          <SecondHalfDay
-            token={token}
-            savedAt={savedAt}
-            day={day}
-            dayDraft={dayDraft}
-            sites={sites}
-            onChange={onChange}
-          />
+              <label
+                data-proposed={proposedAllDay || undefined}
+                className={cn(
+                  choiceClass,
+                  radioClass,
+                  !openForFullDay(opening) && 'cursor-not-allowed opacity-50',
+                  // Le bouton qui porte la valeur proposée se détache seul : fond
+                  // jaune clair et liseré jaune plus foncé, comme le bandeau. Les
+                  // variantes sont exclusives pour qu'aucune classe ne soit écrasée.
+                  proposedAllDay
+                    ? 'border-amber-500 bg-amber-100 text-amber-900'
+                    : isFullDay
+                      ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/20'
+                      : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`day-${day.date}`}
+                  value="all_day"
+                  checked={isFullDay}
+                  disabled={!openForFullDay(opening)}
+                  onClick={proposedAllDay ? () => onChange(dayDraft, true) : undefined}
+                  onChange={() => updateKind('all_day')}
+                  className="sr-only"
+                />
+                <Sun
+                  className={cn(
+                    'h-4 w-4 shrink-0 max-[359px]:hidden',
+                    proposedAllDay
+                      ? 'text-amber-700'
+                      : isFullDay
+                        ? 'text-brand-700'
+                        : 'text-stone-400',
+                  )}
+                  aria-hidden
+                />
+                <span className="max-w-full break-words leading-tight">Toute la journée</span>
+              </label>
+
+              <label
+                className={cn(
+                  choiceClass,
+                  radioClass,
+                  unavailableSelected
+                    ? 'border-stone-400 bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-400/25'
+                    : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`day-${day.date}`}
+                  value="unavailable"
+                  checked={unavailableSelected}
+                  onChange={() => updateKind('unavailable')}
+                  className="sr-only"
+                />
+                <XCircle
+                  className={cn(
+                    'h-4 w-4 shrink-0 max-[359px]:hidden',
+                    unavailableSelected ? 'text-stone-600' : 'text-stone-400',
+                  )}
+                  aria-hidden
+                />
+                <span className="leading-tight">Indisponible</span>
+              </label>
+            </div>
+
+            <div className="mt-3">
+              <SitePresencePicker
+                token={token}
+                date={day.date}
+                savedAt={savedAt}
+                sites={sites}
+                site={current.site}
+                label="Site de la journée"
+                onChange={(site) => applyMain(draftAtSite(current, site, sites, day.weekday))}
+              />
+            </div>
+
+            {(halfDay || isFullDay) && (
+              <div className="mt-3">
+                <SlotHours
+                  draft={current}
+                  range={halfDay ? halfDayRange(halfDay, opening) : morning}
+                  endRange={isFullDay ? afternoon : undefined}
+                  onChange={(times) => applyMain(halfDay
+                    ? { kind: 'slot', ...times, site: current.site, halfDay }
+                    : {
+                        kind: 'all_day',
+                        ...times,
+                        site: current.site,
+                        customHours: times.start !== opening.open || times.end !== opening.close ? true : undefined,
+                      })}
+                />
+                {isFullDay && opening.morning_end < opening.afternoon_start && (
+                  <p className="mt-1 text-sm text-stone-600">
+                    Pause du midi de {opening.morning_end} à {opening.afternoon_start}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {suggested && (
+              <div className="mt-3 rounded-lg bg-amber-50/70 px-3 py-2 text-sm text-amber-800">
+                <p className="flex items-start gap-2">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span>
+                    Proposition d'après vos réponses passées. Si vous ne changez rien, ce
+                    jour reste sans réponse.
+                  </span>
+                </p>
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={onAccept}
+                  loading={accepting}
+                  className="mt-2"
+                  leftIcon={<Check className="h-4 w-4" aria-hidden />}
+                >
+                  {accepting ? 'Enregistrement…' : 'Valider'}
+                </Button>
+              </div>
+            )}
+
+            {halfDay && (
+              <SecondHalfDay
+                token={token}
+                savedAt={savedAt}
+                day={day}
+                dayDraft={dayDraft}
+                sites={sites}
+                onChange={onChange}
+              />
+            )}
+          </fieldset>
         )}
-      </fieldset>
+      </div>
     </article>
   )
 }
@@ -442,7 +494,7 @@ function SecondHalfDay({
   }
 
   return (
-    <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
+    <div className="mt-3 border-t border-dashed border-stone-200 pt-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-base font-semibold text-sky-900">
           Aussi disponible {secondHalf === 'morning' ? 'le matin' : 'l’après-midi'}
@@ -450,7 +502,7 @@ function SecondHalfDay({
         <button
           type="button"
           onClick={closeSecond}
-          className="rounded-lg p-1 text-stone-500 transition hover:bg-white hover:text-stone-800"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-50 hover:text-stone-800"
           aria-label="Retirer cette demi-journée"
         >
           <XCircle className="h-4 w-4" aria-hidden />

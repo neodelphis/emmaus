@@ -11,7 +11,7 @@ interface SitePresencePickerProps {
   sites: Site[]
   site: SiteCode
   label: string
-  heading: ReactNode
+  heading?: ReactNode
   onChange: (site: SiteCode) => void
 }
 
@@ -33,9 +33,9 @@ export function SitePresencePicker({
     }}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {heading}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
           <select
-            className="input w-32 bg-white py-2 text-base"
+            className="input min-h-11 w-0 min-w-28 flex-1 bg-white py-2 text-base"
             aria-label={label}
             value={site}
             onChange={(event) => onChange(event.target.value as SiteCode)}

@@ -57,6 +57,8 @@ export function VolunteerPage() {
   const [invalidLink, setInvalidLink] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [periodWindow, setPeriodWindow] = useState(0)
+  // undefined ouvre le premier jour de la semaine, null replie toute la liste.
+  const [openedDay, setOpenedDay] = useState<string | null>()
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
   const [chosenDays, setChosenDays] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState<{ proposalDate?: string } | null>(null)
@@ -73,6 +75,7 @@ export function VolunteerPage() {
     setInvalidLink(false)
     setAccess(null)
     setSelected(null)
+    setOpenedDay(undefined)
     setDrafts({})
     setChosenDays(new Set())
     try {
@@ -132,6 +135,7 @@ export function VolunteerPage() {
     () => period?.days.filter((day) => day.editable) ?? [],
     [period],
   )
+  const expandedDate = openedDay === undefined ? editableDays[0]?.date : openedDay
   const changedDays = new Set(
     editableDays.filter(({ date, answered }) => {
       if (chosenDays.has(date)) return true
@@ -204,6 +208,7 @@ export function VolunteerPage() {
       return
     }
     setSelected(start)
+    setOpenedDay(undefined)
     setPeriodWindow(windowStart)
     setDrafts({})
     setChosenDays(new Set())
@@ -298,8 +303,8 @@ export function VolunteerPage() {
         </div>
       </header>
 
-      <main className="relative z-10 -mt-16 mx-auto max-w-3xl px-4 pb-12">
-        <Card className="overflow-visible p-4 sm:p-6">
+      <main className="relative z-10 -mt-16 mx-auto max-w-3xl pb-12 sm:px-4">
+        <div className="rounded-t-2xl bg-white px-3 pt-4 sm:rounded-2xl sm:border sm:border-stone-200 sm:px-6 sm:pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="mt-0.5 text-xl font-semibold text-stone-900">
@@ -392,7 +397,7 @@ export function VolunteerPage() {
             </div>
           ) : (
             <>
-              <div className="mt-5 space-y-3">
+              <div className="mt-5 divide-y divide-stone-200 border-y border-stone-200">
                 {editableDays.map((day) => {
                   const draft = drafts[day.date] ?? baseline[day.date]
                   if (!draft) return null
@@ -404,8 +409,10 @@ export function VolunteerPage() {
                       day={day}
                       dayDraft={draft}
                       sites={access.sites}
+                      expanded={expandedDate === day.date}
+                      onToggle={() => setOpenedDay(expandedDate === day.date ? null : day.date)}
+                      changed={changedDays.has(day.date)}
                       suggested={suggested.includes(day.date) && !changedDays.has(day.date)}
-                      hasChoice={day.answered || changedDays.has(day.date)}
                       onChange={(value, confirmed) => updateDay(day.date, value, confirmed)}
                       onAccept={() => void saveDays(day.date)}
                       saving={saving !== null}
@@ -419,7 +426,7 @@ export function VolunteerPage() {
                 className={cn(
                   // Toujours visible en bas de l'écran, sur mobile comme sur ordinateur,
                   // pour éviter d'avoir à faire défiler la page jusqu'en bas du formulaire.
-                  'sticky bottom-0 z-20 -mx-4 mt-5 border-t px-4 py-3 shadow-[0_-8px_24px_-20px_rgba(0,0,0,0.45)] backdrop-blur sm:-mx-6 sm:px-6',
+                  'sticky bottom-0 z-20 -mx-3 border-t px-3 py-3 shadow-[0_-8px_24px_-20px_rgba(0,0,0,0.45)] backdrop-blur sm:-mx-6 sm:rounded-b-2xl sm:px-6',
                   dirty ? 'border-brand-200 bg-white/95' : 'border-stone-200 bg-white/95',
                 )}
               >
@@ -453,9 +460,9 @@ export function VolunteerPage() {
               </div>
             </>
           )}
-        </Card>
+        </div>
 
-        <div className="mt-6 flex flex-col items-center gap-2 text-center text-sm text-stone-400">
+        <div className="mt-6 flex flex-col items-center gap-2 px-3 text-center text-sm text-stone-400">
           <p className="inline-flex items-center gap-1.5">
             <Lock className="h-3.5 w-3.5" aria-hidden />
             Ce lien est personnel, ne le partagez pas.
