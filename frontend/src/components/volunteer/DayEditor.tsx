@@ -391,11 +391,6 @@ export function DayEditor({
                         customHours: times.start !== opening.open || times.end !== opening.close ? true : undefined,
                       })}
                 />
-                {isFullDay && opening.morning_end < opening.afternoon_start && (
-                  <p className="mt-1 text-sm text-stone-600">
-                    Pause du midi de {opening.morning_end} à {opening.afternoon_start}
-                  </p>
-                )}
               </div>
             )}
 

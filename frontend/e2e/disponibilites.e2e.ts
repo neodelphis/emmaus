@@ -226,6 +226,9 @@ async function verifyFullDay(scenario: Scenario) {
   const { day, date } = scenario
   const choice = day.getByRole('radio', { name: 'Toute la journée' })
   await day.getByText('Toute la journée', { exact: true }).click()
+  await expect(day.getByRole('combobox', { name: 'de', exact: true })).toHaveValue('08:00')
+  await expect(day.getByRole('combobox', { name: 'à', exact: true })).toHaveValue('18:00')
+  await expect(day.getByText(/Pause du midi/)).toHaveCount(0)
   await save(scenario)
 
   // Le planning peut lui-même interpréter une demi-journée entière comme une journée.
@@ -544,10 +547,15 @@ test('la validation directe conserve les autres propositions et les modification
   const dayOn = (offset: number) => openVolunteerDay(volunteer, addDays(date, offset))
   const toggleOn = (offset: number) => volunteerDayToggle(volunteer, addDays(date, offset))
   const keep = (group: Locator) => group.getByRole('button', { name: 'Valider', exact: true })
+  for (let offset = 0; offset < 5; offset++) {
+    await expect(toggleOn(offset)).toHaveAttribute('aria-expanded', 'true')
+  }
+  await expect(toggleOn(1)).toHaveAccessibleDescription('Proposition à valider')
+  await toggleOn(1).click()
   await expect(toggleOn(1)).toHaveAttribute('aria-expanded', 'false')
   await expect(toggleOn(1)).toHaveAccessibleDescription('Proposition à valider')
+  await expect(day).toBeVisible()
   const wednesday = await dayOn(1)
-  await expect(day).toHaveCount(0)
   await expect(keep(wednesday)).toBeVisible()
   await expect(wednesday.locator('[data-proposed="true"]')).not.toHaveCount(0)
   await wednesday.getByRole('button', { name: 'Après-midi', exact: true }).click()
@@ -555,7 +563,7 @@ test('la validation directe conserve les autres propositions et les modification
   await wednesdayStart.selectOption('14:00')
   await expect(toggleOn(1)).toHaveAccessibleDescription(/À enregistrer/)
   await expect(wednesday.locator('[data-proposed="true"]')).toHaveCount(0)
-  await dayOn(0)
+  await toggleOn(1).click()
   const accepted = await submitDays(scenario, keep(day))
   expect(accepted.request().postDataJSON().days.map((item: { date: string }) => item.date))
     .toEqual([date])

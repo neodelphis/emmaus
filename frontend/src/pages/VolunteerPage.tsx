@@ -57,8 +57,7 @@ export function VolunteerPage() {
   const [invalidLink, setInvalidLink] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [periodWindow, setPeriodWindow] = useState(0)
-  // undefined ouvre le premier jour de la semaine, null replie toute la liste.
-  const [openedDay, setOpenedDay] = useState<string | null>()
+  const [collapsedDays, setCollapsedDays] = useState<Set<string>>(new Set())
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({})
   const [chosenDays, setChosenDays] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState<{ proposalDate?: string } | null>(null)
@@ -75,7 +74,7 @@ export function VolunteerPage() {
     setInvalidLink(false)
     setAccess(null)
     setSelected(null)
-    setOpenedDay(undefined)
+    setCollapsedDays(new Set())
     setDrafts({})
     setChosenDays(new Set())
     try {
@@ -135,7 +134,6 @@ export function VolunteerPage() {
     () => period?.days.filter((day) => day.editable) ?? [],
     [period],
   )
-  const expandedDate = openedDay === undefined ? editableDays[0]?.date : openedDay
   const changedDays = new Set(
     editableDays.filter(({ date, answered }) => {
       if (chosenDays.has(date)) return true
@@ -208,7 +206,7 @@ export function VolunteerPage() {
       return
     }
     setSelected(start)
-    setOpenedDay(undefined)
+    setCollapsedDays(new Set())
     setPeriodWindow(windowStart)
     setDrafts({})
     setChosenDays(new Set())
@@ -217,6 +215,15 @@ export function VolunteerPage() {
 
   const navigateToPeriod = (index: number) => {
     selectPeriod(access.periods[index].start, Math.min(index, periodWindowMax))
+  }
+
+  const toggleDay = (date: string) => {
+    setCollapsedDays((current) => {
+      const next = new Set(current)
+      if (next.has(date)) next.delete(date)
+      else next.add(date)
+      return next
+    })
   }
 
   const updateDay = (date: string, draft: DayDraft, confirmed = false) => {
@@ -409,8 +416,8 @@ export function VolunteerPage() {
                       day={day}
                       dayDraft={draft}
                       sites={access.sites}
-                      expanded={expandedDate === day.date}
-                      onToggle={() => setOpenedDay(expandedDate === day.date ? null : day.date)}
+                      expanded={!collapsedDays.has(day.date)}
+                      onToggle={() => toggleDay(day.date)}
                       changed={changedDays.has(day.date)}
                       suggested={suggested.includes(day.date) && !changedDays.has(day.date)}
                       onChange={(value, confirmed) => updateDay(day.date, value, confirmed)}

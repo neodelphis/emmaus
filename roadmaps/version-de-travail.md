@@ -315,8 +315,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     chacun dans la liste.
 
 42. **Semaine en liste dans l’espace bénévole.** Sous le chapeau, chaque jour
-    modifiable affiche sa date et l’état de la réponse. Un seul jour s’ouvre à la fois,
-    avec le premier ouvert à l’arrivée sur la semaine. Deux lignes de deux choix
+    modifiable affiche sa date et l’état de la réponse. Tous les jours sont ouverts
+    à l’arrivée sur la semaine et peuvent être repliés individuellement. Deux lignes de deux choix
     donnent de la place aux libellés, puis les horaires sont directement ajustables.
     Une proposition reste signalée dans la liste quand le jour est replié. Les brouillons
     survivent au changement de jour et la barre d’enregistrement globale reste ancrée.
