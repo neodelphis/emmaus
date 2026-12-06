@@ -28,7 +28,7 @@ function InvalidLink() {
     <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-8 flex justify-center">
-          <Logo variant="dark" />
+          <Logo variant="dark" subtitleSize="sm" />
         </div>
         <Card className="p-6 text-center sm:p-8">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
@@ -40,7 +40,7 @@ function InvalidLink() {
             recevoir un nouveau lien personnel.
           </p>
         </Card>
-        <p className="mt-6 text-center text-xs text-stone-400">
+        <p className="mt-6 text-center text-sm text-stone-400">
           Ne partagez jamais votre lien personnel.
         </p>
       </div>
@@ -161,7 +161,7 @@ export function VolunteerPage() {
       <div className="min-h-screen bg-stone-100">
         <div className="bg-brand-950 pb-24 pt-6">
           <div className="mx-auto max-w-3xl px-4">
-            <Logo />
+            <Logo subtitleSize="sm" />
           </div>
         </div>
         <FullPageLoader label="Chargement de vos disponibilités…" />
@@ -174,11 +174,11 @@ export function VolunteerPage() {
       <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4">
         <Card className="w-full max-w-md p-6 text-center">
           <AlertCircle className="mx-auto h-8 w-8 text-red-500" aria-hidden />
-          <h1 className="mt-3 text-lg font-semibold text-stone-900">
+          <h1 className="mt-3 text-xl font-semibold text-stone-900">
             Impossible de charger la page
           </h1>
           <p className="mt-2 text-sm text-stone-500">{loadError}</p>
-          <Button className="mt-5" onClick={() => void load()} leftIcon={<RefreshCw className="h-4 w-4" />}>
+          <Button size="lg" className="mt-5" onClick={() => void load()} leftIcon={<RefreshCw className="h-4 w-4" />}>
             Réessayer
           </Button>
         </Card>
@@ -285,10 +285,10 @@ export function VolunteerPage() {
           aria-hidden
         />
         <div className="relative mx-auto max-w-3xl px-4">
-          <Logo />
+          <Logo subtitleSize="sm" />
           <div className="mt-8">
             <p className="text-sm font-medium text-brand-200">Votre espace personnel</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="mt-1 text-volunteer-title font-bold tracking-tight">
               Bonjour {firstName}
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-brand-100/80">
@@ -302,22 +302,22 @@ export function VolunteerPage() {
         <Card className="overflow-visible p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="mt-0.5 text-lg font-semibold text-stone-900">
+              <h2 className="mt-0.5 text-xl font-semibold text-stone-900">
                 {formatVolunteerWeek(period.start, period.end, 'title')}
               </h2>
             </div>
             <div aria-live="polite">
               {dirty ? (
-                <Badge tone="amber">Modifications non enregistrées</Badge>
+                <Badge tone="amber" className="!text-sm">Modifications non enregistrées</Badge>
               ) : period.submitted ? (
-                <Badge tone="green">
+                <Badge tone="green" className="!text-sm">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
                   {editableDays.some((day) => !day.answered)
                     ? 'Réponse partielle'
                     : 'Réponse enregistrée'}
                 </Badge>
               ) : (
-                <Badge tone="amber">À renseigner</Badge>
+                <Badge tone="amber" className="!text-sm">À renseigner</Badge>
               )}
             </div>
           </div>
@@ -351,7 +351,7 @@ export function VolunteerPage() {
                         : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
                     )}
                   >
-                    <span className="block text-xs font-semibold leading-tight sm:text-sm">
+                    <span className="block text-base font-semibold leading-tight">
                       {formatVolunteerWeek(item.start, item.end, 'short')}
                     </span>
                   </button>
@@ -372,7 +372,7 @@ export function VolunteerPage() {
           </nav>
 
           {period.submitted_at && (
-            <p className="mt-3 text-xs text-stone-400">
+            <p className="mt-3 text-sm text-stone-400">
               Dernière modification : {formatDateTime(period.submitted_at)}
             </p>
           )}
@@ -424,7 +424,7 @@ export function VolunteerPage() {
                 <div className="flex items-center justify-between gap-3">
                   <p
                     className={cn(
-                      'text-xs',
+                      'text-sm',
                       dirty ? 'font-medium text-brand-800' : 'text-stone-500',
                     )}
                     aria-live="polite"
@@ -436,6 +436,8 @@ export function VolunteerPage() {
                         : 'Aucune réponse enregistrée pour cette période.'}
                   </p>
                   <Button
+                    size="lg"
+                    className="shrink-0"
                     onClick={() => void saveDays()}
                     loading={saving !== null && !saving.proposalDate}
                     // Grisé tant que rien n'a changé : l'action n'a de sens qu'après
@@ -451,14 +453,14 @@ export function VolunteerPage() {
           )}
         </Card>
 
-        <div className="mt-6 flex flex-col items-center gap-2 text-center text-xs text-stone-400">
+        <div className="mt-6 flex flex-col items-center gap-2 text-center text-sm text-stone-400">
           <p className="inline-flex items-center gap-1.5">
             <Lock className="h-3.5 w-3.5" aria-hidden />
             Ce lien est personnel, ne le partagez pas.
           </p>
         </div>
 
-        <footer className="mt-8 border-t border-stone-200 pb-6 pt-5 text-center text-xs text-stone-500">
+        <footer className="mt-8 border-t border-stone-200 pb-6 pt-5 text-center text-sm text-stone-500">
           <p>
             <a
               href="https://neodelphis.com/"

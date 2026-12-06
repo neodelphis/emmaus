@@ -273,6 +273,36 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 test.describe('sur mobile', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+  test('la typographie des disponibilités reste lisible sur un écran étroit', async ({
+    scenario: { volunteer, day },
+  }) => {
+    await volunteer.setViewportSize({ width: 320, height: 844 })
+    await expect(volunteer.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '28px')
+    await expect(volunteer.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '20px')
+    await expect(day.getByRole('heading', { level: 3 })).toHaveCSS('font-size', '16px')
+    await expect(volunteer.getByText('À renseigner', { exact: true })).toHaveCSS('font-size', '14px')
+
+    await day.getByRole('button', { name: 'Matin', exact: true }).click()
+    await expect(day.getByRole('combobox', { name: /^De/ })).toHaveCSS('font-size', '16px')
+    await expect(volunteer.getByRole('button', { name: 'Enregistrer', exact: true }))
+      .toHaveCSS('font-size', '16px')
+
+    for (const label of ['Toute la journée', 'Matin', 'Après-midi', 'Indisponible']) {
+      const choice = day.getByText(label, { exact: true })
+      await expect(choice).toHaveCSS('font-size', '16px')
+      expect(await choice.evaluate((element) => {
+        const text = document.createRange()
+        text.selectNodeContents(element)
+        const column = element.closest('label, button')!.getBoundingClientRect()
+        const bounds = text.getBoundingClientRect()
+        return bounds.left >= column.left && bounds.right <= column.right
+      })).toBe(true)
+    }
+
+    expect(await volunteer.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(320)
+  })
+
   test('une journée complète est enregistrée et affichée dans les deux demi-journées', async ({
     scenario,
   }) => {

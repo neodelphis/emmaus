@@ -8,3 +8,16 @@
 - Quand la semaine couvre deux mois, chaque date affiche son mois, en toutes lettres dans le titre (« Du 30 novembre au 6 décembre 2026 ») et en abrégé dans le sélecteur (« 30 nov. au 6 déc. »). Quand la semaine couvre deux années, le titre indique l’année de chaque date.
 - Le nom du jour, sa date et son année figurent sur une seule ligne, par exemple « Mardi 15 décembre 2026 ». Le sélecteur de site peut passer en dessous sur un écran étroit.
 - Le bouton **Valider** enregistre la proposition du jour. Le bouton global **Enregistrer** applique les modifications manuelles.
+
+### Typographie
+
+L’espace bénévole utilise une seule famille sans empattement, avec Inter en premier choix.
+
+| Taille | Usage |
+| --- | --- |
+| 28 px | Titre de la page (« Bonjour Marie ») |
+| 20 px | Titre de la semaine sélectionnée |
+| 16 px | Dates des jours en semi-gras, boutons, choix de disponibilité et horaires |
+| 14 px | Badges, indications et messages secondaires |
+
+Les tailles sont définies en `rem`. Sur les écrans étroits, les libellés des choix peuvent revenir à la ligne dans leur colonne.
