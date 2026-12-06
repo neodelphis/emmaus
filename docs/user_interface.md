@@ -26,6 +26,6 @@ Les tailles sont définies en `rem`. Sur les écrans étroits, les libellés des
 
 - Sur la page **Planning de la semaine**, le site et les dates figurent au-dessus du titre, par exemple « Vairé — Semaine du 8 au 12 décembre 2026 ».
 - Dans **Horaires d’ouverture**, les deux champs sont côte à côte, avec « de » et « à » en minuscules et de même style. Sur mobile, le nom du jour se place juste au-dessus.
-- Sur la page **À propos**, une icône précède le lien « Neodelphis », suivi de « - Studio d’ingénierie en Intelligence Artificielle » dans le même paragraphe.
+- Sur la page **À propos**, la phrase « Application et hébergement proposés gracieusement par » précède la ligne de crédit. Cette ligne réunit l’icône IA, le lien « Neodelphis » et la description du studio.
 - Les vues **Liste** et **Planning** affichent la date complète du jour (« Mardi 8 décembre ») et le nombre de personnes disponibles dans l’en-tête. La date peut passer à la ligne dans une colonne étroite. Les libellés « matin », « repas » et « après-midi » restent en minuscules.
 - En vue **Liste**, chaque présence affiche le prénom et le nom à 14 px sur la première ligne et les horaires à 12 px sur la seconde. Si la colonne est étroite, le nom complet et les horaires restent lisibles au survol. Dans le bloc **Repas**, les noms sont à 14 px, la plage horaire et le compteur à 12 px. En vue **Planning**, les initiales restent compactes dans les bandes et l’infobulle affiche le nom complet et les horaires.

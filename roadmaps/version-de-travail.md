@@ -280,8 +280,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     est saisie directement). Les fonctionnalités existantes sont conservées à l'identique.
 37. **Administration : page « À propos ».** Une entrée **À propos** de la même facture que
     les autres liens de navigation est placée juste sous **Compte**, pour tous les rôles (et
-    reprise dans la barre du bas sur mobile). La page affiche le lien vers Neodelphis,
-    suivi de la description du studio, et la **version** en bas. Pour l'instant, la version
+    reprise dans la barre du bas sur mobile). La page indique que l’application et
+    l’hébergement sont proposés gracieusement, puis affiche le lien vers Neodelphis,
+    la description du studio et la **version** en bas. Pour l'instant, la version
     lue est celle de `frontend/package.json` (`0.1.0`). En production, un **tag git**
     deviendra la source de la version.
 38. **Propositions visibles depuis l'accès rapide de démonstration.** Le raccourci de la
