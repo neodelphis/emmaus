@@ -268,7 +268,7 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
   })
   await admin.getByRole('tab', { name: 'Liste' }).click()
   await expect(admin.getByRole('button', { name: `Retirer ${name} du repas` })).toBeVisible()
-  const meal = admin.locator('section').filter({ has: admin.getByText('Repas', { exact: true }) })
+  const meal = admin.locator('section:visible').filter({ has: admin.getByText('Repas', { exact: true }) })
   await expect(meal.getByText(name, { exact: true })).toHaveCSS('font-size', '14px')
   await expect(meal.getByText('12:30 – 13:30', { exact: true })).toHaveCSS('font-size', '12px')
   await expect(meal.getByText(/^\d+$/)).toHaveCSS('font-size', '12px')
