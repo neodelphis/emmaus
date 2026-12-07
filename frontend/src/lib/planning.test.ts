@@ -114,7 +114,8 @@ describe('repas dans le planning', () => {
         days: daysToTimeline([day({ entries, isPast })]), ...actions,
       }))
       expect(markup).toContain('Pause du midi : 12:15 – 14:00')
-      expect(markup).toContain('repas : Camille')
+      expect(markup).toContain('repas 12:15 – 14:00 — 1 personne : Camille')
+      expect(markup).toContain('repas 1')
       if (isPast) expect(markup).not.toContain('Retirer Camille du repas')
       else expect(markup).toContain('Retirer Camille du repas')
     }

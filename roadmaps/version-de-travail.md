@@ -257,7 +257,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     au-dessus de la bande quand celle-ci touche le bas de la fenêtre, décalée à gauche
     quand elle touche le bord droit. Elle est aussi accessible au clavier (bandes
     focalisables). Le repas n'est plus une ligne par personne : il devient un **bloc
-    unique** à la hauteur de la pause configurée indiquant le nombre de personnes inscrites ; le
+    unique** à la hauteur de la pause configurée, aligné sur les bords des bandes de
+    présence et indiquant le nombre de personnes inscrites ; le
     retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
     affichage évoluera encore.
 

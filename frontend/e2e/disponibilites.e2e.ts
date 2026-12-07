@@ -160,6 +160,19 @@ interface ExpectedPresence {
   bands: string[]
 }
 
+async function expectMealAligned(chart: Locator, bands: Locator) {
+  const meal = chart.getByTitle(/^repas \d{2}:\d{2} – \d{2}:\d{2}/)
+  await expect(meal).toBeVisible()
+  const edges = await bands.evaluateAll((elements) => elements.map((element) => {
+    const { left, right } = element.getBoundingClientRect()
+    return { left, right }
+  }))
+  const block = await meal.boundingBox()
+  if (!block || edges.length === 0) throw new Error('Repas ou bandes de présence invisibles.')
+  expect(block.x).toBeCloseTo(Math.min(...edges.map(({ left }) => left)), 0)
+  expect(block.x + block.width).toBeCloseTo(Math.max(...edges.map(({ right }) => right)), 0)
+}
+
 async function checkPlanning(
   { admin, date, name, periodStart }: Scenario,
   site: SiteCode,
@@ -211,6 +224,9 @@ async function checkPlanning(
     const band = timeline.getByLabel(`${name}, ${hours}`, { exact: true })
     await expect(band).toBeVisible()
     await expect(band).toHaveCSS('background-color', 'rgb(236, 253, 245)')
+  }
+  if (presence.bands.length > 0) {
+    await expectMealAligned(timeline, timeline.getByLabel(/, \d{2}:\d{2} – \d{2}:\d{2}$/))
   }
 }
 
@@ -465,6 +481,7 @@ test.describe('sur mobile', () => {
       has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
     })
     const firstBand = chart.getByLabel('Équipe Mobile 1, 08:00 – 12:15', { exact: true })
+    await admin.setViewportSize({ width: 320, height: 844 })
     await expect(firstBand.locator('p')).toHaveCSS('flex-direction', 'column')
     await expect(firstBand.locator('p span')).toHaveCount(2)
 
@@ -491,7 +508,8 @@ test.describe('sur mobile', () => {
       expect(band.left).toBeGreaterThanOrEqual(positions[index - 1]?.right ?? bounds.x)
       expect(band.right).toBeLessThanOrEqual(Math.min(bounds.x + bounds.width, 320))
     }
-    await expect(chart.getByText('repas 0', { exact: true })).toBeVisible()
+    await expect(chart.getByText('repas : personne', { exact: true })).toBeVisible()
+    await expectMealAligned(chart, bands)
     const chartHeader = chart.locator('header')
     await expect(chartHeader.getByText('32 personnes disponibles', { exact: true })).toBeVisible()
     await expect(chartHeader.getByText(/^Ouvert de /)).toHaveCount(0)
