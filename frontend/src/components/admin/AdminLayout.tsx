@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import {
   CalendarDays,
   Clock3,
@@ -83,15 +83,10 @@ function MobileNavItem({ item }: { item: NavItem }) {
 
 export function AdminLayout() {
   const { user, signOut } = useAuth()
-  const location = useLocation()
   const isSuperAdmin = user?.role === 'super_admin'
   const visibleNavItems = navItems.filter(
     (item) => !superAdminOnly.has(item.to) || isSuperAdmin,
   )
-  const activeItem = visibleNavItems.find((item) =>
-    location.pathname.startsWith(item.to),
-  )
-  const isPlanning = activeItem?.to === '/admin/semaine'
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ')
 
   return (
@@ -163,11 +158,6 @@ export function AdminLayout() {
         isSuperAdmin && 'max-[399px]:pb-36',
       )}>
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:px-8 md:py-8">
-          {activeItem && !isPlanning && (
-            <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-stone-400 md:hidden">
-              {activeItem.label}
-            </p>
-          )}
           <Outlet />
         </div>
       </main>

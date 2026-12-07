@@ -374,16 +374,19 @@ test.describe('sur mobile', () => {
   }) => {
     await admin.setViewportSize({ width: 320, height: 844 })
     const navigation = admin.getByRole('navigation', { name: 'Administration' })
-    for (const [link, heading] of [
+    const main = admin.getByRole('main')
+    for (const [link, heading, repeatedLabel = heading] of [
       ['Planning', 'Planning de la semaine'],
       ['Bénévoles', 'Bénévoles'],
       ['Admins', 'Administrateurs'],
-      ['Compte', 'Mon compte'],
+      ['Compte', 'Mon compte', 'Compte'],
       ['À propos', 'À propos'],
-      ['Horaires', "Horaires d'ouverture"],
+      ['Horaires', "Horaires d'ouverture", 'Horaires'],
     ]) {
       await navigation.getByRole('link', { name: link, exact: true }).click()
-      await expect(admin.getByRole('heading', { name: heading, level: 1 })).toHaveCSS('font-size', '28px')
+      await expect(main.getByRole('heading', { name: heading, level: 1 })).toHaveCSS('font-size', '28px')
+      await expect(main.getByText(repeatedLabel, { exact: true }))
+        .toHaveCount(repeatedLabel === heading ? 1 : 0)
       expect(await admin.evaluate(() => document.documentElement.scrollWidth), heading).toBe(320)
     }
 
