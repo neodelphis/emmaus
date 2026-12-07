@@ -10,7 +10,7 @@ import {
   parseIsoDate,
   WEEKDAYS,
 } from '../src/lib/dates'
-import type { OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
+import type { AdminUser, OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
 
 interface Scenario {
   admin: Page
@@ -368,6 +368,31 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 
 test.describe('sur mobile', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('le bandeau affiche le nom du compte sans son adresse courriel', async ({ scenario: { admin } }) => {
+    const profileUrl = '/api/admin/auth/me'
+    const response = await admin.request.get(profileUrl)
+    expect(response.ok()).toBe(true)
+    const profile = await response.json() as AdminUser
+    const banner = admin.getByRole('banner')
+    try {
+      for (const [first_name, last_name, label] of [
+        ['Camille', 'Martin', 'Camille Martin'],
+        ['', '', profile.gender === 'femme' ? 'Connectée' : 'Connecté'],
+      ]) {
+        expect((await admin.request.patch(profileUrl, { data: { first_name, last_name } })).ok()).toBe(true)
+        await admin.reload()
+        await expect(banner.getByText(label, { exact: true })).toBeVisible()
+        await expect(banner.getByText(profile.email, { exact: true })).toHaveCount(0)
+        await expect(banner.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
+      }
+    } finally {
+      const restored = await admin.request.patch(profileUrl, {
+        data: { first_name: profile.first_name ?? '', last_name: profile.last_name ?? '' },
+      })
+      expect(restored.ok()).toBe(true)
+    }
+  })
 
   test('les pages d’administration partagent la typographie et les horaires tiennent sur une ligne', async ({
     scenario: { admin },

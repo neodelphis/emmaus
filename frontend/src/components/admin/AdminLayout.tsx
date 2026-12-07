@@ -88,6 +88,7 @@ export function AdminLayout() {
     (item) => !superAdminOnly.has(item.to) || isSuperAdmin,
   )
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ')
+  const connectionLabel = user?.gender === 'femme' ? 'Connectée' : 'Connecté'
 
   return (
     <div className="min-h-screen bg-stone-100">
@@ -112,7 +113,7 @@ export function AdminLayout() {
         </nav>
         <div className="mt-6 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
           <p className="truncate text-sm text-brand-100/70">
-            {user?.gender === 'femme' ? 'Connectée' : 'Connecté'}
+            {connectionLabel}
           </p>
           {displayName && (
             <p className="mt-0.5 truncate text-sm font-medium text-white">
@@ -138,14 +139,16 @@ export function AdminLayout() {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-stone-200 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <Logo variant="dark" />
-        <div className="flex items-center gap-3">
-          <span className="max-w-[min(9rem,32vw)] truncate text-sm text-stone-500">{user?.email}</span>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="truncate text-sm text-stone-500" title={displayName || undefined}>
+            {displayName || connectionLabel}
+          </span>
           <button
             type="button"
             onClick={() => void signOut()}
-            className="rounded-lg p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+            className="shrink-0 rounded-lg p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
             aria-label="Se déconnecter"
           >
             <LogOut className="h-5 w-5" />
