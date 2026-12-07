@@ -44,9 +44,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     reset_token_minutes: int = 60
 
-    @field_validator("admin_gender", mode="before")
+    @field_validator("admin_email", "admin_password", "admin_gender", mode="before")
     @classmethod
-    def _blank_gender_to_none(cls, value: object) -> object:
+    def _blank_bootstrap_value_to_none(cls, value: object) -> object:
         if value == "":
             return None
         return value

@@ -188,7 +188,8 @@ Une fois le DNS, le serveur, `.env.staging` et les secrets prêts, fusionner la 
 2. **Build** : images backend/frontend poussées sur GHCR avec les tags
    `staging` et `sha-<commit>` ;
 3. **Deploy** : copie du Compose, connexion GHCR, `pull`, `up -d`, attente des
-   healthchecks, vérification de `https://emmaus-staging.neodelphis.ovh/api/health`.
+   migrations Alembic, attente des healthchecks, vérification de
+   `https://emmaus-staging.neodelphis.ovh/api/health`.
 
 Suivre l’exécution :
 
@@ -200,10 +201,10 @@ gh run watch
 Après le premier déploiement, se connecter avec les identifiants
 `ADMIN_EMAIL` / `ADMIN_PASSWORD` du fichier `.env.staging`.
 
-> **Changement de schéma pour la pause méridienne.** Avant le premier déploiement
-> de cette version sur une base de staging existante, recréer la base en suivant
-> la procédure [Schéma de base périmé](#schéma-de-base-périmé).
-> Charger ensuite les bénévoles avec `seed_demo.py`.
+> **Passage à Alembic.** Le premier déploiement utilise un nouveau volume
+> `emmaus_staging_alembic_data`. L'ancien volume reste sur le VPS et les
+> données fictives ne sont pas reprises. Recharger le [jeu de démonstration](#recharger-le-jeu-de-démonstration)
+> après le déploiement si nécessaire.
 
 ### 6.2 Redéploiement manuel
 
@@ -239,6 +240,10 @@ gh workflow run deploy-staging.yml \
 ```
 
 Le workflow saute alors les tests et le build, et déploie l’image demandée.
+
+Pour revenir à une version antérieure à Alembic, utiliser le Compose et le volume
+de cette version. Après Alembic, vérifier la compatibilité du schéma avant de
+redéployer une ancienne image.
 
 ## 9. Dépannage
 
@@ -295,35 +300,14 @@ Le prochain déploiement par la CI republie et retaguera `:staging` avec ses pro
 identifiants. Pour un redéploiement propre, préférer le workflow manuel du § 6.2, qui
 connecte le serveur à GHCR.
 
-### Schéma de base périmé
-
-Le schéma n’est affiché que par SQLAlchemy au démarrage : il **n’est pas migré** (Alembic
-n’est pas encore en place). Une base créée avant un changement de colonnes reste donc en
-ancien format, et le code échoue à l’écriture (`NotNullViolation` sur une colonne supprimée
-du modèle, par exemple).
-
-Vérifier le format réel :
+### Vérifier le schéma
 
 ```sh
-ssh staging
-cd ~/emmaus
-docker exec emmaus-staging-db psql -U "$(grep -E '^POSTGRES_USER=' .env.staging | cut -d= -f2-)" \
-  -d "$(grep -E '^POSTGRES_DB=' .env.staging | cut -d= -f2-)" -c '\d volunteers'
-```
-
-La colonne `name` ne doit plus exister ; `first_name` et `last_name` sont obligatoires.
-
-Recréer la base (détruit toutes les données du staging) :
-
-```sh
-docker compose --env-file .env.staging -f docker-compose.staging.yml down -v
 IMAGE_TAG="$(cat .deployed-image-tag)" \
-  docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-build
+  docker compose --env-file .env.staging -f docker-compose.staging.yml logs migrate
+docker exec emmaus-staging-api alembic current
 ```
-
-Le volume `emmaus_staging_postgres_data` est supprimé, le schéma recréé par l’API au
-démarrage et le premier administrateur recréé depuis `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Le
-compte existant sur le staging est remplacé : il faut se reconnecter.
+Le service `migrate` doit terminer avec succès avant le démarrage de l'API.
 
 ### Recharger le jeu de démonstration
 

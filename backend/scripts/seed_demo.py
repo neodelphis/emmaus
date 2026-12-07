@@ -26,7 +26,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.database import Base, utcnow
+from app.database import utcnow
 from app.domain.availability import (
     DEFAULT_OPENING,
     HALF_DAY_AFTERNOON,
@@ -43,6 +43,7 @@ from app.domain.periods import (
 )
 from app.domain.sites import DEFAULT_SITE, SITE_CODES, site_name
 from app.models import AdminUser, AvailabilityResponse, DayAvailability, Volunteer
+from app.schema import require_current_schema
 from app.security import hash_password
 from app.services.bootstrap import ensure_site_opening_hours
 from app.services.links import LinkService
@@ -857,7 +858,8 @@ def seed_demo(
         raise SystemExit("Le jeu de démonstration est interdit en production.")
 
     engine = create_engine(settings.database_url, pool_pre_ping=True)
-    Base.metadata.create_all(engine)
+    with engine.connect() as connection:
+        require_current_schema(connection)
     link_service = LinkService(settings)
     plan = plan or build_demo_plan(today_paris())
 

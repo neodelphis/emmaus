@@ -70,16 +70,20 @@ l'API utilise `db:5432` à l'intérieur du réseau Docker.
 Pour arrêter : `docker compose down`. Pour repartir d'une base vide :
 `docker compose down -v` (destructif).
 
-Le schéma est créé automatiquement au démarrage de l'API (`create_all`). La V1 ne
-contient pas encore de migration Alembic : avant un déploiement avec des données
-persistantes, il faudra introduire des migrations versionnées.
+Le service Compose `migrate` applique les révisions d'Alembic avant le démarrage de
+l'API. Les tests backend construisent aussi le schéma par Alembic et vérifient sa
+correspondance avec les modèles. Pour une évolution, créer une révision depuis
+`backend/` avec `alembic revision --autogenerate -m "description"` après avoir fourni
+`DATABASE_URL` vers une base de développement à jour, puis relire le SQL généré.
 
-> **Changement de schéma — bénévoles.** La colonne `volunteers.name` a été supprimée au
-> profit de `first_name` et `last_name` (obligatoires, 50 caractères). Aucune migration
-> n'est fournie : une base créée avant ce changement doit être recréée
-> (`docker compose down -v`, puis `docker compose up -d --build` et `seed_demo.py`). Sur
-> le staging, supprimer le volume PostgreSQL `emmaus_staging_postgres_data` avant le
-> déploiement, puis relancer le seed si des données de démonstration sont souhaitées.
+Pour repartir d'une base locale neuve au passage à Alembic, ajouter
+`EMMAUS_LOCAL_DB_VOLUME=emmaus_db_alembic_data` dans le `.env` local puis relancer
+`docker compose up -d --build`. L'ancien volume reste disponible. Si une base
+locale contient des données à conserver, sauvegarder puis comparer son schéma
+à celui de la révision `0001` sur une base vierge (colonnes, types, défauts,
+contraintes et index). Après vérification d'une correspondance exacte, arrêter
+l'API puis utiliser `docker compose run --build --rm migrate alembic stamp 0001`.
+Ce marquage seul ne transforme aucun schéma.
 
 ## Commandes de validation
 
@@ -99,10 +103,11 @@ automatiquement par le service `db` au premier démarrage.
 
 ```bash
 # Dans le conteneur API (recommandé)
-docker compose run --rm api sh -c 'TEST_DATABASE_URL="$TEST_DATABASE_URL" pytest'
+docker compose up -d --wait db
+docker compose run --no-deps --build --rm api pytest
 
 # Lint
-docker compose run --rm api ruff check app tests scripts
+docker compose run --no-deps --rm api ruff check app tests scripts migrations
 ```
 
 En local, avec un environnement Python 3.12 et `TEST_DATABASE_URL` pointant vers
@@ -114,7 +119,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 TEST_DATABASE_URL="postgresql+psycopg://<user>:<motdepasse>@localhost:5433/emmaus_test" \
   pytest
-ruff check app tests scripts
+ruff check app tests scripts migrations ../docker/production
 ```
 
 ### Frontend
@@ -160,11 +165,7 @@ utiliser `npx playwright show-trace <chemin-vers-trace.zip>`.
 
 ### Données de démonstration
 
-Les quatre bornes d’ouverture font partie du nouveau schéma PostgreSQL. Pour utiliser
-ce schéma, recréez la base de développement avant de relancer et de peupler la pile.
-`docker compose down --volumes` efface les données locales. Redémarrez ensuite avec
-`docker compose up -d --build` puis lancez le script ci-dessous. Le staging suit la
-[procédure de recréation de sa base](docs/DEPLOYMENT_STAGING.md#schéma-de-base-périmé).
+Le jeu de démonstration se charge une fois les migrations appliquées.
 
 Pour peupler la base avec des bénévoles fictifs et afficher leurs liens personnels :
 
@@ -384,8 +385,8 @@ La procédure complète (DNS, secrets GitHub, clé SSH, `.env.staging`, courriel
 OVH et rollback) est décrite dans
 [`docs/DEPLOYMENT_STAGING.md`](docs/DEPLOYMENT_STAGING.md).
 
-## Hors périmètre de la V1
+## Préparation de la production
 
-Déploiement de production, workflows de release/tag, sauvegardes automatisées,
-rappels automatiques, export des disponibilités, interface multilingue, plusieurs
-créneaux par jour et gestion de plusieurs fuseaux horaires.
+Le [guide de préparation de production](docs/DEPLOYMENT_PRODUCTION.md) décrit le
+Compose, la génération des secrets et les sept sauvegardes locales. Le lancement
+de la production et le workflow de release restent des étapes distinctes.

@@ -27,7 +27,7 @@ services:
     volumes:
       - emmaus_staging_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -40,13 +40,22 @@ services:
         max-size: "20m"
         max-file: "10"
 
+  migrate:
+    image: ghcr.io/neodelphis/emmaus/backend:${IMAGE_TAG:-staging}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: &database-url postgresql+psycopg://${POSTGRES_USER:?Définir POSTGRES_USER dans .env.staging}:${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env.staging}@db:5432/${POSTGRES_DB:?Définir POSTGRES_DB dans .env.staging}
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     image: ghcr.io/neodelphis/emmaus/backend:${IMAGE_TAG:-staging}
     container_name: emmaus-staging-api
     restart: unless-stopped
     environment:
       APP_ENV: staging
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?Définir POSTGRES_USER dans .env.staging}:${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env.staging}@db:5432/${POSTGRES_DB:?Définir POSTGRES_DB dans .env.staging}
+      DATABASE_URL: *database-url
       SECRET_KEY: ${SECRET_KEY:?Définir SECRET_KEY dans .env.staging}
       FRONTEND_URL: ${FRONTEND_URL:?Définir FRONTEND_URL dans .env.staging}
       SMTP_HOST: ${SMTP_HOST:?Définir SMTP_HOST dans .env.staging}
@@ -60,8 +69,8 @@ services:
       ADMIN_GENDER: ${ADMIN_GENDER:-}
       COOKIE_SECURE: "true"
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     expose:
       - "8000"
     networks:
@@ -122,4 +131,4 @@ networks:
 
 volumes:
   emmaus_staging_postgres_data:
-    name: emmaus_staging_postgres_data
+    name: emmaus_staging_alembic_data

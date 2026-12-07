@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.domain.availability import DEFAULT_OPENING
 from app.domain.sites import DEFAULT_SITE, SITES
-from app.models import AdminUser, DayAvailability, SiteOpeningHours, Volunteer
+from app.models import AdminUser, SiteOpeningHours
 from app.security import hash_password
 
 logger = logging.getLogger(__name__)
@@ -39,56 +39,10 @@ def ensure_site_opening_hours(session: Session) -> None:
     session.commit()
 
 
-def backfill_sites(session: Session) -> None:
-    """Affecte le site historique par défaut aux données antérieures aux sites."""
-    session.execute(
-        update(Volunteer)
-        .where(Volunteer.default_site.is_(None))
-        .values(default_site=DEFAULT_SITE)
-    )
-    session.execute(
-        update(DayAvailability)
-        .where(DayAvailability.site.is_(None))
-        .values(site=DEFAULT_SITE)
-    )
-    session.execute(
-        update(AdminUser)
-        .where(AdminUser.last_site.is_(None))
-        .values(last_site=DEFAULT_SITE)
-    )
-    session.commit()
-
-
-def backfill_admin_roles(session: Session, settings: Settings) -> None:
-    """Garantit que le compte administrateur initial est administrateur principal."""
-    if settings.admin_email is None:
-        return
-    admin = session.scalar(
-        select(AdminUser).where(AdminUser.email == str(settings.admin_email).lower())
-    )
-    if admin is not None and admin.role != "super_admin":
-        admin.role = "super_admin"
-        session.commit()
-
-
 def ensure_first_admin(session: Session, settings: Settings) -> None:
     """Crée le premier administrateur uniquement si aucun compte n'existe."""
     admin_count = session.scalar(select(func.count()).select_from(AdminUser)) or 0
-    if admin_count > 0:
-        # Rattrapage pour les comptes créés avant l'ajout du genre : le compte
-        # initial renseigné dans .env reçoit son genre au démarrage, sans
-        # écraser une valeur déjà choisie dans l'interface.
-        if settings.admin_email is not None and settings.admin_gender is not None:
-            existing = session.scalar(
-                select(AdminUser).where(
-                    AdminUser.email == str(settings.admin_email).lower()
-                )
-            )
-            if existing is not None and existing.gender is None:
-                existing.gender = settings.admin_gender
-                session.commit()
-        return
-    if not settings.seed_admin:
+    if admin_count > 0 or not settings.seed_admin:
         return
     if settings.admin_email is None or settings.admin_password is None:
         logger.warning(

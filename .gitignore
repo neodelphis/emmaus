@@ -3,6 +3,8 @@
 .env.*
 !.env.example
 !.env.staging.example
+!.env.production.example
+/backups/
 
 # Python
 __pycache__/

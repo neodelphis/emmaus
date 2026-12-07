@@ -5,6 +5,7 @@ import secrets
 from datetime import date
 
 import pytest
+from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
@@ -32,10 +33,10 @@ os.environ.setdefault("ADMIN_EMAIL", "bootstrap@example.com")
 os.environ.setdefault("ADMIN_PASSWORD", secrets.token_urlsafe(18))
 
 from app.config import Settings  # noqa: E402
-from app.database import Base  # noqa: E402
 from app.deps import get_today  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import AdminUser  # noqa: E402
+from app.schema import migration_config  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from app.services.bootstrap import ensure_site_opening_hours  # noqa: E402
 from app.services.emails import EmailService  # noqa: E402
@@ -44,6 +45,7 @@ TABLES = (
     "password_reset_tokens",
     "day_availabilities",
     "availability_responses",
+    "meal_exclusions",
     "volunteers",
     "admin_users",
     "site_opening_hours",
@@ -66,8 +68,13 @@ def settings() -> Settings:
 @pytest.fixture(scope="session")
 def engine(settings: Settings):
     db_engine = create_engine(settings.database_url)
-    Base.metadata.drop_all(db_engine)
-    Base.metadata.create_all(db_engine)
+    with db_engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+        config = migration_config()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        command.check(config)
     yield db_engine
     db_engine.dispose()
 

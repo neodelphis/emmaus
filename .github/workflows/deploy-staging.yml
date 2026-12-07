@@ -61,7 +61,7 @@ jobs:
 
       - name: Vérifier le lint backend
         working-directory: backend
-        run: ruff check app tests scripts
+        run: ruff check app tests scripts migrations ../docker/production
 
       - name: Exécuter les tests backend
         working-directory: backend
@@ -204,7 +204,10 @@ jobs:
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
 
             docker compose --env-file .env.staging -f docker-compose.staging.yml pull
-            docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-build
+            if ! docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --no-build; then
+              docker compose --env-file .env.staging -f docker-compose.staging.yml logs --tail 100 migrate
+              exit 1
+            fi
 
             for container in emmaus-staging-api emmaus-staging-web; do
               attempt=0

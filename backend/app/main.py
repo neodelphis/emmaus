@@ -10,7 +10,6 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
-from app.database import Base
 from app.deps import get_db
 from app.domain.errors import DomainError
 from app.routers import (
@@ -21,12 +20,8 @@ from app.routers import (
     demo,
     public_volunteer,
 )
-from app.services.bootstrap import (
-    backfill_admin_roles,
-    backfill_sites,
-    ensure_first_admin,
-    ensure_site_opening_hours,
-)
+from app.schema import require_current_schema
+from app.services.bootstrap import ensure_first_admin
 from app.services.login_throttle import LoginThrottle
 
 logger = logging.getLogger(__name__)
@@ -42,95 +37,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.session_factory = sessionmaker(
             bind=engine, expire_on_commit=False, autoflush=False
         )
-        Base.metadata.create_all(engine)
-        # Migration légère V1 : create_all ne modifie pas une table existante.
-        with engine.begin() as connection:
-            connection.execute(
-                text(
-                    "ALTER TABLE availability_responses "
-                    "ADD COLUMN IF NOT EXISTS answered_dates DATE[]"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE admin_users "
-                    "ADD COLUMN IF NOT EXISTS gender VARCHAR(8)"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE volunteers "
-                    "ADD COLUMN IF NOT EXISTS gender VARCHAR(8)"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE admin_users "
-                    "ADD COLUMN IF NOT EXISTS last_site VARCHAR(16)"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE admin_users "
-                    "ADD COLUMN IF NOT EXISTS first_name VARCHAR(80)"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE admin_users "
-                    "ADD COLUMN IF NOT EXISTS last_name VARCHAR(80)"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE admin_users "
-                    "ADD COLUMN IF NOT EXISTS role VARCHAR(16) "
-                    "NOT NULL DEFAULT 'admin'"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE volunteers "
-                    "ADD COLUMN IF NOT EXISTS default_site VARCHAR(16)"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE day_availabilities "
-                    "ADD COLUMN IF NOT EXISTS site VARCHAR(16)"
-                )
-            )
-            # Deux demi-journées par jour : les lignes existantes deviennent le matin,
-            # l'ancienne unicité (jour seul) est remplacée par (jour, demi-journée).
-            connection.execute(
-                text(
-                    "ALTER TABLE day_availabilities "
-                    "ADD COLUMN IF NOT EXISTS half_day VARCHAR(16) "
-                    "NOT NULL DEFAULT 'matin'"
-                )
-            )
-            connection.execute(
-                text(
-                    "ALTER TABLE day_availabilities "
-                    "DROP CONSTRAINT IF EXISTS uq_day_response_date"
-                )
-            )
-            connection.execute(
-                text(
-                    "DO $$ BEGIN "
-                    "ALTER TABLE day_availabilities ADD CONSTRAINT uq_day_response_half "
-                    "UNIQUE (response_id, day_date, half_day); "
-                    "EXCEPTION WHEN duplicate_table THEN NULL; "
-                    "WHEN duplicate_object THEN NULL; END $$"
-                )
-            )
-        with app.state.session_factory() as session:
-            ensure_site_opening_hours(session)
-            backfill_sites(session)
-            backfill_admin_roles(session, app_settings)
-            ensure_first_admin(session, app_settings)
-        logger.info("API Emmaüs prête.")
         try:
+            with engine.connect() as connection:
+                require_current_schema(connection)
+            if app_settings.seed_admin:
+                with app.state.session_factory() as session:
+                    ensure_first_admin(session, app_settings)
+            logger.info("API Emmaüs prête.")
             yield
         finally:
             engine.dispose()

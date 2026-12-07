@@ -45,7 +45,7 @@ jobs:
 
       - name: Vérifier le lint backend
         working-directory: backend
-        run: ruff check app tests scripts
+        run: ruff check app tests scripts migrations ../docker/production
 
       - name: Exécuter les tests backend
         working-directory: backend
