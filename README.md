@@ -383,10 +383,10 @@ puis les déploie sur le serveur par SSH.
 
 La procédure complète (DNS, secrets GitHub, clé SSH, `.env.staging`, courriels
 OVH et rollback) est décrite dans
-[`docs/DEPLOYMENT_STAGING.md`](docs/DEPLOYMENT_STAGING.md).
+[`docs/deployment_staging.md`](docs/deployment_staging.md).
 
 ## Préparation de la production
 
-Le [guide de préparation de production](docs/DEPLOYMENT_PRODUCTION.md) décrit le
-Compose, la génération des secrets et les sept sauvegardes locales. Le lancement
-de la production et le workflow de release restent des étapes distinctes.
+Le [guide de préparation de production](docs/deployment_production.md) décrit le
+Compose, la configuration des secrets, les sept sauvegardes locales et le
+déploiement manuel d’une version validée sur le staging.

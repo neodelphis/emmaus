@@ -38,7 +38,7 @@ Traefik (proxy-net)
 | `.github/workflows/deploy-staging.yml` | Tests, build GHCR, déploiement SSH et vérification HTTPS |
 | `docker-compose.staging.yml` | Services staging, réseau Traefik et labels |
 | `.env.staging.example` | Modèle des variables de l’environnement staging |
-| `docs/DEPLOYMENT_STAGING.md` | Ce guide |
+| `docs/deployment_staging.md` | Ce guide |
 
 Le fichier réel `.env.staging` reste **uniquement sur le serveur**. Il n’est ni
 versionné ni copié par la CI.
