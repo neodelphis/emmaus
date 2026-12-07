@@ -24,8 +24,8 @@ from app.schemas import (
     AdminOut,
     CreateAdminIn,
     ForgotPasswordIn,
+    ForgotPasswordOut,
     LoginIn,
-    MessageOut,
     ResetPasswordIn,
     UpdateLastSiteIn,
     UpdateMeIn,
@@ -158,21 +158,27 @@ def update_me(
     return AdminOut.model_validate(admin)
 
 
-@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED, response_model=MessageOut)
+@router.post(
+    "/forgot-password", status_code=status.HTTP_202_ACCEPTED, response_model=ForgotPasswordOut
+)
 def forgot_password(
     payload: ForgotPasswordIn,
     session: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     email_service: EmailService = Depends(get_email_service),
-) -> Response:
+) -> ForgotPasswordOut | Response:
     admin = session.scalar(
         select(AdminUser).where(AdminUser.email == str(payload.email).lower())
     )
-    generic = MessageOut(
+    generic = ForgotPasswordOut(
         message=(
             "Si un compte existe pour cette adresse, "
             "un courriel de réinitialisation a été envoyé."
-        )
+        ),
+        show_mailhog=(
+            settings.app_env.strip().lower() == "local"
+            and settings.smtp_host.strip().lower() == "mailhog"
+        ),
     )
     if admin is None:
         return generic
@@ -192,7 +198,7 @@ def forgot_password(
     # compte existe (un SMTP lent ou injoignable ne devient visible qu'ici).
     return JSONResponse(
         status_code=status.HTTP_202_ACCEPTED,
-        content={"message": generic.message},
+        content=generic.model_dump(),
         background=BackgroundTask(
             _send_password_reset_in_background,
             email_service,

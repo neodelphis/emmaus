@@ -75,6 +75,24 @@ const test = base.extend<{ scenario: Scenario }>({
   },
 })
 
+base('la confirmation de réinitialisation affiche MailHog seulement si l’API l’indique', async ({ page }) => {
+  const mailhogHint = page.getByText('En développement local, consultez MailHog pour lire le message.')
+
+  await page.goto('/admin/mot-de-passe-oublie')
+  await page.getByLabel('Adresse courriel').fill('compte-inexistant@example.com')
+  await page.getByRole('button', { name: 'Envoyer le lien' }).click()
+  await expect(page.getByRole('heading', { name: 'Demande envoyée' })).toBeVisible()
+  await expect(mailhogHint).toHaveCount(0)
+
+  await page.route('**/api/admin/auth/forgot-password', (route) =>
+    route.fulfill({ status: 202, json: { show_mailhog: true } }),
+  )
+  await page.reload()
+  await page.getByLabel('Adresse courriel').fill('compte-inexistant@example.com')
+  await page.getByRole('button', { name: 'Envoyer le lien' }).click()
+  await expect(mailhogHint).toBeVisible()
+})
+
 async function readAccess(page: Page, navigate: () => Promise<unknown>): Promise<VolunteerAccess> {
   const [response] = await Promise.all([
     page.waitForResponse((response) =>
