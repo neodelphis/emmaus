@@ -277,8 +277,8 @@ Les images publiées portent deux tags : `staging`, mobile à chaque déploiemen
 ancien manifeste, et `docker compose pull` y échoue hors workflow (`error from registry:
 denied`) car le serveur n’est pas connecté à GHCR en dehors de la CI.
 
-Symptôme typique : un fichier pourtant présent dans le dépôt manque dans le conteneur
-(`python: can't open file '/app/scripts/seed_demo.py'`).
+Si l’image est trop ancienne, le fichier `/app/scripts/seed_demo.py` peut manquer
+et Python affiche `No module named scripts.seed_demo`.
 
 Comparer le conteneur au tag immuable du dernier déploiement :
 
@@ -315,10 +315,13 @@ Le script `scripts/seed_demo.py` est embarqué dans l’image de l’API (dossie
 copié par `backend/Dockerfile`) et refuse de s’exécuter si `APP_ENV=production`.
 
 ```sh
-ssh staging
-cd ~/emmaus
-docker exec emmaus-staging-api python scripts/seed_demo.py
+ssh staging 'docker exec -w /app emmaus-staging-api python -m scripts.seed_demo'
 ```
+
+L’exécution en module depuis `/app` permet à Python de charger le code et son
+fichier `alembic.ini` au même endroit. Une exécution directe par chemin peut charger
+le paquet installé ailleurs dans l’image et donner l’erreur
+`No 'script_location' key found in configuration`.
 
 Il remplace les bénévoles en `@demo.emmaus.fr`, réinitialise les deux comptes de
 démonstration et affiche les liens personnels. La commande ne fonctionne que sur une image

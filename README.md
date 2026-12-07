@@ -170,7 +170,7 @@ Le jeu de démonstration se charge une fois les migrations appliquées.
 Pour peupler la base avec des bénévoles fictifs et afficher leurs liens personnels :
 
 ```bash
-docker compose exec api python scripts/seed_demo.py
+docker compose exec -w /app api python -m scripts.seed_demo
 ```
 
 Le script remplace les bénévoles dont l'adresse se termine par `@demo.emmaus.fr`,
