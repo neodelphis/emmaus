@@ -64,6 +64,22 @@ def test_current_period_days_and_closing(client, volunteer) -> None:
     assert all(day["suggestion"] is None for day in current["days"])
 
 
+def test_admin_planning_opens_on_the_current_civil_week_on_monday(client, admin) -> None:
+    set_today(client, date(2026, 12, 7))
+    response = client.get("/api/admin/week")
+    assert response.status_code == 200
+    week = response.json()
+    assert week["period_start"] == "2026-12-08"
+    assert week["period_end"] == "2026-12-12"
+    assert [option["start"] for option in week["options"] if option["is_current"]] == [
+        "2026-12-08"
+    ]
+
+    previous_week = client.get("/api/admin/week?period_start=2026-12-01")
+    assert previous_week.status_code == 200
+    assert previous_week.json()["period_start"] == "2026-12-01"
+
+
 def test_save_partial_period_and_admin_distinction(client, volunteer) -> None:
     headers = volunteer_headers(volunteer["token"])
     response = client.put(

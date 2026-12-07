@@ -46,7 +46,7 @@ export function SitePresencePicker({
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
-          className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-brand-200 px-1.5 py-2 text-base font-semibold leading-tight text-brand-800 transition hover:bg-brand-50 aria-expanded:bg-brand-50"
+          className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-sky-600 bg-white px-1.5 py-2 text-base font-semibold leading-tight text-sky-800 transition hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700 aria-expanded:bg-sky-50"
           onClick={() => setOpen(!open)}
         >
           <Users className="h-4 w-4 shrink-0" aria-hidden />
@@ -57,19 +57,19 @@ export function SitePresencePicker({
         id={panelId}
         aria-labelledby={`${panelId}-title`}
         hidden={!open}
-        className="mt-3 rounded-xl border border-brand-200 bg-brand-50 px-3 pb-3 pt-1"
+        className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-3 pb-3 pt-1"
       >
         {open && (
           <>
             <div className="flex items-center justify-between gap-2">
-              <p id={`${panelId}-title`} className="text-base font-semibold text-brand-900">
+              <p id={`${panelId}-title`} className="text-base font-semibold text-sky-900">
                 Présences déclarées {site === 'les-essarts' ? 'aux Essarts' : 'à Vairé'}
               </p>
               <button
                 type="button"
                 aria-label="Fermer les présences"
                 onClick={close}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-brand-800 hover:bg-brand-100"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sky-800 hover:bg-sky-100"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -117,7 +117,7 @@ function PresenceNames({ token, date, site }: Pick<SitePresencePickerProps, 'tok
         ['Après-midi', result.apres_midi],
       ] as const).map(([label, names]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-sm font-semibold text-brand-800">{label}</dt>
+          <dt className="text-sm font-semibold text-sky-800">{label}</dt>
           <dd className="break-words text-base text-stone-800">
             {names.length
               ? [...names].sort((a, b) => a.localeCompare(b, 'fr')).join(', ')

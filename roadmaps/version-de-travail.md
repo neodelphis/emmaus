@@ -142,6 +142,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 22. **Planning par demi-journées.** La vue Liste présente deux listes par jour,
     **Matin** et **Après-midi**, séparées par le bloc repas avec les horaires de la pause.
     Les présences affichent les horaires réellement enregistrés pour chaque demi-journée.
+   Les présences ont un fond vert dans les vues Liste et Planning, quelle que soit
+   leur durée. À l'ouverture du planning, la semaine civile en cours est sélectionnée :
+   dès le lundi, le premier jour affiché est le mardi qui suit.
     L’en-tête affiche la date et le nombre de bénévoles disponibles. Sur mobile,
     un sélecteur de jour affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Les sélecteurs affichent le jour de la semaine abrégé
@@ -247,14 +250,16 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     Les bandes qui se chevauchent sont réparties en colonnes ajustées à la largeur du
     graphique. Quand l'espace se réduit, les initiales passent sur deux lignes puis
     sont masquées. L’onglet Liste permet de consulter les noms. Une journée complète
-    affiche les deux demi-journées enregistrées, avec les initiales sur la première bande.
+    affiche les deux demi-journées enregistrées dans la même colonne, avec les
+    initiales sur les deux bandes lorsque leur largeur le permet.
     L’infobulle est rendue dans un
     portail, au-dessus du tracé et hors
     de la zone qui défile horizontalement, et se replace pour rester entièrement visible :
     au-dessus de la bande quand celle-ci touche le bas de la fenêtre, décalée à gauche
     quand elle touche le bord droit. Elle est aussi accessible au clavier (bandes
     focalisables). Le repas n'est plus une ligne par personne : il devient un **bloc
-    unique** à la hauteur de la pause configurée indiquant le nombre de personnes inscrites ; le
+    unique** à la hauteur de la pause configurée, aligné sur les bords des bandes de
+    présence et indiquant le nombre de personnes inscrites ; le
     retrait d'un bénévole du repas reste possible par l'infobulle de sa bande. Ce second
     affichage évoluera encore.
 
@@ -290,12 +295,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     la valeur proposée** change d'apparence : fond jaune clair (`amber-100`) et liseré jaune
     plus foncé (`amber-500`) autour. Par exemple, une proposition du samedi après-midi ne
     colore que le bouton **Après-midi** ; les autres boutons gardent leur style habituel, et
-    le cadre du jour n'est pas teinté. Quand la valeur proposée est sélectionnée, l'ambre
-    remplace la bordure du choix (vert pour une journée entière, bleu pour une
-    demi-journée) et l'icône prend la teinte ambre. Ce marquage disparaît **dès que le
+    le cadre du jour n'est pas teinté. Ce marquage disparaît **dès que le
     bénévole agit sur le jour** : au premier clic, y compris sur « Valider », le
-    bouton reprend la couleur de son type (vert pour une journée entière,
-    bleu pour une demi-journée) et le bandeau se retire ; les autres jours proposés
+    bouton et ses horaires prennent le même fond vert clair, et le bandeau se retire.
+    Les autres jours proposés
     gardent le leur jusqu'à leur propre décision. Après l'enregistrement, plus aucun
     jour n'est démarqué : la période s'affiche comme une réponse, avec le badge
     « Réponse enregistrée », et la référence de comparaison est rechargée pour que le
@@ -312,7 +315,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     ayant enregistré une présence, par site et par demi-journée. Les propositions et les
     brouillons restent personnels. La liste ne contient ni nom de famille, ni horaire
     individuel, ni identifiant. Deux bénévoles portant le même prénom apparaissent
-    chacun dans la liste.
+    chacun dans la liste. Le bouton **Présences** porte un liseré bleu et ouvre
+    un panneau sur fond bleu clair.
 
 42. **Semaine en liste dans l’espace bénévole.** Sous le chapeau, chaque jour
     modifiable affiche sa date et l’état de la réponse. Tous les jours sont ouverts

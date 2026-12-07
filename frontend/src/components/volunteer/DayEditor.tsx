@@ -26,6 +26,9 @@ export interface DayDraft {
   second?: DraftDay
 }
 
+const availabilityBackground = 'bg-brand-50'
+const selectedChoiceClass = `border-brand-600 ${availabilityBackground} text-brand-800 ring-1 ring-inset ring-brand-600/20`
+
 function draftAtSite(
   draft: DraftDay,
   site: SiteCode,
@@ -63,12 +66,14 @@ function SlotHours({
   range,
   endRange = range,
   showTitle = true,
+  suggested = false,
   onChange,
 }: {
   draft: DraftDay
   range: HourRange
   endRange?: HourRange
   showTitle?: boolean
+  suggested?: boolean
   onChange: (times: HourRange) => void
 }) {
   const errorId = useId()
@@ -84,7 +89,11 @@ function SlotHours({
         : null
 
   return (
-    <>
+    <div
+      role="group"
+      aria-label={showTitle ? 'Horaires' : 'Horaires du second créneau'}
+      className={cn('rounded-xl px-2 py-2 sm:px-3', !suggested && availabilityBackground)}
+    >
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2 text-sm font-medium text-stone-600 sm:gap-x-3">
         {showTitle && <p>Horaires</p>}
         {([
@@ -116,7 +125,7 @@ function SlotHours({
         ))}
       </div>
       {error && <p id={errorId} className="mt-1.5 text-sm text-red-700">{error}</p>}
-    </>
+    </div>
   )
 }
 
@@ -257,8 +266,8 @@ export function DayEditor({
                 },
               ].map((option) => {
                 const Icon = option.icon
-                const selected = halfDay === option.period
-                const halfProposed = suggested && (selected || otherHalfDay === option.period)
+                const selected = halfDay === option.period || otherHalfDay === option.period
+                const halfProposed = suggested && selected
                 const range = halfDayRange(option.period, opening)
                 return (
                   <button
@@ -276,7 +285,7 @@ export function DayEditor({
                       halfProposed
                         ? 'border-amber-500 bg-amber-100 text-amber-900'
                         : selected
-                          ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-600/20'
+                          ? selectedChoiceClass
                           : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50',
                     )}
                   >
@@ -286,7 +295,7 @@ export function DayEditor({
                         halfProposed
                           ? 'text-amber-700'
                           : selected
-                            ? 'text-sky-700'
+                            ? 'text-brand-700'
                             : 'text-stone-400',
                       )}
                       aria-hidden
@@ -308,7 +317,7 @@ export function DayEditor({
                   proposedAllDay
                     ? 'border-amber-500 bg-amber-100 text-amber-900'
                     : isFullDay
-                      ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/20'
+                      ? selectedChoiceClass
                       : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50',
                 )}
               >
@@ -382,6 +391,7 @@ export function DayEditor({
                   draft={current}
                   range={halfDay ? halfDayRange(halfDay, opening) : morning}
                   endRange={isFullDay ? afternoon : undefined}
+                  suggested={suggested}
                   onChange={(times) => applyMain(halfDay
                     ? { kind: 'slot', ...times, site: current.site, halfDay }
                     : {
@@ -423,6 +433,7 @@ export function DayEditor({
                 day={day}
                 dayDraft={dayDraft}
                 sites={sites}
+                suggested={suggested}
                 onChange={onChange}
               />
             )}
@@ -446,6 +457,7 @@ function SecondHalfDay({
   day,
   dayDraft,
   sites,
+  suggested,
   onChange,
 }: {
   token: string
@@ -453,6 +465,7 @@ function SecondHalfDay({
   day: DayView
   dayDraft: DayDraft
   sites: SiteWithHours[]
+  suggested: boolean
   onChange: (draft: DayDraft) => void
 }) {
   const mainHalf = dayDraft.main.halfDay
@@ -491,7 +504,7 @@ function SecondHalfDay({
   return (
     <div className="mt-3 border-t border-dashed border-stone-200 pt-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-base font-semibold text-sky-900">
+        <p className="text-base font-semibold text-brand-800">
           Aussi disponible {secondHalf === 'morning' ? 'le matin' : 'l’après-midi'}
         </p>
         <button
@@ -509,6 +522,7 @@ function SecondHalfDay({
           draft={second}
           range={rangeAt(second.site)}
           showTitle={false}
+          suggested={suggested}
           onChange={(times) => updateSecond({ kind: 'slot', ...times, site: second.site, halfDay: secondHalf })}
         />
       </div>

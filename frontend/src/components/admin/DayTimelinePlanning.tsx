@@ -12,9 +12,8 @@ import { PlanningDayHeader } from './PlanningDayHeader'
 const HOUR_HEIGHT = 56
 const MAX_LANE_WIDTH = 38
 const MAX_BAND_GAP = 4
-const MEAL_COLUMN_GAP = 4
 const COMPACT_MEAL_WIDTH = 56
-const MEAL_WIDTH = 176
+const FULL_MEAL_LABEL_WIDTH = 176
 /** Marge minimale entre l'infobulle et le bord de la fenêtre. */
 const VIEWPORT_MARGIN = 8
 /** Recouvrement entre l'infobulle et sa bande, pour pouvoir l'atteindre au curseur. */
@@ -30,7 +29,6 @@ export interface TimelineEntry {
   end: string
   mealEligible: boolean
   mealExcluded: boolean
-  continuation: boolean
 }
 
 export interface TimelineDay {
@@ -52,29 +50,34 @@ interface Segment {
   height: number
 }
 
-type Lane = number[]
-
 /**
- * Empile les bandes qui se chevauchent dans des colonnes successives.
- * Un bénévole n'a au plus qu'un créneau par demi-journée, mais plusieurs
- * bénévoles peuvent se chevaucher : on minimise le nombre de colonnes.
+ * Place les deux demi-journées d'un bénévole dans la même colonne.
+ * Les espaces entre ses créneaux restent disponibles pour d'autres présences.
  */
 function assignLanes(placed: Segment[]): Segment[][] {
-  const lanes: Lane[] = []
-  const result: Segment[][] = []
+  const byVolunteer = new Map<string, Segment[]>()
   for (const item of placed) {
-    let lane = 0
-    while (lane < lanes.length && lanes[lane].some((end) => end > item.start)) {
-      lane += 1
-    }
-    if (lane === lanes.length) {
-      lanes.push([])
-      result.push([])
-    }
-    lanes[lane].push(item.end)
-    result[lane].push(item)
+    const segments = byVolunteer.get(item.entry.id) ?? []
+    segments.push(item)
+    byVolunteer.set(item.entry.id, segments)
   }
-  return result
+  const groups = [...byVolunteer.values()].flatMap((segments) => {
+    const [first, second] = segments
+    // Deux anciens créneaux qui se chevauchent doivent rester visibles séparément.
+    return second && first.end > second.start ? [[first], [second]] : [segments]
+  })
+
+  const lanes: Segment[][] = []
+  for (const group of groups) {
+    const lane = lanes.find((column) =>
+      group.every((segment) => column.every(
+        (other) => segment.end <= other.start || other.end <= segment.start,
+      )),
+    )
+    if (lane) lane.push(...group)
+    else lanes.push([...group])
+  }
+  return lanes
 }
 
 function buildSegments(day: TimelineDay, scale: Scale): Segment[] {
@@ -234,7 +237,7 @@ function Band({
   const entry = item.entry
   const active = entry.isActive
   const compact = item.height < 34
-  const initials = entry.continuation || label === 'hidden' ? '' : initialsOf(entry.name)
+  const initials = label === 'hidden' ? '' : initialsOf(entry.name)
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
   const anchorRef = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -298,10 +301,7 @@ function Band({
         className={cn(
           'h-full w-full overflow-hidden transition',
           label === 'hidden' ? 'rounded-sm' : 'rounded-md border px-0.5 shadow-sm',
-          active && entry.mealEligible && (label === 'hidden'
-            ? 'bg-brand-500/80' : 'border-brand-200 bg-brand-100/80'),
-          active && !entry.mealEligible && (label === 'hidden'
-            ? 'bg-sky-500/80' : 'border-sky-200 bg-sky-100/80'),
+          active && (label === 'hidden' ? 'bg-brand-500/80' : 'border-brand-200 bg-brand-50'),
           !active && (label === 'hidden'
             ? 'bg-stone-400' : 'border-dashed border-stone-300 bg-stone-50 opacity-70'),
           'group-hover:ring-2 group-hover:ring-stone-900/30 group-focus-visible:ring-2 group-focus-visible:ring-brand-600',
@@ -315,8 +315,7 @@ function Band({
               'text-center font-bold tracking-tight',
               label === 'stacked' ? 'flex flex-col text-[9px] leading-none' : 'text-[10px] leading-tight',
               compact ? 'pt-0.5' : 'pt-1',
-              active && entry.mealEligible && 'text-brand-800',
-              active && !entry.mealEligible && 'text-sky-900',
+              active && 'text-brand-800',
               !active && 'text-stone-500',
             )}
           >
@@ -345,6 +344,7 @@ function MealBlock({
   entries,
   scale,
   meal,
+  gap,
   compact,
   onRemoveMeal,
 }: {
@@ -352,6 +352,7 @@ function MealBlock({
   entries: TimelineEntry[]
   scale: Scale
   meal: { start: number; end: number }
+  gap: number
   compact: boolean
   onRemoveMeal?: MealAction
 }) {
@@ -371,11 +372,9 @@ function MealBlock({
       : `repas : ${included.length} personnes`
 
   return (
-    // Le bloc ne prend que la largeur de son texte : étiré sur toute la largeur du
-    // graphique, il donnait l'impression de remplir la journée.
     <div
-      className="absolute left-0 z-20 max-w-full"
-      style={{ top, height }}
+      className="absolute"
+      style={{ top, height, insetInline: gap / 2 }}
       title={
         included.length === 0
           ? `repas ${mealLabelHours} — personne`
@@ -392,19 +391,19 @@ function MealBlock({
     >
       <div
         className={cn(
-          'inline-flex h-full max-w-full items-center rounded-md border border-amber-200 bg-amber-50/95 shadow-sm',
-          compact ? 'flex-col justify-center gap-0.5 px-1' : 'gap-1.5 px-2 py-1',
+          'flex h-full w-full items-center rounded-md border border-amber-200 bg-amber-50/95 shadow-sm',
+          compact ? 'justify-center gap-0.5 px-0.5' : 'gap-1.5 px-2',
         )}
       >
         {!compact && <UtensilsCrossed className="h-3 w-3 shrink-0 text-amber-700" aria-hidden />}
-        <span className={cn('text-sm font-semibold leading-tight text-amber-900', compact ? 'text-center' : 'truncate')}>
-          {compact ? <>repas <span className="block text-xs tabular-nums">{included.length}</span></> : mealLabel}
+        <span className={cn('truncate font-semibold leading-tight text-amber-900', compact ? 'text-[10px] tabular-nums' : 'text-sm')}>
+          {compact ? `repas ${included.length}` : mealLabel}
         </span>
         {single?.mealExcluded === false && onRemoveMeal && (
           <button
             type="button"
             onClick={() => onRemoveMeal(single, date)}
-            className="rounded p-0.5 text-amber-700/70 transition hover:bg-amber-100 hover:text-amber-900"
+            className="shrink-0 rounded p-0.5 text-amber-700/70 transition hover:bg-amber-100 hover:text-amber-900"
             aria-label={`Retirer ${single.name} du repas`}
             title={`Retirer ${single.name} du repas`}
           >
@@ -440,11 +439,10 @@ function DayTimeline({
 
   const pause = middayBreak(day.opening)
   const meal = pause ? { start: minutesOf(pause.start), end: minutesOf(pause.end) } : null
-  const compactMeal = chartWidth !== undefined && chartWidth < 440
-  const mealWidth = meal ? (compactMeal ? COMPACT_MEAL_WIDTH : MEAL_WIDTH) : 0
-  const availableWidth = (chartWidth ?? Infinity) - (meal ? mealWidth + MEAL_COLUMN_GAP : 0)
   const laneCount = Math.max(lanes.length, 1)
-  const laneWidth = Math.min(MAX_LANE_WIDTH, Math.max(0, availableWidth) / laneCount)
+  const gridWidth = Math.max(laneCount * MAX_LANE_WIDTH, meal ? COMPACT_MEAL_WIDTH + MAX_BAND_GAP : 0)
+  const actualGridWidth = Math.min(chartWidth ?? gridWidth, gridWidth)
+  const laneWidth = actualGridWidth / laneCount
   const bandGap = Math.min(MAX_BAND_GAP, laneWidth / 4)
   const label = laneWidth >= 28 ? 'inline' : laneWidth >= 14 ? 'stacked' : 'hidden'
 
@@ -461,7 +459,7 @@ function DayTimeline({
       <div className="flex gap-1 px-2 py-3 sm:px-3">
         <TimeAxis scale={scale} />
 
-        <div ref={chartRef} className="relative flex min-w-0 flex-1" style={{ height, gap: MEAL_COLUMN_GAP }}>
+        <div ref={chartRef} className="relative min-w-0 flex-1" style={{ height }}>
           {/* Grille horaire */}
           {Array.from({ length: hours + 1 }, (_, index) => (
             <div
@@ -472,24 +470,24 @@ function DayTimeline({
             />
           ))}
 
-          {meal && (
-            <div
-              className="pointer-events-none absolute inset-x-0 border-y border-dashed border-stone-300 bg-stone-100/70"
-              style={{
-                top: ((meal.start - scale.open) / 60) * HOUR_HEIGHT,
-                height: ((meal.end - meal.start) / 60) * HOUR_HEIGHT,
-              }}
-              aria-hidden
-            />
-          )}
-
           <div
-            className="grid min-w-0"
+            className="relative grid h-full max-w-full"
             style={{
-              flexBasis: laneCount * MAX_LANE_WIDTH,
+              width: gridWidth,
               gridTemplateColumns: `repeat(${laneCount}, minmax(0, 1fr))`,
             }}
           >
+            {meal && (
+              <MealBlock
+                date={day.date}
+                entries={day.entries}
+                scale={scale}
+                meal={meal}
+                gap={bandGap}
+                compact={actualGridWidth - bandGap < FULL_MEAL_LABEL_WIDTH}
+                onRemoveMeal={onRemoveMeal}
+              />
+            )}
             {lanes.map((lane, laneIndex) => (
               <div key={laneIndex} className="relative">
                 {lane.map((segment) => (
@@ -505,18 +503,6 @@ function DayTimeline({
               </div>
             ))}
           </div>
-          {meal && (
-            <div className="relative shrink-0" style={{ width: mealWidth }}>
-              <MealBlock
-                date={day.date}
-                entries={day.entries}
-                scale={scale}
-                meal={meal}
-                compact={compactMeal}
-                onRemoveMeal={onRemoveMeal}
-              />
-            </div>
-          )}
         </div>
       </div>
     </article>

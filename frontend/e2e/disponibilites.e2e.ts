@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { initialsOf } from '../src/lib/names'
 import {
   addDays,
   formatDayDate,
@@ -9,7 +10,7 @@ import {
   parseIsoDate,
   WEEKDAYS,
 } from '../src/lib/dates'
-import type { OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
+import type { AdminUser, OpeningHours, SiteCode, VolunteerAccess, WeekView } from '../src/types'
 
 interface Scenario {
   admin: Page
@@ -160,6 +161,19 @@ interface ExpectedPresence {
   bands: string[]
 }
 
+async function expectMealAligned(chart: Locator, bands: Locator) {
+  const meal = chart.getByTitle(/^repas \d{2}:\d{2} – \d{2}:\d{2}/)
+  await expect(meal).toBeVisible()
+  const edges = await bands.evaluateAll((elements) => elements.map((element) => {
+    const { left, right } = element.getBoundingClientRect()
+    return { left, right }
+  }))
+  const block = await meal.boundingBox()
+  if (!block || edges.length === 0) throw new Error('Repas ou bandes de présence invisibles.')
+  expect(block.x).toBeCloseTo(Math.min(...edges.map(({ left }) => left)), 0)
+  expect(block.x + block.width).toBeCloseTo(Math.max(...edges.map(({ right }) => right)), 0)
+}
+
 async function checkPlanning(
   { admin, date, name, periodStart }: Scenario,
   site: SiteCode,
@@ -184,6 +198,7 @@ async function checkPlanning(
     has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
   })
   await expect(list).toBeVisible()
+  await expect(admin.getByText('Indisponible (non affiché)', { exact: true })).toHaveCount(0)
   for (const [label, hours] of [
     ['matin', presence.morning],
     ['après-midi', presence.afternoon],
@@ -192,6 +207,8 @@ async function checkPlanning(
     const entry = half.getByText(name, { exact: true })
     if (hours) {
       await expect(entry).toBeVisible()
+      await expect(entry.locator('xpath=ancestor::div[@title][1]'))
+        .toHaveCSS('background-color', 'rgb(236, 253, 245)')
       await expect(entry.locator('..').getByText(hours, { exact: true })).toBeVisible()
     } else {
       await expect(entry).toHaveCount(0)
@@ -205,8 +222,27 @@ async function checkPlanning(
   await expect(timeline).toBeVisible()
   await expect(timeline.getByLabel(new RegExp(`^${name}, `))).toHaveCount(presence.bands.length)
   for (const hours of presence.bands) {
-    await expect(timeline.getByLabel(`${name}, ${hours}`, { exact: true })).toBeVisible()
+    const band = timeline.getByLabel(`${name}, ${hours}`, { exact: true })
+    await expect(band).toBeVisible()
+    await expect(band).toHaveCSS('background-color', 'rgb(236, 253, 245)')
   }
+  if (presence.bands.length > 0) {
+    await expectMealAligned(timeline, timeline.getByLabel(/, \d{2}:\d{2} – \d{2}:\d{2}$/))
+  }
+  return timeline
+}
+
+async function expectFullDayBandsAligned(chart: Locator, name: string, morning: string, afternoon: string) {
+  const first = chart.getByLabel(`${name}, ${morning}`, { exact: true })
+  const second = chart.getByLabel(`${name}, ${afternoon}`, { exact: true })
+  await expect(first.locator('p')).toHaveText(initialsOf(name))
+  await expect(second.locator('p')).toHaveText(initialsOf(name))
+  const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()])
+  if (!firstBox || !secondBox) throw new Error('Bandes de la journée complète invisibles.')
+  expect(secondBox.x).toBeCloseTo(firstBox.x, 0)
+  expect(secondBox.width).toBeCloseTo(firstBox.width, 0)
+  expect(secondBox.y).toBeGreaterThan(firstBox.y + firstBox.height)
+  return firstBox
 }
 
 for (const [choice, hours] of [['Matin', '08:00 – 12:15'], ['Après-midi', '14:00 – 18:00']]) {
@@ -221,6 +257,27 @@ for (const [choice, hours] of [['Matin', '08:00 – 12:15'], ['Après-midi', '14
     await checkPlanning(scenario, 'les-essarts', { [half]: hours, bands: [hours] })
   })
 }
+
+test('les choix de disponibilité et leurs horaires partagent le même fond vert', async ({
+  scenario: { day },
+}) => {
+  const green = 'rgb(236, 253, 245)'
+  const hours = day.getByRole('group', { name: 'Horaires', exact: true })
+  for (const label of ['Matin', 'Après-midi']) {
+    const choice = day.getByRole('button', { name: label, exact: true })
+    await choice.click()
+    await expect(choice).toHaveCSS('background-color', green)
+    await expect(hours).toHaveCSS('background-color', green)
+  }
+  await day.getByRole('button', { name: 'Ajouter aussi le matin' }).click()
+  await expect(day.getByRole('group', { name: 'Horaires du second créneau' }))
+    .toHaveCSS('background-color', green)
+
+  const fullDay = day.locator('label').filter({ hasText: 'Toute la journée' })
+  await fullDay.click()
+  await expect(fullDay).toHaveCSS('background-color', green)
+  await expect(hours).toHaveCSS('background-color', green)
+})
 
 async function verifyFullDay(scenario: Scenario) {
   const { day, date } = scenario
@@ -243,11 +300,12 @@ async function verifyFullDay(scenario: Scenario) {
     apres_midi: { ...half, start: '14:00', end: '18:00' },
   })
 
-  await checkPlanning(scenario, 'les-essarts', {
+  const chart = await checkPlanning(scenario, 'les-essarts', {
     morning: '08:00 – 12:15',
     afternoon: '14:00 – 18:00',
     bands: ['08:00 – 12:15', '14:00 – 18:00'],
   })
+  await expectFullDayBandsAligned(chart, scenario.name, '08:00 – 12:15', '14:00 – 18:00')
 }
 
 test('une journée complète est enregistrée et affichée dans les deux demi-journées', async ({
@@ -259,7 +317,7 @@ test('une journée complète est enregistrée et affichée dans les deux demi-jo
 test('une journée complète garde ses heures d’arrivée et de départ personnalisées', async ({
   scenario,
 }) => {
-  const { admin, day, date, name, periodStart } = scenario
+  const { admin, volunteer, day, date, name, periodStart } = scenario
   await day.getByText('Toute la journée', { exact: true }).click()
   const arrival = day.getByRole('combobox', { name: 'de', exact: true })
   const departure = day.getByRole('combobox', { name: 'à', exact: true })
@@ -280,11 +338,26 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
     apres_midi: { kind: 'slot', start: '14:00', end: '16:30', site: 'les-essarts' },
   })
 
-  await checkPlanning(scenario, 'les-essarts', {
+  const coworker = await admin.request.post('/api/admin/volunteers', {
+    data: { first_name: 'Alix', last_name: 'Matin E2E', default_site: 'les-essarts' },
+  })
+  expect(coworker.status()).toBe(201)
+  const { link } = await coworker.json() as { link: string }
+  const saved = await volunteer.request.put(`/api/volunteer/periods/${periodStart}`, {
+    headers: { 'X-Volunteer-Token': new URL(link).hash.slice(1) },
+    data: { days: [{ date, matin: { kind: 'all_day', site: 'les-essarts' } }] },
+  })
+  expect(saved.ok()).toBe(true)
+
+  const chart = await checkPlanning(scenario, 'les-essarts', {
     morning: '09:30 – 12:15',
     afternoon: '14:00 – 16:30',
     bands: ['09:30 – 12:15', '14:00 – 16:30'],
   })
+  const fullDayBand = await expectFullDayBandsAligned(chart, name, '09:30 – 12:15', '14:00 – 16:30')
+  const coworkerBand = await chart.getByLabel('Alix Matin E2E, 08:00 – 12:15', { exact: true }).boundingBox()
+  if (!coworkerBand) throw new Error('Bande de la présence du matin invisible.')
+  expect(coworkerBand.x + coworkerBand.width).toBeLessThanOrEqual(fullDayBand.x)
   await admin.getByRole('tab', { name: 'Liste' }).click()
   await expect(admin.getByRole('button', { name: `Retirer ${name} du repas` })).toBeVisible()
   const meal = admin.locator('section:visible').filter({ has: admin.getByText('repas', { exact: true }) })
@@ -296,21 +369,49 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
 test.describe('sur mobile', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+  test('le bandeau affiche le nom du compte sans son adresse courriel', async ({ scenario: { admin } }) => {
+    const profileUrl = '/api/admin/auth/me'
+    const response = await admin.request.get(profileUrl)
+    expect(response.ok()).toBe(true)
+    const profile = await response.json() as AdminUser
+    const banner = admin.getByRole('banner')
+    try {
+      for (const [first_name, last_name, label] of [
+        ['Camille', 'Martin', 'Camille Martin'],
+        ['', '', profile.gender === 'femme' ? 'Connectée' : 'Connecté'],
+      ]) {
+        expect((await admin.request.patch(profileUrl, { data: { first_name, last_name } })).ok()).toBe(true)
+        await admin.reload()
+        await expect(banner.getByText(label, { exact: true })).toBeVisible()
+        await expect(banner.getByText(profile.email, { exact: true })).toHaveCount(0)
+        await expect(banner.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
+      }
+    } finally {
+      const restored = await admin.request.patch(profileUrl, {
+        data: { first_name: profile.first_name ?? '', last_name: profile.last_name ?? '' },
+      })
+      expect(restored.ok()).toBe(true)
+    }
+  })
+
   test('les pages d’administration partagent la typographie et les horaires tiennent sur une ligne', async ({
     scenario: { admin },
   }) => {
     await admin.setViewportSize({ width: 320, height: 844 })
     const navigation = admin.getByRole('navigation', { name: 'Administration' })
-    for (const [link, heading] of [
+    const main = admin.getByRole('main')
+    for (const [link, heading, repeatedLabel = heading] of [
       ['Planning', 'Planning de la semaine'],
       ['Bénévoles', 'Bénévoles'],
       ['Admins', 'Administrateurs'],
-      ['Compte', 'Mon compte'],
+      ['Compte', 'Mon compte', 'Compte'],
       ['À propos', 'À propos'],
-      ['Horaires', "Horaires d'ouverture"],
+      ['Horaires', "Horaires d'ouverture", 'Horaires'],
     ]) {
       await navigation.getByRole('link', { name: link, exact: true }).click()
-      await expect(admin.getByRole('heading', { name: heading, level: 1 })).toHaveCSS('font-size', '28px')
+      await expect(main.getByRole('heading', { name: heading, level: 1 })).toHaveCSS('font-size', '28px')
+      await expect(main.getByText(repeatedLabel, { exact: true }))
+        .toHaveCount(repeatedLabel === heading ? 1 : 0)
       expect(await admin.evaluate(() => document.documentElement.scrollWidth), heading).toBe(320)
     }
 
@@ -439,6 +540,7 @@ test.describe('sur mobile', () => {
       has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
     })
     const firstBand = chart.getByLabel('Équipe Mobile 1, 08:00 – 12:15', { exact: true })
+    await admin.setViewportSize({ width: 320, height: 844 })
     await expect(firstBand.locator('p')).toHaveCSS('flex-direction', 'column')
     await expect(firstBand.locator('p span')).toHaveCount(2)
 
@@ -465,7 +567,8 @@ test.describe('sur mobile', () => {
       expect(band.left).toBeGreaterThanOrEqual(positions[index - 1]?.right ?? bounds.x)
       expect(band.right).toBeLessThanOrEqual(Math.min(bounds.x + bounds.width, 320))
     }
-    await expect(chart.getByText('repas 0', { exact: true })).toBeVisible()
+    await expect(chart.getByText('repas : personne', { exact: true })).toBeVisible()
+    await expectMealAligned(chart, bands)
     const chartHeader = chart.locator('header')
     await expect(chartHeader.getByText('32 personnes disponibles', { exact: true })).toBeVisible()
     await expect(chartHeader.getByText(/^Ouvert de /)).toHaveCount(0)
@@ -706,8 +809,11 @@ test('le bénévole affiche les prénoms par demi-journée et par site', async (
 
   const toggle = day.getByRole('button', { name: 'Présences', exact: true })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toHaveCSS('border-top-color', 'rgb(2, 132, 199)')
+  await expect(toggle).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await toggle.click()
   const essarts = day.getByRole('region', { name: 'Présences déclarées aux Essarts' })
+  await expect(essarts).toHaveCSS('background-color', 'rgb(240, 249, 255)')
   await expect(essarts.locator('dd').first()).toContainText(firstName)
   await expect(essarts.locator('dd').last()).not.toContainText(firstName)
   await expect(essarts).not.toContainText(lastName)
@@ -731,6 +837,8 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
   if (!pastWeek) throw new Error('Aucune période passée dans le planning.')
 
   const period = admin.getByLabel('Choisir une période')
+  const weekday = parseIsoDate(week.today).getDay() || 7
+  await expect(period).toHaveValue(addDays(week.today, 2 - weekday))
   for (const start of [week.period_start, pastWeek.start, periodStart]) {
     await period.selectOption(start)
     for (let offset = 0; offset < 5; offset++) {
