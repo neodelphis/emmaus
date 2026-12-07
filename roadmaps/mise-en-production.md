@@ -6,7 +6,7 @@ règles métier et les décisions d'implémentation restent dans
 [version-de-travail.md](version-de-travail.md), et les constats de revue dans
 [revue-claude.md](revue-claude.md).
 
-Le staging (voir [DEPLOYMENT_STAGING.md](../docs/DEPLOYMENT_STAGING.md)) sert de répétition
+Le staging (voir [deployment_staging.md](../docs/deployment_staging.md)) sert de répétition
 générale : chaque point ci-dessous doit être validé sur le staging avant la production.
 
 ## Principe directeur
@@ -55,7 +55,7 @@ charger l’application FastAPI.
 ## 4. Sécurité et exploitation
 
 La pile de production et le générateur de secrets sont décrits dans le
-[guide de préparation](../docs/DEPLOYMENT_PRODUCTION.md). Le domaine prévu est
+[guide de préparation](../docs/deployment_production.md). Le domaine prévu est
 `emmaus.neodelphis.com`, sur le VPS dédié `57.129.183.236`.
 
 - [ ] `COOKIE_SECURE=true` (HTTPS obligatoire).
