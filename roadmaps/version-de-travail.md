@@ -274,8 +274,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     les autres liens de navigation est placée juste sous **Compte**, pour tous les rôles (et
     reprise dans la barre du bas sur mobile). La page indique que l’application et
     l’hébergement sont proposés gracieusement, puis affiche le lien vers Neodelphis,
-    la description du studio et la **version** en bas. La version affichée provient
-    de `frontend/package.json` et doit correspondre au tag Git de la version publiée.
+    la description du studio et la **version** en bas. La page interroge l’API
+    déployée. Le workflow de production lui transmet le tag Git du commit choisi,
+    ou l’identifiant du commit en l’absence de tag.
 38. **Propositions visibles depuis l'accès rapide de démonstration.** Le raccourci de la
     page de connexion liste désormais **Marie Dupont**, **Paul Durand** et **Fatima Benali**
     (par prénom et nom, indépendamment de l'adresse générée), au lieu des trois premiers

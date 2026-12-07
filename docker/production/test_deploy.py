@@ -10,6 +10,7 @@ import deploy
 IMAGE_TAG = "sha-" + "a" * 40
 URL = "https://emmaus.example"
 VOLUME = "emmaus-production_postgres_data"
+VERSION = "1.0.0"
 
 
 class ProductionDeployTest(unittest.TestCase):
@@ -27,14 +28,17 @@ class ProductionDeployTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("")
 
-    def run_deploy(self, existing_volume, health_error=None):
+    def run_deploy(self, existing_volume, failing_check=None):
         commands = []
+        health_checks = []
 
         def fake_run(command, **options):
             commands.append(command)
             if "config" in command:
                 config = {
-                    "services": {"api": {"environment": {"FRONTEND_URL": URL}}},
+                    "services": {
+                        "api": {"environment": {"FRONTEND_URL": URL, "APP_VERSION": VERSION}},
+                    },
                     "networks": {"proxy": {"name": "proxy-net"}},
                     "volumes": {"postgres_data": {"name": VOLUME}},
                 }
@@ -44,24 +48,30 @@ class ProductionDeployTest(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout=volumes)
             return subprocess.CompletedProcess(command, 0)
 
-        def check_health(url):
+        def check_endpoint(endpoint, key, expected):
             self.assertEqual(self.env_file.read_bytes(), self.original_env)
-            self.assertEqual(url, URL)
-            if health_error is not None:
-                raise health_error
+            health_checks.append((endpoint, key, expected))
+            if key == failing_check:
+                raise ValueError("Contrôle HTTPS en échec")
 
         with (
             patch.object(deploy.subprocess, "run", side_effect=fake_run),
-            patch.object(deploy, "check_health", side_effect=check_health),
+            patch.object(deploy, "check_endpoint", side_effect=check_endpoint),
         ):
             deploy.deploy(
                 self.root, self.incoming, IMAGE_TAG, URL, "actions", "token\n", "/tmp/docker",
+                app_version=VERSION,
             )
+        self.assertEqual(
+            health_checks,
+            [(f"{URL}/api/health", "status", "ok"), (f"{URL}/api/version", "version", VERSION)],
+        )
         return commands
 
     def test_saves_tag_after_health_check_without_touching_other_values(self):
         commands = self.run_deploy(existing_volume=False)
         expected = self.original_env.replace(b"sha-previous", IMAGE_TAG.encode())
+        expected += b"APP_VERSION=1.0.0\r\n"
         self.assertEqual(self.env_file.read_bytes(), expected)
         self.assertEqual(self.env_file.stat().st_mode & 0o777, 0o600)
         self.assertEqual((self.root / "docker/production/init-db.sh").stat().st_mode & 0o777, 0o755)
@@ -74,11 +84,13 @@ class ProductionDeployTest(unittest.TestCase):
         self.assertLess(backup, start)
 
     def test_keeps_previous_tag_if_health_check_fails(self):
-        with self.assertRaisesRegex(ValueError, "HTTPS"):
-            self.run_deploy(existing_volume=True, health_error=ValueError("HTTPS indisponible"))
-        self.assertEqual(self.env_file.read_bytes(), self.original_env)
+        for key in ("status", "version"):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(ValueError, "HTTPS"):
+                    self.run_deploy(existing_volume=True, failing_check=key)
+                self.assertEqual(self.env_file.read_bytes(), self.original_env)
 
     def test_rejects_duplicate_tags(self):
         self.env_file.write_bytes(b"IMAGE_TAG=sha-1\nIMAGE_TAG=sha-2\n")
         with self.assertRaisesRegex(ValueError, "plusieurs lignes IMAGE_TAG"):
-            deploy.updated_env(self.env_file, IMAGE_TAG)
+            deploy.updated_env(self.env_file, {"IMAGE_TAG": IMAGE_TAG})

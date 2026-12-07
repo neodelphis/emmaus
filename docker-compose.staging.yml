@@ -55,6 +55,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: staging
+      APP_VERSION: ${IMAGE_TAG:-staging}
       DATABASE_URL: *database-url
       SECRET_KEY: ${SECRET_KEY:?Définir SECRET_KEY dans .env.staging}
       FRONTEND_URL: ${FRONTEND_URL:?Définir FRONTEND_URL dans .env.staging}

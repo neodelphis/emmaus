@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "local"
+    app_version: str = ""
     database_url: str
     secret_key: SecretStr
     frontend_url: str = "http://localhost:8080"

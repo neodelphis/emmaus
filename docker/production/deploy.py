@@ -20,22 +20,25 @@ RELEASE_FILES = {
 }
 
 
-def updated_env(env_file, image_tag):
+def updated_env(env_file, values):
     if not env_file.is_file() or env_file.stat().st_mode & 0o077:
         raise ValueError(f"Préparez {env_file} sur le VPS avec les permissions 600.")
     content = env_file.read_bytes()
-    line = f"IMAGE_TAG={image_tag}".encode()
-    content, replacements = re.subn(rb"^IMAGE_TAG=[^\r\n]*", line, content, flags=re.MULTILINE)
-    if replacements > 1:
-        raise ValueError(f"Le fichier {env_file} contient plusieurs lignes IMAGE_TAG.")
-    if replacements == 0:
-        separator = b"\n" if content and not content.endswith(b"\n") else b""
-        content += separator + line + b"\n"
+    newline = b"\r\n" if b"\r\n" in content else b"\n"
+    for key, value in values.items():
+        line = f"{key}={value}".encode()
+        pattern = rf"^{key}=[^\r\n]*".encode()
+        content, replacements = re.subn(pattern, line, content, flags=re.MULTILINE)
+        if replacements > 1:
+            raise ValueError(f"Le fichier {env_file} contient plusieurs lignes {key}.")
+        if replacements == 0:
+            separator = newline if content and not content.endswith(b"\n") else b""
+            content += separator + line + newline
     return content
 
 
-def write_env(env_file, image_tag):
-    content = updated_env(env_file, image_tag)
+def write_env(env_file, values):
+    content = updated_env(env_file, values)
     with NamedTemporaryFile(dir=env_file.parent, prefix=".env-production-", delete=False) as output:
         temporary = Path(output.name)
         try:
@@ -46,12 +49,11 @@ def write_env(env_file, image_tag):
             temporary.unlink(missing_ok=True)
 
 
-def check_health(url):
-    endpoint = f"{url}/api/health"
+def check_endpoint(endpoint, key, expected):
     for attempt in range(12):
         try:
             with urllib.request.urlopen(endpoint, timeout=5) as response:
-                if response.geturl() == endpoint and json.load(response).get("status") == "ok":
+                if response.geturl() == endpoint and json.load(response).get(key) == expected:
                     return
         except (OSError, ValueError, AttributeError):
             pass
@@ -60,10 +62,11 @@ def check_health(url):
     raise ValueError(f"Le contrôle HTTPS a échoué sur {endpoint}.")
 
 
-def deploy(root, incoming, image_tag, url, actor, token, docker_config):
+def deploy(root, incoming, image_tag, url, actor, token, docker_config, *, app_version):
     env_file = root / ".env.production"
-    updated_env(env_file, image_tag)
-    env = {**os.environ, "IMAGE_TAG": image_tag, "DOCKER_CONFIG": docker_config}
+    deployed_values = {"IMAGE_TAG": image_tag, "APP_VERSION": app_version}
+    updated_env(env_file, deployed_values)
+    env = {**os.environ, **deployed_values, "DOCKER_CONFIG": docker_config}
     compose = [
         "docker", "compose", "--project-directory", str(root), "--env-file", str(env_file),
     ]
@@ -75,7 +78,8 @@ def deploy(root, incoming, image_tag, url, actor, token, docker_config):
 
     config_output = run([*compose_candidate, "config", "--format", "json"], capture_output=True)
     config = json.loads(config_output.stdout)
-    if config["services"]["api"]["environment"]["FRONTEND_URL"] != url:
+    api_environment = config["services"]["api"]["environment"]
+    if api_environment["FRONTEND_URL"] != url:
         raise ValueError("PRODUCTION_URL doit correspondre au domaine dans .env.production.")
     run(
         ["docker", "network", "inspect", config["networks"]["proxy"]["name"]],
@@ -106,12 +110,14 @@ def deploy(root, incoming, image_tag, url, actor, token, docker_config):
             run([*compose_active, "up", "-d", "--wait", "--wait-timeout", "180", "db"])
             run([sys.executable, str(root / "docker/production/backup-db.py")])
         run([*compose_active, "up", "-d", "--wait", "--wait-timeout", "180"])
-        check_health(url)
+        check_endpoint(f"{url}/api/health", "status", "ok")
+        if "APP_VERSION" in api_environment:
+            check_endpoint(f"{url}/api/version", "version", app_version)
     except (subprocess.CalledProcessError, ValueError):
         subprocess.run([*compose_active, "ps", "-a"], cwd=root, env=env, check=False)
         raise
 
-    write_env(env_file, image_tag)
+    write_env(env_file, deployed_values)
     print(f"Production vérifiée sur {url}. IMAGE_TAG={image_tag} enregistré.")
 
 
@@ -121,6 +127,7 @@ def main():
     parser.add_argument("image_tag")
     parser.add_argument("url")
     parser.add_argument("actor")
+    parser.add_argument("--app-version")
     args = parser.parse_args()
 
     root = args.root.resolve()
@@ -129,6 +136,9 @@ def main():
         parser.error("Répertoire de transfert de production invalide.")
     if not re.fullmatch(r"sha-[0-9a-f]{40}", args.image_tag):
         parser.error("Tag d’image invalide.")
+    app_version = args.app_version or args.image_tag
+    if app_version != args.image_tag and not re.fullmatch(r"\d+\.\d+\.\d+", app_version):
+        parser.error("Version d’application invalide.")
     token = sys.stdin.readline().strip()
     if not token:
         parser.error("Le jeton de lecture GHCR est absent.")
@@ -139,6 +149,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX)
             deploy(
                 root, incoming, args.image_tag, args.url, args.actor, f"{token}\n", docker_config,
+                app_version=app_version,
             )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Déploiement interrompu. {error}\n")

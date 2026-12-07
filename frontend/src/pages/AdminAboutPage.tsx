@@ -1,10 +1,26 @@
 import { HeartHandshake, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { api } from '../api'
 import { Card } from '../components/ui/Card'
 import { Logo } from '../components/ui/Logo'
 import { PageHeader } from '../components/ui/PageHeader'
-import { APP_VERSION, NEODELPHIS_URL } from '../lib/version'
+import { NEODELPHIS_URL } from '../lib/version'
 
 export function AdminAboutPage() {
+  const [versionLabel, setVersionLabel] = useState('Chargement de la version…')
+
+  useEffect(() => {
+    let active = true
+    api.getVersion()
+      .then(({ version }) => {
+        if (active) setVersionLabel(`Version ${version}`)
+      })
+      .catch(() => {
+        if (active) setVersionLabel('Version indisponible')
+      })
+    return () => { active = false }
+  }, [])
+
   return (
     <div className="space-y-5">
       <PageHeader title="À propos" description="Application et hébergement." />
@@ -36,8 +52,8 @@ export function AdminAboutPage() {
               </span>
             </p>
           </div>
-          <p className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-sm font-medium tabular-nums text-stone-500">
-            Version {APP_VERSION}
+          <p role="status" className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-sm font-medium tabular-nums text-stone-500">
+            {versionLabel}
           </p>
         </div>
       </Card>

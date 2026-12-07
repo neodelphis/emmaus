@@ -878,6 +878,20 @@ test('le site et les dates figurent au-dessus du titre du planning', async ({ sc
   }
 })
 
+test('À propos affiche la version du serveur après une mise à jour', async ({ scenario: { admin } }) => {
+  const response = await admin.request.get('/api/version')
+  expect(response.ok()).toBe(true)
+  const { version } = await response.json() as { version: string }
+
+  await admin.goto('/admin/a-propos')
+  const status = admin.getByRole('main').getByRole('status')
+  await expect(status).toHaveText(`Version ${version}`)
+
+  await admin.route('**/api/version', (route) => route.fulfill({ json: { version: '2.0.0' } }))
+  await admin.reload()
+  await expect(status).toHaveText('Version 2.0.0')
+})
+
 test('le planning confirme une actualisation réussie', async ({ scenario }) => {
   const { admin } = scenario
   const refresh = admin.getByRole('button', { name: 'Actualiser la semaine' })

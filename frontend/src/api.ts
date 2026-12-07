@@ -75,6 +75,9 @@ function volunteerHeaders(token: string): HeadersInit {
 }
 
 export const api = {
+  getVersion() {
+    return request<{ version: string }>('/api/version', { cache: 'no-store' })
+  },
   // Administration — authentification
   login(email: string, password: string) {
     return request<AdminUser>('/api/admin/auth/login', json({ email, password }))
