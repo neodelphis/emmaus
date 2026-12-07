@@ -59,18 +59,15 @@ def visible_period_starts(today: date) -> list[date]:
     return [start for start in candidates if is_period_open(start, today)]
 
 
+def admin_current_period_start(today: date) -> date:
+    """Mardi de la semaine civile en cours, y compris dès le lundi."""
+    return today + timedelta(days=1 - today.weekday())
+
+
 def admin_period_options(today: date) -> list[date]:
     """Périodes proposées à l'administration : quatre passées, courante et suivantes."""
-    current = current_period_start(today)
-    past = [current - timedelta(days=7 * offset) for offset in range(4, 0, -1)]
-    candidates = [*past, current, *visible_period_starts(today)]
-    seen: set[date] = set()
-    options: list[date] = []
-    for start in candidates:
-        if start not in seen:
-            seen.add(start)
-            options.append(start)
-    return options
+    current = admin_current_period_start(today)
+    return [current + timedelta(weeks=offset) for offset in range(-4, 5)]
 
 
 def validate_period_start(period_start: date) -> None:

@@ -20,6 +20,7 @@ from app.domain.availability import (
 from app.domain.errors import DomainError
 from app.domain.periods import (
     WEEKDAY_LABELS,
+    admin_current_period_start,
     admin_period_options,
     current_period_start,
     ensure_visible_period,
@@ -493,6 +494,7 @@ def build_week_view(
     validate_period_start(period_start)
     ensure_known_site(site)
     starts = admin_period_options(today)
+    current_start = admin_current_period_start(today)
 
     query = select(Volunteer).order_by(
         Volunteer.last_name.asc(), Volunteer.first_name.asc(), Volunteer.created_at.asc()
@@ -593,7 +595,7 @@ def build_week_view(
         PeriodOptionOut(
             start=start,
             end=period_end(start),
-            is_current=start == current_period_start(today),
+            is_current=start == current_start,
         )
         for start in starts
     ]

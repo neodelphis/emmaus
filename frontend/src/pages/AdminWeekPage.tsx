@@ -508,45 +508,25 @@ export function AdminWeekPage() {
                   ))}
               </div>
 
-              <div className="space-y-2 pt-1">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-brand-200" />
-                    Toute la journée
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-sky-200" />
-                    Créneau
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-amber-200" />
-                    Repas
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-stone-200" />
-                    Indisponible (non affiché)
-                  </span>
-                </div>
-                <p className="text-sm leading-relaxed text-stone-400">
-                  {showDayTabs && dayView === 'planning' ? (
-                    <>
-                      Chaque bande représente la présence d'un bénévole : elle commence à
-                      l'heure d'arrivée et finit à l'heure de départ, avec ses initiales
-                      en haut. Survolez une bande pour afficher le nom complet et les
-                      horaires. Le bloc repas suit la pause du midi et indique le nombre
-                      de personnes inscrites.
-                    </>
-                  ) : (
-                    <>
-                      Les horaires de présence sont affichés par demi-journée. Les bénévoles
-                      présents avant et après la pause sur le même site sont inscrits au
-                      repas par défaut. Le retrait du repas demande une confirmation.
-                      {showDayTabs &&
-                        ' L\'onglet Planning propose un affichage horaire de la journée.'}
-                    </>
-                  )}
-                </p>
-              </div>
+              <p className="pt-1 text-sm leading-relaxed text-stone-400">
+                {showDayTabs && dayView === 'planning' ? (
+                  <>
+                    Chaque bande représente la présence d'un bénévole : elle commence à
+                    l'heure d'arrivée et finit à l'heure de départ, avec ses initiales
+                    en haut. Survolez une bande pour afficher le nom complet et les
+                    horaires. Le bloc repas suit la pause du midi et indique le nombre
+                    de personnes inscrites.
+                  </>
+                ) : (
+                  <>
+                    Les horaires de présence sont affichés par demi-journée. Les bénévoles
+                    présents avant et après la pause sur le même site sont inscrits au
+                    repas par défaut. Le retrait du repas demande une confirmation.
+                    {showDayTabs &&
+                      ' L\'onglet Planning propose un affichage horaire de la journée.'}
+                  </>
+                )}
+              </p>
             </>
           )}
         </>

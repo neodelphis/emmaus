@@ -74,8 +74,7 @@ function SectionCard({ item }: { item: SectionItem }) {
       className={cn(
         'flex items-start gap-1 rounded-md border px-1.5 py-0.5 shadow-sm',
         !active && 'border-dashed border-stone-300 bg-stone-50 opacity-70',
-        active && entry.mealEligible && 'border-brand-200 bg-brand-100/70',
-        active && !entry.mealEligible && 'border-sky-200 bg-sky-50',
+        active && 'border-brand-200 bg-brand-50',
       )}
     >
       {entry.mealEligible && (
@@ -91,8 +90,7 @@ function SectionCard({ item }: { item: SectionItem }) {
         <span
           className={cn(
             'block truncate text-sm font-semibold leading-tight',
-            active && entry.mealEligible && 'text-brand-800',
-            active && !entry.mealEligible && 'text-sky-900',
+            active && 'text-brand-800',
             !active && 'text-stone-500',
           )}
         >
@@ -101,8 +99,7 @@ function SectionCard({ item }: { item: SectionItem }) {
         <span
           className={cn(
             'block whitespace-nowrap text-xs leading-tight tabular-nums',
-            active && entry.mealEligible && 'text-brand-700',
-            active && !entry.mealEligible && 'text-sky-700',
+            active && 'text-brand-700',
             !active && 'text-stone-400',
           )}
         >

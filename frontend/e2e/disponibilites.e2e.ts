@@ -184,6 +184,7 @@ async function checkPlanning(
     has: admin.getByRole('heading').filter({ hasText: formatDayDate(date) }),
   })
   await expect(list).toBeVisible()
+  await expect(admin.getByText('Indisponible (non affiché)', { exact: true })).toHaveCount(0)
   for (const [label, hours] of [
     ['matin', presence.morning],
     ['après-midi', presence.afternoon],
@@ -192,6 +193,8 @@ async function checkPlanning(
     const entry = half.getByText(name, { exact: true })
     if (hours) {
       await expect(entry).toBeVisible()
+      await expect(entry.locator('xpath=ancestor::div[@title][1]'))
+        .toHaveCSS('background-color', 'rgb(236, 253, 245)')
       await expect(entry.locator('..').getByText(hours, { exact: true })).toBeVisible()
     } else {
       await expect(entry).toHaveCount(0)
@@ -205,7 +208,9 @@ async function checkPlanning(
   await expect(timeline).toBeVisible()
   await expect(timeline.getByLabel(new RegExp(`^${name}, `))).toHaveCount(presence.bands.length)
   for (const hours of presence.bands) {
-    await expect(timeline.getByLabel(`${name}, ${hours}`, { exact: true })).toBeVisible()
+    const band = timeline.getByLabel(`${name}, ${hours}`, { exact: true })
+    await expect(band).toBeVisible()
+    await expect(band).toHaveCSS('background-color', 'rgb(236, 253, 245)')
   }
 }
 
@@ -755,6 +760,8 @@ test('la vue semaine grise seulement les jours passés', async ({ scenario }) =>
   if (!pastWeek) throw new Error('Aucune période passée dans le planning.')
 
   const period = admin.getByLabel('Choisir une période')
+  const weekday = parseIsoDate(week.today).getDay() || 7
+  await expect(period).toHaveValue(addDays(week.today, 2 - weekday))
   for (const start of [week.period_start, pastWeek.start, periodStart]) {
     await period.selectOption(start)
     for (let offset = 0; offset < 5; offset++) {

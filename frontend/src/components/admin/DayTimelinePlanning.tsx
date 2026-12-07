@@ -298,10 +298,7 @@ function Band({
         className={cn(
           'h-full w-full overflow-hidden transition',
           label === 'hidden' ? 'rounded-sm' : 'rounded-md border px-0.5 shadow-sm',
-          active && entry.mealEligible && (label === 'hidden'
-            ? 'bg-brand-500/80' : 'border-brand-200 bg-brand-100/80'),
-          active && !entry.mealEligible && (label === 'hidden'
-            ? 'bg-sky-500/80' : 'border-sky-200 bg-sky-100/80'),
+          active && (label === 'hidden' ? 'bg-brand-500/80' : 'border-brand-200 bg-brand-50'),
           !active && (label === 'hidden'
             ? 'bg-stone-400' : 'border-dashed border-stone-300 bg-stone-50 opacity-70'),
           'group-hover:ring-2 group-hover:ring-stone-900/30 group-focus-visible:ring-2 group-focus-visible:ring-brand-600',
@@ -315,8 +312,7 @@ function Band({
               'text-center font-bold tracking-tight',
               label === 'stacked' ? 'flex flex-col text-[9px] leading-none' : 'text-[10px] leading-tight',
               compact ? 'pt-0.5' : 'pt-1',
-              active && entry.mealEligible && 'text-brand-800',
-              active && !entry.mealEligible && 'text-sky-900',
+              active && 'text-brand-800',
               !active && 'text-stone-500',
             )}
           >

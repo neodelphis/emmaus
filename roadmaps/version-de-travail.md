@@ -142,6 +142,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 22. **Planning par demi-journées.** La vue Liste présente deux listes par jour,
     **Matin** et **Après-midi**, séparées par le bloc repas avec les horaires de la pause.
     Les présences affichent les horaires réellement enregistrés pour chaque demi-journée.
+   Les présences ont un fond vert dans les vues Liste et Planning, quelle que soit
+   leur durée. À l'ouverture du planning, la semaine civile en cours est sélectionnée :
+   dès le lundi, le premier jour affiché est le mardi qui suit.
     L’en-tête affiche la date et le nombre de bénévoles disponibles. Sur mobile,
     un sélecteur de jour affiche une journée à la fois ; sur ordinateur, les cinq cartes sont visibles et un
     filtre permet d'isoler un jour. Les sélecteurs affichent le jour de la semaine abrégé
