@@ -11,11 +11,13 @@ rejoint le réseau externe de Traefik. La base et l’API restent sur le réseau
    `57.129.183.236`. Vérifier Traefik, le réseau Docker `proxy-net` (ou son nom réel),
    les points d’entrée HTTPS et le résolveur Let’s Encrypt. Vérifier tout enregistrement
    AAAA existant avant la bascule.
-2. Sur le VPS, placer le Compose, `.env.production.example` et le dossier
-   `docker/production/` dans un répertoire dédié, par exemple `~/emmaus-production`.
-3. Dans ce répertoire, générer les secrets sur le serveur.
+2. Placer `.env.production.example` et `docker/production/init-env.py` dans
+   `/home/debian/emmaus`, en conservant leurs chemins depuis la racine du dépôt.
+   Le workflow transférera le Compose et les autres scripts au premier déploiement.
+3. Générer les secrets sur le serveur.
 
 ```bash
+cd /home/debian/emmaus
 python3 docker/production/init-env.py
 ```
 
@@ -23,8 +25,8 @@ Le script crée `.env.production` en mode `600` et refuse de le remplacer. Il g�
 trois mots de passe PostgreSQL distincts, la clé de l’application et le mot de passe
 initial de l’administrateur. Compléter le fichier dans un éditeur sur le VPS.
 
-- `IMAGE_TAG` désigne le tag `sha-<commit>` effectivement publié et vérifié sur le
-  staging. Les deux images utilisent le même tag.
+- Laisser `IMAGE_TAG` vide au premier démarrage. Le workflow le renseigne après
+  les vérifications, puis le remplace à chaque déploiement réussi.
 - `ADMIN_EMAIL` et `ADMIN_GENDER` identifient le premier administrateur principal.
   Garder `SEED_ADMIN=true` pour ce premier démarrage.
 - `SMTP_USERNAME`, `SMTP_PASSWORD` et `SMTP_FROM` identifient le compte et l’expéditeur
@@ -39,19 +41,61 @@ de passe PostgreSQL du modèle sont hexadécimaux pour être utilisables dans le
 Changer le fichier d’environnement après initialisation ne change pas les mots de
 passe stockés dans PostgreSQL.
 
-## Premier démarrage, après validation
+## Configurer GitHub Actions
 
-Les commandes suivantes se lancent depuis le répertoire du projet sur le VPS.
-Pour des images GHCR privées, la machine doit d’abord pouvoir s’authentifier pour
-les télécharger avec un accès en lecture.
+Dans le dépôt GitHub, ouvrir **Settings → Environments → production**. Créer
+l’environnement s’il manque et vérifier les variables suivantes.
+
+| Variable | Valeur |
+| --- | --- |
+| `PRODUCTION_HOST` | `57.129.183.236` |
+| `PRODUCTION_USER` | `debian` |
+| `PRODUCTION_DEPLOY_PATH` | `/home/debian/emmaus` |
+| `PRODUCTION_URL` | `https://emmaus.neodelphis.com` |
+| `PRODUCTION_PORT` | Port SSH du VPS. Valeur par défaut `22`. |
+
+Ajouter deux secrets à cet environnement.
+
+- `PRODUCTION_SSH_KEY` contient la clé privée SSH dédiée à GitHub Actions.
+  Générer la paire sur son poste avec
+  `ssh-keygen -t ed25519 -f ~/.ssh/emmaus-prod-actions -C emmaus-production -N ''`.
+  Ajouter la clé publique à `~debian/.ssh/authorized_keys` sur le VPS. Le compte
+  SSH doit pouvoir écrire dans `/home/debian/emmaus` et utiliser Docker.
+- `PRODUCTION_KNOWN_HOSTS` contient la clé publique **du serveur** dans le format
+  SSH `known_hosts`. Sur le VPS, pour le port SSH 22, obtenir la ligne avec
+  `awk '{print "57.129.183.236", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub`.
+  Si le port SSH diffère, remplacer le premier champ par `[57.129.183.236]:PORT`.
+
+Le jeton temporaire fourni par GitHub au workflow sert à récupérer les deux images
+GHCR. Si leur accès est restreint, vérifier que les deux paquets autorisent la
+lecture depuis le dépôt `neodelphis/emmaus`.
+
+## Déployer une version
+
+Une fois le workflow fusionné dans `main`, ouvrir **Actions → Déploiement production
+→ Run workflow**, sélectionner la branche `main` et renseigner le tag
+`sha-<commit complet>` des images. Le workflow exige qu’un déploiement automatique
+sur le staging ait réussi pour ce commit précis. Une fusion dans `main` continue
+de déclencher le staging uniquement.
+
+Le workflow transfère la configuration de la version choisie et télécharge ses
+images. Il sauvegarde la base si elle existe, exécute les migrations et contrôle
+`https://emmaus.neodelphis.com/api/health`. Après confirmation, il inscrit la version
+dans `.env.production`.
+
+Si une étape échoue, GitHub signale l’erreur et le fichier conserve son tag
+précédent. Vérifier l’état des conteneurs et la migration avant de relancer.
+Un changement de schéma déjà appliqué demande sa propre procédure de reprise.
+Depuis `/home/debian/emmaus`, utiliser le tag de la tentative pour examiner la pile.
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.production.yml config --quiet
-docker compose --env-file .env.production -f docker-compose.production.yml pull
-docker compose --env-file .env.production -f docker-compose.production.yml up -d --wait --wait-timeout 180
+export IMAGE_TAG='sha-<commit>'
+docker compose --env-file .env.production -f docker-compose.production.yml ps -a
 docker compose --env-file .env.production -f docker-compose.production.yml logs migrate
-curl -fsS https://emmaus.neodelphis.com/api/health
+unset IMAGE_TAG
 ```
+
+## Finaliser le premier démarrage
 
 Le conteneur PostgreSQL initialise les rôles. Le service `migrate` crée le schéma
 et les horaires initiaux, puis l’API démarre avec un rôle sans droit de modifier
@@ -82,7 +126,7 @@ Programmer ensuite la commande une fois par jour dans le crontab du compte qui
 gère la pile. Adapter le chemin absolu et l’heure au VPS.
 
 ```cron
-0 3 * * * /usr/bin/python3 /home/deploy/emmaus-production/docker/production/backup-db.py
+0 3 * * * /usr/bin/python3 /home/debian/emmaus/docker/production/backup-db.py
 ```
 
 Le dossier privé `backups/` contient au plus sept dumps, numérotés selon le jour

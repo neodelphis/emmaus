@@ -388,5 +388,5 @@ OVH et rollback) est décrite dans
 ## Préparation de la production
 
 Le [guide de préparation de production](docs/DEPLOYMENT_PRODUCTION.md) décrit le
-Compose, la génération des secrets et les sept sauvegardes locales. Le lancement
-de la production et le workflow de release restent des étapes distinctes.
+Compose, la configuration des secrets, les sept sauvegardes locales et le
+déploiement manuel d’une version validée sur le staging.

@@ -1,0 +1,117 @@
+name: Déploiement production
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag sha-<commit complet> validé par un déploiement staging"
+        required: true
+        type: string
+
+concurrency:
+  group: emmaus-deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Vérifier la version sur le staging
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - name: Vérifier la réussite du déploiement staging
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        shell: bash
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^sha-[0-9a-f]{40}$ ]]; then
+            echo "Indiquez un tag sha- suivi des 40 caractères du commit." >&2
+            exit 1
+          fi
+          commit="${IMAGE_TAG#sha-}"
+          run_url=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-staging.yml/runs" \
+            -f branch=main -f event=push -f status=success -f head_sha="$commit" \
+            --jq '.workflow_runs[0].html_url // empty')
+          if [[ -z "$run_url" ]]; then
+            echo "Aucun déploiement automatique du staging n’a réussi pour ce commit." >&2
+            exit 1
+          fi
+          echo "Déploiement staging validé : $run_url"
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Déployer sur le VPS de production
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Récupérer le script de déploiement
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: control
+          persist-credentials: false
+
+      - name: Récupérer le Compose et les scripts de la version validée
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          path: release
+          persist-credentials: false
+
+      - name: Transférer et déployer la version
+        env:
+          VPS_HOST: ${{ vars.PRODUCTION_HOST }}
+          VPS_USER: ${{ vars.PRODUCTION_USER }}
+          VPS_PORT: ${{ vars.PRODUCTION_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.PRODUCTION_DEPLOY_PATH }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ github.token }}
+          IMAGE_TAG: sha-${{ needs.validate.outputs.commit }}
+        shell: bash
+        run: |
+          if [[ ! "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
+                ! "$VPS_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ||
+                ! "$VPS_PORT" =~ ^[0-9]{1,5}$ ||
+                ! "$DEPLOY_PATH" =~ ^(/[a-zA-Z0-9_-][a-zA-Z0-9._-]*)+$ ||
+                ! "$PRODUCTION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ||
+                ! "$GITHUB_ACTOR" =~ ^[a-zA-Z0-9_-]+(\[bot\])?$ ||
+                -z "$SSH_KEY" || -z "$KNOWN_HOSTS" ]]; then
+            echo "Vérifiez les variables et secrets SSH de l’environnement GitHub production." >&2
+            exit 1
+          fi
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          target="$VPS_USER@$VPS_HOST"
+          incoming="$DEPLOY_PATH/.incoming-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh_cmd=(ssh -T -i "$ssh_dir/key" -p "$VPS_PORT"
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o StrictHostKeyChecking=yes
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
+          tar -cf - -C "$PWD/release" docker-compose.production.yml .env.production.example \
+            docker/production/init-db.sh docker/production/init-env.py docker/production/backup-db.py \
+            -C "$PWD/control" docker/production/deploy.py |
+            "${ssh_cmd[@]}" "$target" "umask 077 && mkdir -p '$incoming' && tar -xf - -C '$incoming'"
+          printf '%s\n' "$GHCR_TOKEN" |
+            "${ssh_cmd[@]}" "$target" \
+              "python3 '$incoming/docker/production/deploy.py' '$DEPLOY_PATH' '$IMAGE_TAG' '$PRODUCTION_URL' '$GITHUB_ACTOR'"
