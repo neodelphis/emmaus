@@ -29,7 +29,6 @@ export interface TimelineEntry {
   end: string
   mealEligible: boolean
   mealExcluded: boolean
-  continuation: boolean
 }
 
 export interface TimelineDay {
@@ -51,29 +50,34 @@ interface Segment {
   height: number
 }
 
-type Lane = number[]
-
 /**
- * Empile les bandes qui se chevauchent dans des colonnes successives.
- * Un bénévole n'a au plus qu'un créneau par demi-journée, mais plusieurs
- * bénévoles peuvent se chevaucher : on minimise le nombre de colonnes.
+ * Place les deux demi-journées d'un bénévole dans la même colonne.
+ * Les espaces entre ses créneaux restent disponibles pour d'autres présences.
  */
 function assignLanes(placed: Segment[]): Segment[][] {
-  const lanes: Lane[] = []
-  const result: Segment[][] = []
+  const byVolunteer = new Map<string, Segment[]>()
   for (const item of placed) {
-    let lane = 0
-    while (lane < lanes.length && lanes[lane].some((end) => end > item.start)) {
-      lane += 1
-    }
-    if (lane === lanes.length) {
-      lanes.push([])
-      result.push([])
-    }
-    lanes[lane].push(item.end)
-    result[lane].push(item)
+    const segments = byVolunteer.get(item.entry.id) ?? []
+    segments.push(item)
+    byVolunteer.set(item.entry.id, segments)
   }
-  return result
+  const groups = [...byVolunteer.values()].flatMap((segments) => {
+    const [first, second] = segments
+    // Deux anciens créneaux qui se chevauchent doivent rester visibles séparément.
+    return second && first.end > second.start ? [[first], [second]] : [segments]
+  })
+
+  const lanes: Segment[][] = []
+  for (const group of groups) {
+    const lane = lanes.find((column) =>
+      group.every((segment) => column.every(
+        (other) => segment.end <= other.start || other.end <= segment.start,
+      )),
+    )
+    if (lane) lane.push(...group)
+    else lanes.push([...group])
+  }
+  return lanes
 }
 
 function buildSegments(day: TimelineDay, scale: Scale): Segment[] {
@@ -233,7 +237,7 @@ function Band({
   const entry = item.entry
   const active = entry.isActive
   const compact = item.height < 34
-  const initials = entry.continuation || label === 'hidden' ? '' : initialsOf(entry.name)
+  const initials = label === 'hidden' ? '' : initialsOf(entry.name)
   const timeLabel = `${timeFromMinutes(item.start)} – ${timeFromMinutes(item.end)}`
   const anchorRef = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)

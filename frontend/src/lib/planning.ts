@@ -20,7 +20,6 @@ export function daysToTimeline(days: PlanningDay[]): TimelineDay[] {
           ...presence,
           mealEligible: entry.mealEligible,
           mealExcluded: entry.mealExcluded,
-          continuation: half === 'afternoon' && entry.morning !== null,
         }]
       }),
     ),

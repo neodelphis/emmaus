@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { env } from 'node:process'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { initialsOf } from '../src/lib/names'
 import {
   addDays,
   formatDayDate,
@@ -228,6 +229,20 @@ async function checkPlanning(
   if (presence.bands.length > 0) {
     await expectMealAligned(timeline, timeline.getByLabel(/, \d{2}:\d{2} – \d{2}:\d{2}$/))
   }
+  return timeline
+}
+
+async function expectFullDayBandsAligned(chart: Locator, name: string, morning: string, afternoon: string) {
+  const first = chart.getByLabel(`${name}, ${morning}`, { exact: true })
+  const second = chart.getByLabel(`${name}, ${afternoon}`, { exact: true })
+  await expect(first.locator('p')).toHaveText(initialsOf(name))
+  await expect(second.locator('p')).toHaveText(initialsOf(name))
+  const [firstBox, secondBox] = await Promise.all([first.boundingBox(), second.boundingBox()])
+  if (!firstBox || !secondBox) throw new Error('Bandes de la journée complète invisibles.')
+  expect(secondBox.x).toBeCloseTo(firstBox.x, 0)
+  expect(secondBox.width).toBeCloseTo(firstBox.width, 0)
+  expect(secondBox.y).toBeGreaterThan(firstBox.y + firstBox.height)
+  return firstBox
 }
 
 for (const [choice, hours] of [['Matin', '08:00 – 12:15'], ['Après-midi', '14:00 – 18:00']]) {
@@ -285,11 +300,12 @@ async function verifyFullDay(scenario: Scenario) {
     apres_midi: { ...half, start: '14:00', end: '18:00' },
   })
 
-  await checkPlanning(scenario, 'les-essarts', {
+  const chart = await checkPlanning(scenario, 'les-essarts', {
     morning: '08:00 – 12:15',
     afternoon: '14:00 – 18:00',
     bands: ['08:00 – 12:15', '14:00 – 18:00'],
   })
+  await expectFullDayBandsAligned(chart, scenario.name, '08:00 – 12:15', '14:00 – 18:00')
 }
 
 test('une journée complète est enregistrée et affichée dans les deux demi-journées', async ({
@@ -301,7 +317,7 @@ test('une journée complète est enregistrée et affichée dans les deux demi-jo
 test('une journée complète garde ses heures d’arrivée et de départ personnalisées', async ({
   scenario,
 }) => {
-  const { admin, day, date, name, periodStart } = scenario
+  const { admin, volunteer, day, date, name, periodStart } = scenario
   await day.getByText('Toute la journée', { exact: true }).click()
   const arrival = day.getByRole('combobox', { name: 'de', exact: true })
   const departure = day.getByRole('combobox', { name: 'à', exact: true })
@@ -322,11 +338,26 @@ test('une journée complète garde ses heures d’arrivée et de départ personn
     apres_midi: { kind: 'slot', start: '14:00', end: '16:30', site: 'les-essarts' },
   })
 
-  await checkPlanning(scenario, 'les-essarts', {
+  const coworker = await admin.request.post('/api/admin/volunteers', {
+    data: { first_name: 'Alix', last_name: 'Matin E2E', default_site: 'les-essarts' },
+  })
+  expect(coworker.status()).toBe(201)
+  const { link } = await coworker.json() as { link: string }
+  const saved = await volunteer.request.put(`/api/volunteer/periods/${periodStart}`, {
+    headers: { 'X-Volunteer-Token': new URL(link).hash.slice(1) },
+    data: { days: [{ date, matin: { kind: 'all_day', site: 'les-essarts' } }] },
+  })
+  expect(saved.ok()).toBe(true)
+
+  const chart = await checkPlanning(scenario, 'les-essarts', {
     morning: '09:30 – 12:15',
     afternoon: '14:00 – 16:30',
     bands: ['09:30 – 12:15', '14:00 – 16:30'],
   })
+  const fullDayBand = await expectFullDayBandsAligned(chart, name, '09:30 – 12:15', '14:00 – 16:30')
+  const coworkerBand = await chart.getByLabel('Alix Matin E2E, 08:00 – 12:15', { exact: true }).boundingBox()
+  if (!coworkerBand) throw new Error('Bande de la présence du matin invisible.')
+  expect(coworkerBand.x + coworkerBand.width).toBeLessThanOrEqual(fullDayBand.x)
   await admin.getByRole('tab', { name: 'Liste' }).click()
   await expect(admin.getByRole('button', { name: `Retirer ${name} du repas` })).toBeVisible()
   const meal = admin.locator('section:visible').filter({ has: admin.getByText('repas', { exact: true }) })

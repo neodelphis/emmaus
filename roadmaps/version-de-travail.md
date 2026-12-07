@@ -250,7 +250,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     Les bandes qui se chevauchent sont réparties en colonnes ajustées à la largeur du
     graphique. Quand l'espace se réduit, les initiales passent sur deux lignes puis
     sont masquées. L’onglet Liste permet de consulter les noms. Une journée complète
-    affiche les deux demi-journées enregistrées, avec les initiales sur la première bande.
+    affiche les deux demi-journées enregistrées dans la même colonne, avec les
+    initiales sur les deux bandes lorsque leur largeur le permet.
     L’infobulle est rendue dans un
     portail, au-dessus du tracé et hors
     de la zone qui défile horizontalement, et se replace pour rester entièrement visible :

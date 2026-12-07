@@ -53,8 +53,8 @@ describe('daysToTimeline', () => {
     })])
     expect(mapped.availableCount).toBe(1)
     expect(mapped.entries).toMatchObject([
-      { ...MORNING, mealEligible: true, continuation: false },
-      { ...AFTERNOON, mealEligible: true, continuation: true },
+      { ...MORNING, mealEligible: true },
+      { ...AFTERNOON, mealEligible: true },
     ])
   })
 
