@@ -82,7 +82,7 @@ déjà créé. Dans ce cas, passe directement à l’édition.
 | --- | --- |
 | `PRODUCTION_HOST` | `emmaus.neodelphis.com`, sans `https://` |
 | `TRAEFIK_NETWORK` et `TRAEFIK_CERT_RESOLVER` | `proxy-net` et `letsencrypt` |
-| `IMAGE_TAG` | Laisse la valeur vide. GitHub Actions l’écrira après le premier déploiement réussi. |
+| `IMAGE_TAG` et `APP_VERSION` | Laisse les valeurs vides. GitHub Actions les écrira après le premier déploiement réussi. |
 | `POSTGRES_PASSWORD`, `POSTGRES_MIGRATOR_PASSWORD`, `POSTGRES_APP_PASSWORD` et `SECRET_KEY` | Garde les valeurs générées sur le VPS. |
 | `SEED_ADMIN` | `true` |
 | `ADMIN_EMAIL` et `ADMIN_GENDER` | L’adresse réelle du premier administrateur principal, puis `homme` ou `femme` |
@@ -199,10 +199,9 @@ depuis le dépôt `neodelphis/emmaus`.
 
 ## 5. Choisir la version et lancer le premier déploiement
 
-Pour le premier lancement, choisis le commit qui introduit le workflow dans
-`main`, ou une version plus récente. Attends que son déploiement staging ait
-réussi. Le workflow de production vérifie le commit exact avant toute connexion
-au VPS.
+Pour le premier lancement, choisis le commit de la version de lancement dans
+`main`. Attends que son déploiement staging ait réussi. Le workflow de production
+vérifie le commit exact avant toute connexion au VPS.
 
 **Sur ton Mac**, affiche les derniers déploiements staging réussis déclenchés par
 une mise à jour de `main`. Repère le commit voulu et relève le tag `sha-…` de sa ligne.
@@ -232,7 +231,9 @@ gh run watch --exit-status
 Choisis l’exécution **Déploiement production** proposée. Le workflow télécharge les
 deux images, crée la base au premier passage, exécute Alembic, démarre l’application et
 vérifie HTTPS. Il sauvegarde la base à chaque déploiement suivant et met à jour
-`IMAGE_TAG` dans `.env.production` seulement après le contrôle HTTPS.
+`IMAGE_TAG` et `APP_VERSION` dans `.env.production` après les contrôles HTTPS.
+La page **À propos** interroge le serveur pour afficher le tag de version
+`vX.Y.Z` associé au commit déployé, ou l’identifiant du commit s’il n’a pas de tag.
 
 ## 6. Vérifier le site et le premier compte
 
@@ -250,6 +251,7 @@ open https://emmaus.neodelphis.com/admin/connexion
    arrive, définis le nouveau mot de passe et reconnecte-toi avec celui-ci.
 3. Vérifie le planning et les horaires des deux sites. Teste l’envoi d’un lien
    bénévole vers une adresse que tu contrôles avant l’envoi général.
+4. Dans **À propos**, vérifie que la version correspond à celle que tu as déployée.
 
 **Sur le VPS**, après avoir validé le premier compte, ouvre `.env.production`.
 

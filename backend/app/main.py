@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -50,7 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Disponibilités des bénévoles Emmaüs",
-        version="1.0.0",
+        version=app_settings.app_version or version("emmaus-api"),
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
@@ -92,6 +93,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health(session: Session = Depends(get_db)) -> dict[str, str]:
         session.execute(text("SELECT 1"))
         return {"status": "ok"}
+
+    @app.get("/api/version", tags=["technique"])
+    def deployed_version(request: Request) -> dict[str, str]:
+        return {"version": request.app.version}
 
     app.include_router(public_volunteer.router)
     app.include_router(demo.router)
