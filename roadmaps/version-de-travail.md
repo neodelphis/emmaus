@@ -60,9 +60,9 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 8. **Horaires d'ouverture.** Table par jour de semaine (mardi = 1 … samedi = 5). Une
    modification ne touche pas aux réponses ; les nouvelles saisies sont validées contre
    les horaires courants.
-9. **Migrations.** La V1 locale crée le schéma avec `Base.metadata.create_all` au
-   démarrage. Aucune migration Alembic n'est introduite à ce stade ; il faudra en ajouter
-   une avant tout déploiement avec données persistantes.
+9. **Migrations.** Alembic gère le schéma PostgreSQL à partir de la révision initiale
+   `0001`. Un service Compose applique les révisions avant l’API. Les tests backend
+   construisent le schéma de la même façon et vérifient sa correspondance avec les modèles.
 10. **Base de test.** Les tests d'API utilisent PostgreSQL uniquement, via
     `TEST_DATABASE_URL` et la base `emmaus_test` créée par le script d'initialisation
     Docker. Aucun repli SQLite. Comme la suite supprime et recrée les tables, `pytest`
@@ -397,7 +397,6 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 - Vérifier la rotation de `SECRET_KEY` : les liens existants restent valides par leur
   empreinte, mais l'administration ne peut plus les copier ni les renvoyer avant
   régénération.
-- Ajouter des migrations versionnées (Alembic) avant tout déploiement distant.
 - Décider des limites de sécurité pour un usage hors réseau local (limitation des essais
   de connexion, en-têtes supplémentaires, sauvegardes).
 - Étendre la couverture des tests frontend (Vitest en place depuis les tests du planning) ;
@@ -437,9 +436,7 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 5. **Sécurité hors réseau local** : la V1 ne limite pas les tentatives de connexion et
    n'ajoute pas de second facteur. Confirmez-vous que ces sujets restent hors périmètre
    jusqu'au déploiement distant ?
-6. **Migrations** : faut-il introduire Alembic dès maintenant ou le réserver à la phase de
-   déploiement ?
-7. **Tests frontend** : **Vitest est retenu** pour les fonctions pures (le runbook et la CI
+6. **Tests frontend** : **Vitest est retenu** pour les fonctions pures (le runbook et la CI
    l'exécutent via `npm test`). Playwright reste à décider pour les parcours d'interface.
 
 ### Informations d'accès locales

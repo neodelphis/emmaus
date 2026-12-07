@@ -16,45 +16,17 @@ les réponses des bénévoles et les liens personnels sont **irremplaçables** �
 n'a pas de compte, son lien est son seul accès. Toutes les décisions ci-dessous découlent
 de cette différence.
 
-## 1. Migrations de schéma (Alembic) — priorité haute
+## 1. Migrations de schéma (Alembic)
 
-**Décision : à mettre en place juste avant la mise en production**, et à utiliser pour toute
-évolution du schéma ensuite.
+- [x] Révision initiale `0001` du schéma PostgreSQL, y compris les horaires initiaux.
+- [x] Les piles Docker exécutent les migrations avant l’API. L’API vérifie la révision
+      et refuse de démarrer sur un schéma incompatible.
+- [x] Les tests backend partent d’une base créée par Alembic et vérifient son modèle.
+- [ ] Valider le premier déploiement Alembic sur le VPS de staging. Les données y sont
+      fictives. Un nouveau volume est prévu et l’ancien reste disponible.
 
-Aujourd'hui, `backend/app/main.py` exécute une série de `ALTER TABLE … IF NOT EXISTS` et des
-backfills à chaque démarrage. Cela devient dangereux avec de vraies données :
-
-- **Pas d'historique ni de retour arrière** : aucun `downgrade()` n'existe pour annuler
-  une migration fautive.
-- **Course au démarrage** : plusieurs workers ou instances appliquent les `ALTER` et les
-  backfills simultanément.
-- **Aucune trace du niveau de schéma** : impossible de savoir quelle version une base
-  exécute, ni de bloquer un déploiement incompatible.
-- **Dette croissante** : chaque nouvelle colonne ajoute un `ALTER` supplémentaire dans
-  `lifespan`.
-
-**À faire :**
-
-- [ ] Ajouter `alembic` aux dépendances backend et un `alembic.ini`.
-- [ ] Créer `migrations/` avec une révision initiale qui reflète le schéma actuel.
-- [ ] Retirer les `ALTER TABLE` et backfills de `main.py` (`lifespan`).
-- [ ] Appliquer `alembic upgrade head` au démarrage du conteneur **avant** l'API, ou dans
-      le workflow de déploiement.
-- [ ] Ajouter un contrôle de version au démarrage (refuser de servir sur un schéma trop
-      ancien).
-- [ ] Documenter la procédure dans le README et `DEPLOYMENT_STAGING.md`.
-- [ ] Répéter la migration complète sur le staging avant la production.
-
-### À évaluer au même moment : factory d'application
-
-`app/main.py` appelle `create_app()` au niveau du module, donc l'import construit
-l'application et exige l'environnement complet. C'est l'origine des contournements dans
-`tests/conftest.py`, et cela gênerait un outil de migration qui doit importer les modèles.
-
-**Pertinence à décider seulement lors de la mise en production**, pas maintenant : ce n'est
-pas un défaut fonctionnel. Si l'introduction d'Alembic rend le contournement pénible, faire
-de `create_app()` une vraie factory (`uvicorn --factory app.main:create_app`, point d'entrée
-explicite, commande de conteneur et `conftest.py` mis à jour) ; sinon, laisser tel quel.
+La factory d’application reste en place. Les migrations importent les modèles sans
+charger l’application FastAPI.
 
 ## 2. Données de production
 
@@ -74,7 +46,7 @@ explicite, commande de conteneur et `conftest.py` mis à jour) ; sinon, laisser 
       `SECRET_KEY` invalide les sessions et rend illisibles les liens déjà chiffrés. En
       production, régénérer les liens demanderait de les renvoyer aux bénévoles — la clé doit
       donc être générée **une seule fois**, fixée avant la mise en service, et sauvegardée
-      hors du serveur.
+      dans le coffre de mots de passe.
 - [ ] Configurer le SMTP réel (OVH) avec `SMTP_USE_SSL=true` ou STARTTLS, et vérifier un
       envoi de bout en bout.
 - [ ] Vérifier que `.env.production` n'est **jamais** versionné et que ses droits sont
@@ -82,11 +54,16 @@ explicite, commande de conteneur et `conftest.py` mis à jour) ; sinon, laisser 
 
 ## 4. Sécurité et exploitation
 
+La pile de production et le générateur de secrets sont décrits dans le
+[guide de préparation](../docs/DEPLOYMENT_PRODUCTION.md). Le domaine prévu est
+`emmaus.neodelphis.com`, sur le VPS dédié `57.129.183.236`.
+
 - [ ] `COOKIE_SECURE=true` (HTTPS obligatoire).
 - [ ] Vérifier le HSTS et la redirection HTTPS côté Traefik.
 - [ ] Décider du sort de `/api/docs` (le fermer en production).
-- [ ] Mettre en place une **sauvegarde régulière** de PostgreSQL, avec une restauration
-      testée au moins une fois.
+- [x] Préparer une **sauvegarde PostgreSQL quotidienne** sur le VPS, avec sept
+      fichiers maximum. La rotation et la restauration ont été validées sur une pile isolée.
+- [ ] Programmer la sauvegarde et vérifier son premier passage sur le VPS.
 - [ ] Vérifier l'absence de connexion réseau sortante non nécessaire sur le VPS.
 - [ ] Vérifier la rotation des journaux et l'absence de données personnelles dans ceux-ci.
 

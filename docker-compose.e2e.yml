@@ -8,23 +8,34 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "emmaus_e2e", "-d", "emmaus_e2e"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "emmaus_e2e", "-d", "emmaus_e2e"]
       interval: 2s
       timeout: 3s
       retries: 20
 
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-api
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: &database-url postgresql+psycopg://emmaus_e2e:${EMMAUS_E2E_DB_PASSWORD:?}@db:5432/emmaus_e2e
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
+    image: ${COMPOSE_PROJECT_NAME}-api
     build: ./backend
     environment:
       APP_ENV: e2e
-      DATABASE_URL: postgresql+psycopg://emmaus_e2e:${EMMAUS_E2E_DB_PASSWORD:?}@db:5432/emmaus_e2e
+      DATABASE_URL: *database-url
       SECRET_KEY: ${EMMAUS_E2E_SECRET_KEY:?}
       ADMIN_EMAIL: ${EMMAUS_E2E_ADMIN_EMAIL:?}
       ADMIN_PASSWORD: ${EMMAUS_E2E_ADMIN_PASSWORD:?}
       ADMIN_GENDER: femme
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
       interval: 2s
