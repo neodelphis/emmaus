@@ -290,12 +290,10 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     la valeur proposée** change d'apparence : fond jaune clair (`amber-100`) et liseré jaune
     plus foncé (`amber-500`) autour. Par exemple, une proposition du samedi après-midi ne
     colore que le bouton **Après-midi** ; les autres boutons gardent leur style habituel, et
-    le cadre du jour n'est pas teinté. Quand la valeur proposée est sélectionnée, l'ambre
-    remplace la bordure du choix (vert pour une journée entière, bleu pour une
-    demi-journée) et l'icône prend la teinte ambre. Ce marquage disparaît **dès que le
+    le cadre du jour n'est pas teinté. Ce marquage disparaît **dès que le
     bénévole agit sur le jour** : au premier clic, y compris sur « Valider », le
-    bouton reprend la couleur de son type (vert pour une journée entière,
-    bleu pour une demi-journée) et le bandeau se retire ; les autres jours proposés
+    bouton et ses horaires prennent le même fond vert clair, et le bandeau se retire.
+    Les autres jours proposés
     gardent le leur jusqu'à leur propre décision. Après l'enregistrement, plus aucun
     jour n'est démarqué : la période s'affiche comme une réponse, avec le badge
     « Réponse enregistrée », et la référence de comparaison est rechargée pour que le
@@ -312,7 +310,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     ayant enregistré une présence, par site et par demi-journée. Les propositions et les
     brouillons restent personnels. La liste ne contient ni nom de famille, ni horaire
     individuel, ni identifiant. Deux bénévoles portant le même prénom apparaissent
-    chacun dans la liste.
+    chacun dans la liste. Le bouton **Présences** porte un liseré bleu et ouvre
+    un panneau sur fond bleu clair.
 
 42. **Semaine en liste dans l’espace bénévole.** Sous le chapeau, chaque jour
     modifiable affiche sa date et l’état de la réponse. Tous les jours sont ouverts

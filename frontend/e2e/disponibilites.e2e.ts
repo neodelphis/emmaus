@@ -222,6 +222,27 @@ for (const [choice, hours] of [['Matin', '08:00 – 12:15'], ['Après-midi', '14
   })
 }
 
+test('les choix de disponibilité et leurs horaires partagent le même fond vert', async ({
+  scenario: { day },
+}) => {
+  const green = 'rgb(236, 253, 245)'
+  const hours = day.getByRole('group', { name: 'Horaires', exact: true })
+  for (const label of ['Matin', 'Après-midi']) {
+    const choice = day.getByRole('button', { name: label, exact: true })
+    await choice.click()
+    await expect(choice).toHaveCSS('background-color', green)
+    await expect(hours).toHaveCSS('background-color', green)
+  }
+  await day.getByRole('button', { name: 'Ajouter aussi le matin' }).click()
+  await expect(day.getByRole('group', { name: 'Horaires du second créneau' }))
+    .toHaveCSS('background-color', green)
+
+  const fullDay = day.locator('label').filter({ hasText: 'Toute la journée' })
+  await fullDay.click()
+  await expect(fullDay).toHaveCSS('background-color', green)
+  await expect(hours).toHaveCSS('background-color', green)
+})
+
 async function verifyFullDay(scenario: Scenario) {
   const { day, date } = scenario
   const choice = day.getByRole('radio', { name: 'Toute la journée' })
@@ -706,8 +727,11 @@ test('le bénévole affiche les prénoms par demi-journée et par site', async (
 
   const toggle = day.getByRole('button', { name: 'Présences', exact: true })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toHaveCSS('border-top-color', 'rgb(2, 132, 199)')
+  await expect(toggle).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await toggle.click()
   const essarts = day.getByRole('region', { name: 'Présences déclarées aux Essarts' })
+  await expect(essarts).toHaveCSS('background-color', 'rgb(240, 249, 255)')
   await expect(essarts.locator('dd').first()).toContainText(firstName)
   await expect(essarts.locator('dd').last()).not.toContainText(firstName)
   await expect(essarts).not.toContainText(lastName)
