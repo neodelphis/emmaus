@@ -105,7 +105,7 @@ export const api = {
     })
   },
   forgotPassword(email: string) {
-    return request<{ message: string }>(
+    return request<{ message: string; show_mailhog?: boolean }>(
       '/api/admin/auth/forgot-password',
       json({ email }),
     )

@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
+from app.deps import get_settings
 from app.services.login_throttle import FAILED_LOGIN_LIMIT
 from tests.conftest import login
 
@@ -61,6 +64,26 @@ def test_forgot_password_is_generic_for_unknown_account(client, sent_emails) -> 
     )
     assert response.status_code == 202
     assert sent_emails == []
+
+
+@pytest.mark.parametrize(
+    ("environment", "smtp_host", "show_mailhog"),
+    [
+        ("local", "mailhog", True),
+        ("local", "smtp.example.com", False),
+        ("staging", "mailhog", False),
+        ("production", "mailhog", False),
+    ],
+)
+def test_forgot_password_mailhog_hint_is_local(client, settings, environment, smtp_host, show_mailhog):
+    client.app.dependency_overrides[get_settings] = lambda: settings.model_copy(
+        update={"app_env": environment, "smtp_host": smtp_host}
+    )
+    response = client.post(
+        "/api/admin/auth/forgot-password", json={"email": "inconnu@example.com"}
+    )
+    assert response.status_code == 202
+    assert response.json()["show_mailhog"] is show_mailhog
 
 
 def test_forgot_password_response_does_not_depend_on_email_delivery(

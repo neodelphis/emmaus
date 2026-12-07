@@ -60,6 +60,11 @@ class ForgotPasswordIn(BaseModel):
     email: EmailStr
 
 
+class ForgotPasswordOut(BaseModel):
+    message: str
+    show_mailhog: bool
+
+
 class ResetPasswordIn(BaseModel):
     token: str = Field(min_length=10, max_length=256)
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
@@ -257,10 +262,6 @@ class WeekViewOut(BaseModel):
     opening_hours: list[OpeningHoursOut]
     options: list[PeriodOptionOut]
     volunteers: list[WeekVolunteerOut]
-
-
-class MessageOut(BaseModel):
-    message: str
 
 
 class DemoAccountOut(BaseModel):

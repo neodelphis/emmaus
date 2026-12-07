@@ -8,7 +8,7 @@ import { Logo } from '../components/ui/Logo'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [confirmation, setConfirmation] = useState<{ show_mailhog?: boolean } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -17,8 +17,7 @@ export function ForgotPasswordPage() {
     setError(null)
     setLoading(true)
     try {
-      await api.forgotPassword(email.trim())
-      setSent(true)
+      setConfirmation(await api.forgotPassword(email.trim()))
     } catch (caught) {
       setError(
         caught instanceof ApiError
@@ -37,7 +36,7 @@ export function ForgotPasswordPage() {
           <Logo variant="dark" />
         </div>
         <div className="card p-6 sm:p-8">
-          {sent ? (
+          {confirmation ? (
             <div className="text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
                 <MailCheck className="h-6 w-6" aria-hidden />
@@ -48,9 +47,11 @@ export function ForgotPasswordPage() {
                 un courriel contenant un lien de réinitialisation vient d'être envoyé. Le lien
                 est valable une heure.
               </p>
-              <p className="mt-3 text-sm text-stone-400">
-                En développement local, consultez MailHog pour lire le message.
-              </p>
+              {confirmation.show_mailhog && (
+                <p className="mt-3 text-sm text-stone-400">
+                  En développement local, consultez MailHog pour lire le message.
+                </p>
+              )}
               <Link
                 to="/admin/connexion"
                 className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline"

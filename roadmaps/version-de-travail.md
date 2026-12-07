@@ -176,7 +176,8 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
     authentification sans chiffrement disponible est **refusée** (`EmailDeliveryError`
     journalisée, aucun envoi) : les identifiants ne transitent jamais en clair. MailHog
     n'annonce pas STARTTLS et n'exige pas d'identifiants : le développement local reste
-    inchangé.
+    inchangé. La confirmation de réinitialisation affiche l’indication sur MailHog
+    uniquement en local lorsque MailHog reçoit les courriels.
 27. **Limitation des connexions.** Après **5 échecs** de connexion sur une fenêtre
     glissante de **15 minutes**, `/api/admin/auth/login` répond **429** jusqu'à expiration.
     Le compte est suivi par adresse courriel **et** par IP (deux compteurs indépendants) :
