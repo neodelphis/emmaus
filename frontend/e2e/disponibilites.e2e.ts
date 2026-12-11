@@ -473,8 +473,20 @@ test.describe('sur mobile', () => {
     await volunteer.setViewportSize({ width: 320, height: 844 })
     await expect(volunteer.getByRole('heading', { level: 1 })).toHaveCSS('font-size', '28px')
     await expect(volunteer.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '20px')
-    await expect(volunteerDayToggle(volunteer, date).getByText(formatFullDayDate(date), { exact: true }))
-      .toHaveCSS('font-size', '16px')
+    const dateToggle = volunteerDayToggle(volunteer, date)
+    const dayLabel = dateToggle.getByText(formatFullDayDate(date), { exact: true })
+    await expect(dayLabel).toHaveCSS('font-size', '16px')
+    await expect(dayLabel).toHaveCSS('color', 'rgb(6, 95, 70)')
+    const dayCard = volunteer.getByRole('article').filter({ has: dateToggle })
+    await expect(dayCard).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(dayCard).toHaveCSS('border-top-left-radius', '12px')
+    const weekPanel = volunteer.getByRole('navigation', { name: 'Semaines de disponibilité' }).locator('..')
+    await expect(weekPanel).toHaveCSS('background-color', 'rgb(245, 245, 244)')
+    await expect(weekPanel).toHaveCSS('border-top-left-radius', '16px')
+    await expect(weekPanel).toHaveCSS('border-top-right-radius', '16px')
+    expect(await dayCard.evaluate((card) =>
+      card.nextElementSibling!.getBoundingClientRect().top - card.getBoundingClientRect().bottom,
+    )).toBe(10)
     await expect(volunteer.getByText('À renseigner', { exact: true })).toHaveCSS('font-size', '14px')
 
     await day.getByRole('button', { name: 'Matin', exact: true }).click()
