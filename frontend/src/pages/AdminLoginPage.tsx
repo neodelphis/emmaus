@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, FlaskConical, ShieldCheck, Smartphone, Sparkles, UserRound } from 'lucide-react'
+import { usePublicDemo } from '../demo'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
 import { Button } from '../components/ui/Button'
@@ -9,6 +10,7 @@ import { Logo } from '../components/ui/Logo'
 import type { DemoAccounts } from '../types'
 
 export function AdminLoginPage() {
+  const publicDemo = usePublicDemo()
   const { user, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -217,8 +219,9 @@ export function AdminLoginPage() {
                   Accès rapide de démonstration
                 </p>
                 <p className="mt-1 text-sm text-amber-800/80">
-                  Environnement de test uniquement. Ces boutons n'existent pas en
-                  production.
+                  {publicDemo
+                    ? 'Essayez le planning, la gestion des bénévoles ou la déclaration de disponibilités.'
+                    : 'Environnement de test.'}
                 </p>
 
                 {demo.admins.length > 0 && (

@@ -78,6 +78,8 @@ class EmailService:
             raise EmailDeliveryError("Le courriel n'a pas pu être envoyé.") from exc
 
     def send_volunteer_link(self, *, to: str, name: str, link: str) -> None:
+        if self.settings.public_demo:
+            return
         self._send(
             to=to,
             subject="Vos disponibilités Emmaüs",
@@ -92,6 +94,8 @@ class EmailService:
         )
 
     def send_password_reset(self, *, to: str, link: str) -> None:
+        if self.settings.public_demo:
+            return
         self._send(
             to=to,
             subject="Réinitialisation de votre mot de passe Emmaüs",

@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { ArrowLeft, MailCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import { usePublicDemo } from '../demo'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Logo } from '../components/ui/Logo'
 
 export function ForgotPasswordPage() {
+  const publicDemo = usePublicDemo()
   const [email, setEmail] = useState('')
   const [confirmation, setConfirmation] = useState<{ show_mailhog?: boolean } | null>(null)
   const [loading, setLoading] = useState(false)
@@ -43,9 +45,13 @@ export function ForgotPasswordPage() {
               </div>
               <h1 className="mt-4 text-page-title font-bold text-stone-900">Demande envoyée</h1>
               <p className="mt-2 text-sm leading-relaxed text-stone-500">
-                Si un compte existe pour <span className="font-medium text-stone-700">{email}</span>,
-                un courriel contenant un lien de réinitialisation vient d'être envoyé. Le lien
-                est valable une heure.
+                {publicDemo ? 'Envoi simulé dans la démonstration.' : (
+                  <>
+                    Si un compte existe pour <span className="font-medium text-stone-700">{email}</span>,
+                    un courriel contenant un lien de réinitialisation vient d'être envoyé. Le lien
+                    est valable une heure.
+                  </>
+                )}
               </p>
               {confirmation.show_mailhog && (
                 <p className="mt-3 text-sm text-stone-400">
@@ -64,8 +70,9 @@ export function ForgotPasswordPage() {
             <>
               <h1 className="text-page-title font-bold text-stone-900">Mot de passe oublié</h1>
               <p className="mt-1.5 text-sm text-stone-500">
-                Indiquez l'adresse de votre compte administrateur. Nous vous enverrons un lien
-                pour choisir un nouveau mot de passe.
+                {publicDemo
+                  ? 'Indiquez une adresse fictive pour simuler l’envoi d’un lien de réinitialisation.'
+                  : 'Indiquez l’adresse de votre compte administrateur pour recevoir un lien de réinitialisation.'}
               </p>
               {error && (
                 <div

@@ -39,6 +39,7 @@ from app.security import (
     hash_token,
     verify_password,
 )
+from app.services.demo import DEMO_ADMIN_EMAILS, check_demo_capacity
 from app.services.emails import EmailDeliveryError, EmailService
 from app.services.links import LinkService
 from app.services.login_throttle import FAILED_LOGIN_WINDOW_SECONDS, LoginThrottle
@@ -82,7 +83,10 @@ def login(
 ) -> AdminOut:
     account = str(payload.email).lower()
     client_ip = request.client.host if request.client else None
-    if throttle.is_blocked(account=account, client_ip=client_ip):
+    throttle_account = account
+    if settings.public_demo and account in DEMO_ADMIN_EMAILS:
+        throttle_account = client_ip or "demo"
+    if throttle.is_blocked(account=throttle_account, client_ip=client_ip):
         # Message distinct des identifiants erronés : l'utilisateur légitime comprend
         # qu'il doit patienter au lieu de croire à une faute de frappe.
         raise HTTPException(
@@ -99,18 +103,18 @@ def login(
     if admin is None:
         # Coût de vérification équivalent à celui d'un compte existant.
         verify_password(payload.password, DUMMY_PASSWORD_HASH)
-        throttle.register_failure(account=account, client_ip=client_ip)
+        throttle.register_failure(account=throttle_account, client_ip=client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Adresse courriel ou mot de passe incorrect.",
         )
     if not verify_password(payload.password, admin.password_hash):
-        throttle.register_failure(account=account, client_ip=client_ip)
+        throttle.register_failure(account=throttle_account, client_ip=client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Adresse courriel ou mot de passe incorrect.",
         )
-    throttle.reset(account=account, client_ip=client_ip)
+    throttle.reset(account=throttle_account, client_ip=client_ip)
     token = create_session_token(admin.id, settings, session_version=admin.session_version)
     _set_session_cookie(response, token, settings)
     return AdminOut.model_validate(admin)
@@ -167,6 +171,9 @@ def forgot_password(
     settings: Settings = Depends(get_settings),
     email_service: EmailService = Depends(get_email_service),
 ) -> ForgotPasswordOut | Response:
+    if settings.public_demo:
+        return ForgotPasswordOut(message="Envoi simulé dans la démonstration.", show_mailhog=False)
+
     admin = session.scalar(
         select(AdminUser).where(AdminUser.email == str(payload.email).lower())
     )
@@ -257,7 +264,10 @@ def create_administrator(
     payload: CreateAdminIn,
     session: Session = Depends(get_db),
     _: AdminUser = Depends(require_super_admin),
+    settings: Settings = Depends(get_settings),
 ) -> AdminOut:
+    if settings.public_demo:
+        check_demo_capacity(session, AdminUser)
     email = str(payload.email).lower()
     existing = session.scalar(select(AdminUser).where(AdminUser.email == email))
     if existing is not None:

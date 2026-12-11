@@ -75,6 +75,9 @@ function volunteerHeaders(token: string): HeadersInit {
 }
 
 export const api = {
+  getDemoStatus() {
+    return request<{ public_demo: boolean }>('/api/demo/status')
+  },
   getVersion() {
     return request<{ version: string }>('/api/version', { cache: 'no-store' })
   },

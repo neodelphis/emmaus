@@ -10,22 +10,19 @@ from app.config import Settings
 from app.deps import get_db, get_settings
 from app.models import Volunteer
 from app.schemas import DemoAccountOut, DemoAccountsOut, DemoVolunteerOut
+from app.services.demo import (
+    DEMO_ADMIN_EMAIL,
+    DEMO_ADMIN_PASSWORD,
+    DEMO_SUPER_ADMIN_EMAIL,
+    DEMO_SUPER_ADMIN_PASSWORD,
+    DEMO_VOLUNTEER_EMAILS,
+)
 from app.services.links import LinkService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/demo", tags=["démonstration"])
 
-# Compte créé par `scripts/seed_demo.py`. Ces identifiants sont publics par
-# construction : ils n'existent qu'en local et en staging.
-DEMO_DOMAIN = "@demo.emmaus.fr"
-DEMO_ADMIN_EMAIL = f"admin.test{DEMO_DOMAIN}"
-DEMO_ADMIN_PASSWORD = "test-admin-123"
-DEMO_SUPER_ADMIN_EMAIL = f"principal.test{DEMO_DOMAIN}"
-DEMO_SUPER_ADMIN_PASSWORD = "test-principal-123"
-
-# Environnements où les raccourcis sont autorisés. La production n'y figure
-# jamais ; un nom inconnu ou vide désactive les raccourcis.
 DEMO_ENVIRONMENTS = frozenset({"local", "test", "staging"})
 
 # Bénévoles proposés en accès direct, par prénom et nom : un profil avec un
@@ -47,7 +44,12 @@ def _is_demo_environment(settings: Settings) -> bool:
     mal orthographié désactive les raccourcis plutôt que de les ouvrir.
     """
     environment = settings.app_env.strip().lower()
-    return environment in DEMO_ENVIRONMENTS
+    return settings.public_demo or environment in DEMO_ENVIRONMENTS
+
+
+@router.get("/status")
+def demo_status(settings: Settings = Depends(get_settings)) -> dict[str, bool]:
+    return {"public_demo": settings.public_demo}
 
 
 @router.get("/accounts", response_model=DemoAccountsOut)
@@ -78,11 +80,13 @@ def get_demo_accounts(
     # ils sont lus dans la même base que les autres données.
     link_service = LinkService(settings)
     volunteers = []
+    identity = (
+        Volunteer.email.in_(DEMO_VOLUNTEER_EMAILS)
+        if settings.public_demo
+        else tuple_(Volunteer.first_name, Volunteer.last_name).in_(DEMO_VOLUNTEER_NAMES)
+    )
     rows = session.scalars(
-        select(Volunteer).where(
-            Volunteer.is_active.is_(True),
-            tuple_(Volunteer.first_name, Volunteer.last_name).in_(DEMO_VOLUNTEER_NAMES),
-        )
+        select(Volunteer).where(Volunteer.is_active.is_(True), identity)
     ).all()
     # L'ordre suit la liste du raccourci plutôt que celui de la requête.
     order = {name: index for index, name in enumerate(DEMO_VOLUNTEER_NAMES)}

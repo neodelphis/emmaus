@@ -16,13 +16,15 @@ restent donc cohérents à chaque nouvelle génération.
 
 from __future__ import annotations
 
+import argparse
 import sys
 import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Literal
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -46,15 +48,14 @@ from app.models import AdminUser, AvailabilityResponse, DayAvailability, Volunte
 from app.schema import require_current_schema
 from app.security import hash_password
 from app.services.bootstrap import ensure_site_opening_hours
+from app.services.demo import (
+    DEMO_ADMIN_EMAIL,
+    DEMO_ADMIN_PASSWORD,
+    DEMO_SUPER_ADMIN_EMAIL,
+    DEMO_SUPER_ADMIN_PASSWORD,
+)
+from app.services.demo import DEMO_DOMAIN as DEMO_DOMAIN
 from app.services.links import LinkService
-
-DEMO_DOMAIN = "@demo.emmaus.fr"
-DEMO_ADMIN_EMAIL = f"admin.test{DEMO_DOMAIN}"
-DEMO_ADMIN_PASSWORD = "test-admin-123"
-# Administrateur principal de démonstration : il dispose de la modification des
-# horaires et de la création de comptes, pour tester les deux rôles.
-DEMO_SUPER_ADMIN_EMAIL = f"principal.test{DEMO_DOMAIN}"
-DEMO_SUPER_ADMIN_PASSWORD = "test-principal-123"
 
 DayKind = Literal["all_day", "slot"]
 PeriodKey = Literal["history", "current", "next"]
@@ -851,11 +852,21 @@ def _add_response(session: Session, volunteer: Volunteer, planned: PlannedRespon
 
 
 def seed_demo(
-    settings: Settings | None = None, plan: DemoPlan | None = None
+    settings: Settings | None = None,
+    plan: DemoPlan | None = None,
+    *,
+    reset_public_demo: bool = False,
 ) -> list[tuple[str, str, bool]]:
     settings = settings or get_settings()
     if settings.app_env.lower() in {"production", "prod"}:
         raise SystemExit("Le jeu de démonstration est interdit en production.")
+
+    if reset_public_demo and (
+        not settings.public_demo or make_url(settings.database_url).database != "emmaus_demo"
+    ):
+        raise SystemExit("La réinitialisation exige APP_ENV=demo et la base emmaus_demo.")
+    if settings.public_demo and not reset_public_demo:
+        raise SystemExit("Utilisez --reset-public-demo sur l’instance publique.")
 
     engine = create_engine(settings.database_url, pool_pre_ping=True)
     with engine.connect() as connection:
@@ -864,13 +875,20 @@ def seed_demo(
     plan = plan or build_demo_plan(today_paris())
 
     with Session(engine) as session:
+        if reset_public_demo:
+            session.execute(text("SET LOCAL lock_timeout = '5s'"))
+            session.execute(text(
+                "TRUNCATE admin_users, availability_responses, day_availabilities, "
+                "meal_exclusions, password_reset_tokens, site_opening_hours, volunteers"
+            ))
+        else:
+            existing = session.scalars(
+                select(Volunteer).where(Volunteer.email.like(f"%{DEMO_DOMAIN}"))
+            ).all()
+            for volunteer in existing:
+                session.delete(volunteer)
+            session.flush()
         ensure_site_opening_hours(session)
-        existing = session.scalars(
-            select(Volunteer).where(Volunteer.email.like(f"%{DEMO_DOMAIN}"))
-        ).all()
-        for volunteer in existing:
-            session.delete(volunteer)
-        session.commit()
 
         volunteers: dict[str, Volunteer] = {}
         links: dict[str, str] = {}
@@ -928,8 +946,15 @@ def seed_demo(
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Charge les données fictives Emmaüs.")
+    parser.add_argument("--reset-public-demo", action="store_true")
+    args = parser.parse_args()
     settings = get_settings()
     plan = build_demo_plan(today_paris())
+    if args.reset_public_demo:
+        seed_demo(settings, plan, reset_public_demo=True)
+        print("Démonstration réinitialisée.")
+        return 0
     rows = seed_demo(settings, plan)
     current = plan.visible_starts[0]
     active = sum(1 for spec in plan.volunteers if spec.is_active)

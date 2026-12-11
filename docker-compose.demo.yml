@@ -1,0 +1,100 @@
+name: emmaus-demo
+
+x-api-image: &api-image ghcr.io/neodelphis/emmaus/backend:${IMAGE_TAG:?Définir IMAGE_TAG}
+x-database-url: &database-url postgresql+psycopg://emmaus_demo:${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD}@db:5432/emmaus_demo
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: emmaus_demo
+      POSTGRES_DB: emmaus_demo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "emmaus_demo", "-d", "emmaus_demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+
+  migrate:
+    image: *api-image
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    image: *api-image
+    restart: unless-stopped
+    # Seul le réseau privé du projet atteint l'API. Nginx relaie l'IP de Traefik.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--forwarded-allow-ips=*"]
+    environment:
+      APP_ENV: demo
+      APP_VERSION: ${IMAGE_TAG:?Définir IMAGE_TAG}
+      DATABASE_URL: *database-url
+      SECRET_KEY: ${SECRET_KEY:?Définir SECRET_KEY}
+      FRONTEND_URL: https://emmaus.demo.neodelphis.ovh
+      SEED_ADMIN: "false"
+      COOKIE_SECURE: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    logging: *logging
+
+  web:
+    image: ghcr.io/neodelphis/emmaus/frontend:${IMAGE_TAG:?Définir IMAGE_TAG}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - default
+      - proxy-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy-net
+      traefik.http.routers.emmaus-demo.rule: "Host(`emmaus.demo.neodelphis.ovh`)"
+      traefik.http.routers.emmaus-demo.entrypoints: websecure
+      traefik.http.routers.emmaus-demo.tls.certresolver: letsencrypt
+      traefik.http.routers.emmaus-demo.service: emmaus-demo
+      traefik.http.routers.emmaus-demo.middlewares: emmaus-demo-noindex
+      traefik.http.routers.emmaus-demo-creation.rule: "Host(`emmaus.demo.neodelphis.ovh`) && Method(`POST`) && (Path(`/api/admin/volunteers`) || Path(`/api/admin/auth/administrators`))"
+      traefik.http.routers.emmaus-demo-creation.entrypoints: websecure
+      traefik.http.routers.emmaus-demo-creation.tls.certresolver: letsencrypt
+      traefik.http.routers.emmaus-demo-creation.service: emmaus-demo
+      traefik.http.routers.emmaus-demo-creation.middlewares: emmaus-demo-noindex,emmaus-demo-limit
+      traefik.http.services.emmaus-demo.loadbalancer.server.port: "80"
+      traefik.http.middlewares.emmaus-demo-noindex.headers.customresponseheaders.X-Robots-Tag: noindex
+      traefik.http.middlewares.emmaus-demo-limit.ratelimit.average: "5"
+      traefik.http.middlewares.emmaus-demo-limit.ratelimit.period: "1m"
+      traefik.http.middlewares.emmaus-demo-limit.ratelimit.burst: "5"
+    logging: *logging
+
+networks:
+  proxy-net:
+    external: true
+
+volumes:
+  postgres_data:
