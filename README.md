@@ -390,3 +390,8 @@ OVH et rollback) est décrite dans
 Le [guide de préparation de production](docs/deployment_production.md) décrit le
 Compose, la configuration des secrets, les sept sauvegardes locales et le
 déploiement manuel d’une version validée sur le staging.
+
+## Licence
+
+Le code source et sa documentation sont diffusés sous [licence MIT](LICENSE).
+Les logos et marques d’Emmaüs restent soumis aux droits de leurs titulaires.
