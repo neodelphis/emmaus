@@ -214,7 +214,7 @@ export function DayEditor({
   }
 
   return (
-    <article>
+    <article className="rounded-xl bg-white px-1.5 sm:px-2">
       <h3 aria-labelledby={`${editorId}-date`}>
         <button
           type="button"

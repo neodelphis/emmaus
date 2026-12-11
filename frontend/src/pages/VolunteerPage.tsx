@@ -311,7 +311,7 @@ export function VolunteerPage() {
       </header>
 
       <main className="relative z-10 -mt-16 mx-auto max-w-3xl pb-12 sm:px-4">
-        <div className="rounded-t-2xl bg-white px-3 pt-4 sm:rounded-2xl sm:border sm:border-stone-200 sm:px-6 sm:pt-6">
+        <div className="rounded-t-2xl bg-stone-100 px-3 pt-4 sm:rounded-2xl sm:border sm:border-stone-200 sm:px-6 sm:pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="mt-0.5 text-xl font-semibold text-stone-900">
@@ -404,7 +404,7 @@ export function VolunteerPage() {
             </div>
           ) : (
             <>
-              <div className="mt-5 divide-y divide-stone-200 border-y border-stone-200">
+              <div className="-mx-1.5 mt-5 grid gap-2.5 pb-2.5 sm:-mx-2">
                 {editableDays.map((day) => {
                   const draft = drafts[day.date] ?? baseline[day.date]
                   if (!draft) return null
