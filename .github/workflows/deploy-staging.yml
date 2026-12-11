@@ -156,6 +156,30 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Résoudre la version de l’application
+        id: version
+        shell: bash
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+            echo "Le tag de l’image n’est pas valide." >&2
+            exit 1
+          fi
+          app_version="$IMAGE_TAG"
+          image_commit="${IMAGE_TAG#sha-}"
+          if [[ "$IMAGE_TAG" =~ ^sha-[0-9a-f]{40}$ ]] &&
+            git cat-file -e "$image_commit^{commit}" 2>/dev/null; then
+            release_tags=$(git -c versionsort.suffix=- tag --points-at "$image_commit" --sort=-version:refname)
+            while IFS= read -r release_tag; do
+              if [[ "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+                app_version="${release_tag#v}"
+                break
+              fi
+            done <<< "$release_tags"
+          fi
+          printf 'app_version=%s\n' "$app_version" >> "$GITHUB_OUTPUT"
 
       - name: Copier le Compose staging
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
@@ -176,13 +200,14 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_ACTOR: ${{ github.actor }}
           IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
           DEPLOY_PATH: ${{ secrets.STAGING_DEPLOY_PATH }}
         with:
           host: ${{ secrets.STAGING_HOST }}
           username: ${{ secrets.STAGING_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
           port: ${{ secrets.STAGING_PORT || 22 }}
-          envs: GHCR_TOKEN,GHCR_ACTOR,IMAGE_TAG,DEPLOY_PATH
+          envs: GHCR_TOKEN,GHCR_ACTOR,IMAGE_TAG,APP_VERSION,DEPLOY_PATH
           command_timeout: 10m
           script: |
             set -eu
@@ -232,10 +257,13 @@ jobs:
             docker compose --env-file .env.staging -f docker-compose.staging.yml ps
 
       - name: Vérifier l'accès public
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
           for attempt in $(seq 1 60); do
             if curl -fsS --max-time 10 "$STAGING_URL/" >/dev/null 2>&1 \
-              && curl -fsS --max-time 10 "$STAGING_URL/api/health" | grep -q '"status":"ok"'; then
+              && curl -fsS --max-time 10 "$STAGING_URL/api/health" | grep -q '"status":"ok"' \
+              && curl -fsS --max-time 10 "$STAGING_URL/api/version" | jq -e --arg version "$APP_VERSION" '.version == $version' >/dev/null; then
               echo "Staging disponible et API saine (tentative $attempt)."
               exit 0
             fi

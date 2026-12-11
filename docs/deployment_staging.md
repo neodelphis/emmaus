@@ -201,6 +201,12 @@ gh run watch
 Après le premier déploiement, se connecter avec les identifiants
 `ADMIN_EMAIL` / `ADMIN_PASSWORD` du fichier `.env.staging`.
 
+Dans **À propos**, la version correspond au tag Git du commit de l’image, par
+exemple `1.0.2-rc.1` pour `v1.0.2-rc.1`. Sans tag de version, l’application
+affiche l’identifiant `sha-<commit>`. Après avoir ajouté un tag Git à un commit
+déjà déployé, relancer le déploiement de son image par la procédure de
+[redéploiement sans build](#8-rollback) pour actualiser la version affichée.
+
 > **Passage à Alembic.** Le premier déploiement utilise un nouveau volume
 > `emmaus_staging_alembic_data`. L'ancien volume reste sur le VPS et les
 > données fictives ne sont pas reprises. Recharger le [jeu de démonstration](#recharger-le-jeu-de-démonstration)
