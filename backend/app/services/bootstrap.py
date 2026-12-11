@@ -36,7 +36,6 @@ def ensure_site_opening_hours(session: Session) -> None:
                         afternoon_start_time=DEFAULT_OPENING.afternoon.open_time,
                     )
                 )
-    session.commit()
 
 
 def ensure_first_admin(session: Session, settings: Settings) -> None:

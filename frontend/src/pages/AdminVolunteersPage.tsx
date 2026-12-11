@@ -28,6 +28,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { cn } from '../lib/cn'
 import { byFirstThenLastName } from '../lib/names'
 import { useToast } from '../toast'
+import { usePublicDemo } from '../demo'
 import type { Site, SiteCode, Volunteer } from '../types'
 
 interface LinkModalState {
@@ -366,6 +367,7 @@ function VolunteerFormModal({
 
 export function AdminVolunteersPage() {
   const toast = useToast()
+  const publicDemo = usePublicDemo()
   const [volunteers, setVolunteers] = useState<Volunteer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -467,7 +469,9 @@ export function AdminVolunteersPage() {
     await runBusy(volunteer.id, async () => {
       try {
         await api.sendVolunteerLink(volunteer.id)
-        toast.success('Le lien a été envoyé par courriel.')
+        toast.success(publicDemo
+          ? 'Envoi simulé. Vous pouvez copier le lien depuis la fiche.'
+          : 'Le lien a été envoyé par courriel.')
       } catch (caught) {
         toast.error(
           caught instanceof ApiError ? caught.message : 'L’envoi a échoué.',

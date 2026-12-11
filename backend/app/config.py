@@ -65,6 +65,10 @@ class Settings(BaseSettings):
         return value
 
     @property
+    def public_demo(self) -> bool:
+        return self.app_env == "demo"
+
+    @property
     def secret(self) -> str:
         return self.secret_key.get_secret_value()
 

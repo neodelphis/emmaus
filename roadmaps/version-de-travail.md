@@ -444,3 +444,13 @@ d'implémentation ci-dessous (points 30 à 34), backend et interface livrés.
 
 Les identifiants du premier administrateur et les secrets locaux sont dans `.env`, qui
 n'est pas versionné. Ils sont créés aléatoirement dans cet environnement de travail.
+
+### Démonstration publique
+
+Une instance dédiée, accessible depuis la vitrine Neodelphis, permet d’essayer les
+parcours bénévole et administration. Elle utilise des données fictives et simule les
+courriels. La base est remise à zéro chaque jour à 4 h, heure de Paris. Elle peut
+contenir au plus 50 fiches bénévoles et 8 comptes administrateurs. Les trois fiches
+d’accès rapide sont protégées pour garder un parcours bénévole disponible.
+
+Voir le [guide de déploiement](../docs/deployment_demo.md).

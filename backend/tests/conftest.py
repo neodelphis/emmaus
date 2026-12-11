@@ -104,6 +104,7 @@ def clean_database(client, engine):
         session.commit()
     with Session(engine) as session:
         ensure_site_opening_hours(session)
+        session.commit()
     yield
 
 

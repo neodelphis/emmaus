@@ -8,7 +8,15 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_db, get_email_service, get_link_service, get_today, require_admin
+from app.config import Settings
+from app.deps import (
+    get_db,
+    get_email_service,
+    get_link_service,
+    get_settings,
+    get_today,
+    require_admin,
+)
 from app.domain.availability import (
     DEFAULT_OPENING,
     HALF_DAY_AFTERNOON,
@@ -30,6 +38,7 @@ from app.schemas import (
     VolunteerUpdateIn,
 )
 from app.services.availability import load_opening_hours, recorded_presence, schedule_for
+from app.services.demo import check_demo_capacity, protect_demo_volunteer
 from app.services.emails import EmailDeliveryError, EmailService
 from app.services.links import LinkService
 
@@ -125,7 +134,10 @@ def create_volunteer(
     payload: VolunteerCreateIn,
     session: Session = Depends(get_db),
     link_service: LinkService = Depends(get_link_service),
+    settings: Settings = Depends(get_settings),
 ) -> VolunteerCreatedOut:
+    if settings.public_demo:
+        check_demo_capacity(session, Volunteer)
     volunteer = Volunteer(
         first_name=payload.first_name,
         last_name=payload.last_name,
@@ -145,8 +157,11 @@ def update_volunteer(
     volunteer_id: UUID,
     payload: VolunteerUpdateIn,
     session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> VolunteerOut:
     volunteer = _get_or_404(session, volunteer_id)
+    if settings.public_demo:
+        protect_demo_volunteer(volunteer)
     fields = payload.model_fields_set
     if "first_name" in fields and payload.first_name is not None:
         volunteer.first_name = payload.first_name
@@ -169,8 +184,11 @@ def update_volunteer(
 def delete_volunteer(
     volunteer_id: UUID,
     session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     volunteer = _get_or_404(session, volunteer_id)
+    if settings.public_demo:
+        protect_demo_volunteer(volunteer)
     session.delete(volunteer)
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -197,8 +215,11 @@ def revoke_link(
     volunteer_id: UUID,
     session: Session = Depends(get_db),
     link_service: LinkService = Depends(get_link_service),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
     volunteer = _get_or_404(session, volunteer_id)
+    if settings.public_demo:
+        protect_demo_volunteer(volunteer)
     link_service.revoke(volunteer)
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -209,8 +230,11 @@ def regenerate_link(
     volunteer_id: UUID,
     session: Session = Depends(get_db),
     link_service: LinkService = Depends(get_link_service),
+    settings: Settings = Depends(get_settings),
 ) -> LinkOut:
     volunteer = _get_or_404(session, volunteer_id)
+    if settings.public_demo:
+        protect_demo_volunteer(volunteer)
     link = link_service.issue_link(volunteer)
     session.commit()
     return LinkOut(link=link)

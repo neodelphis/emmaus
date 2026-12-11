@@ -1,0 +1,15 @@
+[Unit]
+Description=Réinitialisation de la démonstration Emmaüs
+Requires=docker.service
+After=docker.service
+StartLimitIntervalSec=5min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=debian
+WorkingDirectory=/home/debian/emmaus-demo
+ExecStart=/bin/sh /home/debian/emmaus-demo/docker/demo/manage.sh reset
+TimeoutStartSec=3min
+Restart=on-failure
+RestartSec=30s

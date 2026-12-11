@@ -1,0 +1,9 @@
+[Unit]
+Description=Remise à zéro quotidienne de la démonstration Emmaüs
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Paris
+Persistent=true
+
+[Install]
+WantedBy=timers.target

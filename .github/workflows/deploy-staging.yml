@@ -10,6 +10,11 @@ on:
         required: false
         default: ""
         type: string
+      demo:
+        description: "Déployer uniquement la démonstration publique sur le VPS de staging."
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: deploy-staging
@@ -117,7 +122,7 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: |
-            ${{ env.IMAGE_PREFIX }}/backend:staging
+            ${{ !inputs.demo && format('{0}/backend:staging', env.IMAGE_PREFIX) || '' }}
             ${{ env.IMAGE_PREFIX }}/backend:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -132,7 +137,7 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: |
-            ${{ env.IMAGE_PREFIX }}/frontend:staging
+            ${{ !inputs.demo && format('{0}/frontend:staging', env.IMAGE_PREFIX) || '' }}
             ${{ env.IMAGE_PREFIX }}/frontend:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -144,7 +149,7 @@ jobs:
     name: Déployer sur le staging
     runs-on: ubuntu-latest
     needs: build
-    if: ${{ always() && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.image_tag != '')) }}
+    if: ${{ always() && !inputs.demo && (needs.build.result == 'success' || (github.event_name == 'workflow_dispatch' && github.event.inputs.image_tag != '')) }}
     environment:
       name: staging
       url: https://emmaus-staging.neodelphis.ovh
@@ -274,3 +279,53 @@ jobs:
           echo "Frontend : $(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$STAGING_URL/" || true)"
           echo "API      : $(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "$STAGING_URL/api/health" || true)"
           exit 1
+
+  deploy-demo:
+    name: Déployer la démonstration publique
+    runs-on: ubuntu-latest
+    needs: build
+    if: ${{ always() && inputs.demo && (needs.build.result == 'success' || inputs.image_tag != '') }}
+    environment:
+      name: staging
+      url: https://emmaus.demo.neodelphis.ovh
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IMAGE_TAG: ${{ inputs.image_tag || format('sha-{0}', github.sha) }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Copier la configuration de la démonstration
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          port: ${{ secrets.STAGING_PORT || 22 }}
+          source: "docker-compose.demo.yml,docker/demo"
+          target: /home/debian/emmaus-demo
+          overwrite: true
+
+      - name: Déployer les services de la démonstration
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          port: ${{ secrets.STAGING_PORT || 22 }}
+          envs: GHCR_TOKEN,GHCR_ACTOR,IMAGE_TAG
+          command_timeout: 10m
+          script: |
+            set -eu
+            cd /home/debian/emmaus-demo
+            test -s .env.demo
+            DOCKER_CONFIG=$(mktemp -d)
+            export DOCKER_CONFIG
+            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_ACTOR" --password-stdin
+            sh docker/demo/manage.sh deploy "$IMAGE_TAG"
